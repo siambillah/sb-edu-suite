@@ -79,10 +79,7 @@ body.font-bn-custom {
 body.font-bn-custom h1,
 body.font-bn-custom .h1,
 body.font-bn-custom h2,
-body.font-bn-custom .h2 {
-    font-weight: 700;
-    text-shadow: 0 0 0.6px currentColor;
-}
+body.font-bn-custom .h2,
 body.font-bn-custom h3,
 body.font-bn-custom .h3,
 body.font-bn-custom h4,
@@ -95,7 +92,6 @@ body.font-bn-custom .fw-bold,
 body.font-bn-custom strong,
 body.font-bn-custom b {
     font-weight: 700;
-    text-shadow: 0 0 0.4px currentColor;
 }
 
 /* Arabic / RTL Typography Helper */
@@ -105,14 +101,14 @@ body.font-bn-custom b {
     line-height: 1.95;
 }
 
-/* Root Font Scale: Custom Lipighor fonts auto-boost 1.18x so ALL rem sizes (body, small, nav, buttons, headings) match comfortable 120% readability */
+/* Root Font Scale: Custom Lipighor fonts auto-boost 1.12x so default 100% is crisp & balanced even with A+ */
 html {
     --sb-font-boost: 1;
     font-size: calc(16px * var(--sb-font-scale, 1) * var(--sb-font-boost, 1));
     scroll-behavior: smooth;
 }
 html[data-font="custom"] {
-    --sb-font-boost: 1.18;
+    --sb-font-boost: 1.12;
 }
 
 html, body {

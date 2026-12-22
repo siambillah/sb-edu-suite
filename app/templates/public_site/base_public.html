@@ -44,10 +44,11 @@
         }
         .sb-pub-nav-link {
             font-weight: 500;
-            font-size: 0.9rem;
+            font-size: 14.5px;
             color: #475569 !important;
             border-radius: 8px;
-            padding: 6px 12px !important;
+            padding: 6px 10px !important;
+            white-space: nowrap;
             transition: background 0.15s ease, color 0.15s ease;
         }
         .sb-pub-nav-link:hover,
@@ -55,6 +56,26 @@
             background: var(--sb-accent-soft);
             color: var(--sb-accent-text) !important;
             font-weight: 600;
+        }
+        .sb-pub-navbar .btn {
+            white-space: nowrap;
+            font-size: 13.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 13px;
+        }
+        .sb-pub-brand-title {
+            font-size: 15.5px;
+            line-height: 1.25;
+            white-space: nowrap;
+        }
+        .sb-pub-brand-sub {
+            font-size: 11.5px;
+            max-width: 240px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .sb-mobile-bottom-nav {
             background: rgba(255, 255, 255, 0.98);
@@ -224,10 +245,10 @@
                     <i class="fas fa-graduation-cap"></i>
                 </div>
             {% endif %}
-            <div>
-                <div class="fw-bold text-dark lh-sm" style="font-size: 1rem;">{{ school_title }}</div>
+            <div class="min-w-0">
+                <div class="fw-bold text-dark sb-pub-brand-title">{{ school_title }}</div>
                 {% if cfg and cfg.website_tagline %}
-                <div class="text-muted lh-1 d-none d-sm-block" style="font-size: 0.72rem;">{{ cfg.website_tagline[:60] }}</div>
+                <div class="text-muted lh-1 d-none d-sm-block sb-pub-brand-sub">{{ cfg.website_tagline.split('|')[0].strip() }}</div>
                 {% endif %}
             </div>
         </a>
@@ -237,7 +258,7 @@
         </button>
 
         <div class="collapse navbar-collapse" id="pubNavbar">
-            <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-2 mt-lg-0">
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-1 mt-2 mt-lg-0">
                 <li class="nav-item">
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'main.public_home' else '' }}" href="{{ url_for('main.public_home') }}">{{ _('Home') }}</a>
                 </li>
@@ -249,9 +270,6 @@
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.teachers' else '' }}" href="{{ url_for('website.teachers') }}">{{ _('Teachers') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.gallery' else '' }}" href="{{ url_for('website.gallery') }}">{{ _('Gallery') }}</a>
-                </li>
-                <li class="nav-item">
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}" href="{{ url_for('website.admission') }}">{{ _('Admission') }}</a>
                 </li>
                 <li class="nav-item">
@@ -261,12 +279,13 @@
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.downloads' else '' }}" href="{{ url_for('website.downloads') }}">{{ _('Downloads') }}</a>
                 </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.page_view', 'website.committee', 'website.events', 'website.donate'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _('About & More') }}</a>
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.page_view', 'website.committee', 'website.events', 'website.donate', 'website.gallery'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ 'আরও' if is_bn else 'More' }}</a>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='about') }}">{{ inst_terms.about_title }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='principal') }}">{{ inst_terms.head_msg_title }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.committee') }}">{{ inst_terms.committee_title }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.events') }}">{{ _('Upcoming Events') }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.gallery') }}">{{ _('Gallery') }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.donate') }}">{{ _('Donate & Zakat') }}</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
@@ -276,19 +295,19 @@
                 {% endif %}
                 {% if pay_on %}
                 <li class="nav-item ms-lg-1">
-                    <a class="btn btn-sm btn-outline-primary px-3" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
-                        <i class="fas fa-wallet me-1"></i>{{ _('Pay Online') }}
+                    <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
+                        <i class="fas fa-wallet"></i><span>{{ _('Pay Online') }}</span>
                     </a>
                 </li>
                 {% endif %}
                 <li class="nav-item ms-lg-1">
                     {% if current_user.is_authenticated %}
-                    <a class="btn btn-sm btn-primary px-3" href="{{ url_for('main.index') }}">
-                        <i class="fas fa-th-large me-1"></i>{{ _('Dashboard') }}
+                    <a class="btn btn-sm btn-primary rounded-pill" href="{{ url_for('main.index') }}">
+                        <i class="fas fa-th-large"></i><span>{{ _('Dashboard') }}</span>
                     </a>
                     {% else %}
-                    <a class="btn btn-sm btn-primary px-3" href="{{ url_for('main.login') }}">
-                        <i class="fas fa-sign-in-alt me-1"></i>{{ _('Login') }}
+                    <a class="btn btn-sm btn-primary rounded-pill" href="{{ url_for('main.login') }}">
+                        <i class="fas fa-sign-in-alt"></i><span>{{ _('Login') }}</span>
                     </a>
                     {% endif %}
                 </li>
