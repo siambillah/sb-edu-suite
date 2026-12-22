@@ -5,8 +5,8 @@
 {% block content %}
 <section class="pub-page-header">
     <div class="container">
-        <span class="pub-eyebrow mb-2"><i class="fas fa-chalkboard-teacher"></i> শিক্ষকমণ্ডলী</span>
-        <h1 class="h2 fw-bold text-dark mb-1">{{ _('Teachers') }}</h1>
+        <span class="pub-eyebrow mb-2"><i class="fas fa-chalkboard-teacher"></i> {{ inst_terms.teacher_label }}</span>
+        <h1 class="h2 fw-bold text-dark mb-1">{{ inst_terms.teacher_label }}</h1>
         <p class="text-muted small mb-0">{{ _('Dedicated faculty & staff members') }}</p>
     </div>
 </section>
@@ -21,7 +21,13 @@
                     <img src="{{ avatar_src }}" alt="{{ t.name }}" class="rounded-circle mb-3 border" style="width: 92px; height: 92px; object-fit: cover; object-position: top;">
                     <h6 class="fw-bold text-dark mb-1">{{ t.name_bn if (current_lang == 'bn' and t.name_bn) else t.name }}</h6>
                     <div class="small text-primary fw-semibold mb-2">{{ t.designation }}</div>
-                    <span class="sb-badge-neutral mb-2">{{ t.department }}</span>
+                    {% if t.subjects %}
+                    <div class="d-flex flex-wrap justify-content-center gap-1 mb-3">
+                        {% for sub in t.subjects[:3] %}
+                        <span class="pub-subject-tag">{{ sub }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
                     {% if t.phone %}
                     <div class="small text-muted mt-auto pt-2 border-top w-100"><i class="fas fa-phone-alt me-1 text-primary opacity-75"></i>{{ t.phone }}</div>
                     {% endif %}

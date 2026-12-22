@@ -255,11 +255,18 @@
                 <li class="nav-item">
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">{{ _('Results') }}</a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.downloads' else '' }}" href="{{ url_for('website.downloads') }}">ডাউনলোড</a>
+                </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep == 'website.page_view' else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _('About') }}</a>
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.page_view', 'website.committee', 'website.events', 'website.donate'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">পরিচিতি ও আরও</a>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
-                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='about') }}">{{ _('About') }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='principal') }}">{{ _("Principal's Message") }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='about') }}">{{ inst_terms.about_title }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='principal') }}">{{ inst_terms.head_msg_title }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.committee') }}">{{ inst_terms.committee_title }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.events') }}">আসন্ন ইভেন্ট</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.donate') }}">দান ও যাকাত</a></li>
+                        <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
                     </ul>
@@ -330,8 +337,9 @@
                     {% if cms_on %}
                     <li><a href="{{ url_for('website.notices') }}" class="text-decoration-none text-muted">{{ _('Notice Board') }}</a></li>
                     <li><a href="{{ url_for('website.admission') }}" class="text-decoration-none text-muted">{{ _('Online Admission') }}</a></li>
-                    <li><a href="{{ url_for('website.admission_status') }}" class="text-decoration-none text-muted">{{ _('Admission Status') }}</a></li>
+                    <li><a href="{{ url_for('website.downloads') }}" class="text-decoration-none text-muted">ডাউনলোড কর্নার</a></li>
                     <li><a href="{{ url_for('website.results') }}" class="text-decoration-none text-muted">{{ _('Results') }}</a></li>
+                    <li><a href="{{ url_for('website.donate') }}" class="text-decoration-none text-muted">দান ও যাকাত</a></li>
                     {% endif %}
                 </ul>
             </div>
@@ -339,10 +347,11 @@
                 <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">প্রতিষ্ঠান</h6>
                 <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                     {% if cms_on %}
-                    <li><a href="{{ url_for('website.page_view', slug='about') }}" class="text-decoration-none text-muted">{{ _('About') }}</a></li>
-                    <li><a href="{{ url_for('website.teachers') }}" class="text-decoration-none text-muted">{{ _('Teachers') }}</a></li>
+                    <li><a href="{{ url_for('website.page_view', slug='about') }}" class="text-decoration-none text-muted">{{ inst_terms.about_title }}</a></li>
+                    <li><a href="{{ url_for('website.teachers') }}" class="text-decoration-none text-muted">{{ inst_terms.teacher_label }}</a></li>
+                    <li><a href="{{ url_for('website.committee') }}" class="text-decoration-none text-muted">{{ inst_terms.committee_title }}</a></li>
+                    <li><a href="{{ url_for('website.events') }}" class="text-decoration-none text-muted">আসন্ন ইভেন্ট</a></li>
                     <li><a href="{{ url_for('website.gallery') }}" class="text-decoration-none text-muted">{{ _('Gallery') }}</a></li>
-                    <li><a href="{{ url_for('website.page_view', slug='contact') }}" class="text-decoration-none text-muted">{{ _('Contact') }}</a></li>
                     {% endif %}
                 </ul>
             </div>

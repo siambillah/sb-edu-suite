@@ -8,6 +8,34 @@
 {% block title %}{{ school_title }}{% endblock %}
 
 {% block content %}
+{% if notices %}
+<!-- Controlled Notice Ticker Bar (Pause / Play) -->
+<div class="pub-ticker-bar py-2 d-print-none" id="sbNoticeTickerBar">
+    <div class="container d-flex align-items-center gap-2">
+        <span class="sb-badge-soft flex-shrink-0"><i class="fas fa-bullhorn me-1"></i>সর্বশেষ</span>
+        <div class="pub-ticker-viewport flex-grow-1">
+            <div class="pub-ticker-track">
+                {% for n in notices[:6] %}
+                <a href="{{ url_for('website.notice_detail', id=n.id) if cms_on else '#' }}" class="pub-ticker-item">
+                    <span class="text-primary fw-bold">&bull;</span>
+                    <span>{{ n.title_bn if (current_lang == 'bn' and n.title_bn) else n.title }}</span>
+                    {% if n.published_at %}<span class="text-muted" style="font-size:0.82rem;">({{ format_num(n.published_at) }})</span>{% endif %}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            <button type="button" id="sbTickerToggle" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.78rem;" title="থামান বা চালু করুন" aria-label="Pause or play notice ticker">
+                <i class="fas fa-pause" id="sbTickerIcon"></i>
+            </button>
+            {% if cms_on %}
+            <a href="{{ url_for('website.notices') }}" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 d-none d-sm-inline-block" style="font-size:0.78rem;">সব নোটিশ</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- 1. Serene Centered Editorial Hero -->
 <section class="pub-hero-canvas pt-5 pb-4">
     <div class="container">
@@ -90,44 +118,62 @@
             </div>
         </div>
 
-        <!-- Floating Quick Service Dock (Clean Secondary Links — No Bulky Forms) -->
-        <div class="pub-quick-dock mx-auto p-2" style="max-width: 960px;">
+        <!-- Floating Quick Service Dock (6 Clean Links — No Bulky Forms) -->
+        <div class="pub-quick-dock mx-auto p-2" style="max-width: 1040px;">
             <div class="row g-1">
                 {% if cms_on %}
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-4 col-lg-2">
                     <a href="{{ url_for('website.admission') }}" class="pub-quick-tile">
                         <span class="pub-tile-icon"><i class="fas fa-user-plus"></i></span>
                         <div>
-                            <div class="fw-semibold small">অনলাইন ভর্তি</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">আবেদন ও স্ট্যাটাস</div>
+                            <div class="fw-semibold small">ভর্তি</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">অনলাইন আবেদন</div>
                         </div>
                     </a>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-4 col-lg-2">
                     <a href="{{ url_for('website.notices') }}" class="pub-quick-tile">
                         <span class="pub-tile-icon"><i class="fas fa-bullhorn"></i></span>
                         <div>
-                            <div class="fw-semibold small">নোটিশ বোর্ড</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">সাম্প্রতিক বিজ্ঞপ্তি</div>
+                            <div class="fw-semibold small">নোটিশ</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">সর্বশেষ বিজ্ঞপ্তি</div>
                         </div>
                     </a>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-4 col-lg-2">
                     <a href="{{ url_for('website.results') }}" class="pub-quick-tile">
                         <span class="pub-tile-icon"><i class="fas fa-award"></i></span>
                         <div>
-                            <div class="fw-semibold small">অনলাইন ফলাফল</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">মার্কশিট যাচাই</div>
+                            <div class="fw-semibold small">ফলাফল</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">মার্কশিট যাচাই</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <a href="{{ url_for('website.downloads') }}" class="pub-quick-tile">
+                        <span class="pub-tile-icon"><i class="fas fa-download"></i></span>
+                        <div>
+                            <div class="fw-semibold small">ডাউনলোড</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">রুটিন ও ফরম</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <a href="{{ url_for('website.donate') }}" class="pub-quick-tile">
+                        <span class="pub-tile-icon"><i class="fas fa-hand-holding-heart"></i></span>
+                        <div>
+                            <div class="fw-semibold small">দান ও যাকাত</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">লিল্লাহ তহবিল</div>
                         </div>
                     </a>
                 </div>
                 {% endif %}
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-4 col-lg-2">
                     <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') if pay_on else url_for('main.login') }}" class="pub-quick-tile">
                         <span class="pub-tile-icon"><i class="fas fa-wallet"></i></span>
                         <div>
-                            <div class="fw-semibold small">{{ 'অনলাইন ফি' if pay_on else 'পোর্টাল লগইন' }}</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">{{ 'বিকাশ ও নগদ' if pay_on else 'শিক্ষক ও অভিভাবক' }}</div>
+                            <div class="fw-semibold small">{{ 'অনলাইন ফি' if pay_on else 'লগইন' }}</div>
+                            <div class="text-muted" style="font-size: 0.76rem;">{{ 'বিকাশ ও নগদ' if pay_on else 'পোর্টাল' }}</div>
                         </div>
                     </a>
                 </div>
@@ -141,7 +187,7 @@
     <div class="container">
         <div class="row align-items-center g-5">
             <div class="col-lg-6">
-                <span class="pub-eyebrow mb-2">আমাদের পরিচিতি</span>
+                <span class="pub-eyebrow mb-2">{{ inst_terms.about_title }}</span>
                 <h2 class="h3 fw-bold text-dark mb-3">শৃঙ্খলা, নৈতিকতা ও মানসম্মত শিক্ষার একটি বিশ্বস্ত ঠিকানা</h2>
                 <p class="text-secondary lh-lg mb-4">
                     প্রতিটি শিক্ষার্থীর মেধা ও মননের সুষম বিকাশের লক্ষ্যে আমাদের ক্যাম্পাসে রয়েছে আধুনিক শ্রেণিকক্ষ, অভিজ্ঞ শিক্ষকমণ্ডলী, নিয়মিত মূল্যায়ন ব্যবস্থা এবং অভিভাবকদের সাথে সার্বক্ষণিক ডিজিটাল যোগাযোগ।
@@ -158,7 +204,7 @@
                     <div class="col-6">
                         <div class="pub-card p-4 text-center">
                             <div class="display-6 fw-bold text-primary mb-1">{{ format_num(stats.students if stats else 0) }}+</div>
-                            <div class="small text-muted fw-medium">নিয়মিত শিক্ষার্থী</div>
+                            <div class="small text-muted fw-medium">{{ inst_terms.student_label }}</div>
                         </div>
                     </div>
                     <div class="col-6">
@@ -282,62 +328,58 @@
                 </div>
             </div>
 
-            <!-- Academic Calendar Timeline -->
+            <!-- Upcoming Events with Live Countdown -->
             <div class="col-lg-5">
-                <div class="mb-3">
-                    <span class="pub-eyebrow mb-1">শিক্ষাবর্ষ {{ format_num(cfg.active_session if cfg and cfg.active_session else '2026') }}</span>
-                    <h3 class="h4 fw-bold text-dark mb-0">একাডেমিক ক্যালেন্ডার</h3>
+                <div class="d-flex justify-content-between align-items-end mb-3">
+                    <div>
+                        <span class="pub-eyebrow mb-1">আসন্ন কার্যক্রম</span>
+                        <h3 class="h4 fw-bold text-dark mb-0">আসন্ন ইভেন্ট</h3>
+                    </div>
+                    {% if cms_on %}
+                    <a href="{{ url_for('website.events') }}" class="small fw-semibold text-decoration-none">সব ইভেন্ট &rarr;</a>
+                    {% endif %}
                 </div>
-                <div class="pub-card p-4">
-                    <div class="pub-timeline-item">
-                        <span class="pub-timeline-dot"></span>
-                        <div class="small fw-bold text-primary">জানুয়ারি</div>
-                        <div class="fw-semibold small text-dark">নতুন শিক্ষাবর্ষের বই বিতরণ ও ক্লাস আরম্ভ</div>
-                        <div class="text-muted" style="font-size:0.76rem;">সকল শ্রেণি ও হিফজ বিভাগ</div>
+                <div class="pub-card overflow-hidden">
+                    {% for ev in (upcoming_events or [])[:4] %}
+                    <div class="pub-notice-row align-items-start">
+                        <div class="pub-date-box flex-shrink-0">
+                            <div class="fw-bold" style="font-size:0.95rem;">{{ format_num(ev.day) }}</div>
+                            <div style="font-size:0.72rem;">{{ ev.month_bn }}</div>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold text-dark">{{ ev.title }}</div>
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mt-1">
+                                <span class="small text-muted"><i class="fas fa-map-marker-alt text-primary opacity-75 me-1"></i>{{ ev.venue }}</span>
+                                <span class="pub-countdown-pill">আর {{ format_num(ev.days_left) }} দিন</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="pub-timeline-item">
-                        <span class="pub-timeline-dot"></span>
-                        <div class="small fw-bold text-primary">এপ্রিল</div>
-                        <div class="fw-semibold small text-dark">প্রথম সাময়িক পরীক্ষা ও অভিভাবক সমাবেশ</div>
-                        <div class="text-muted" style="font-size:0.76rem;">শিক্ষার্থীদের অগ্রগতি পর্যালোচনা</div>
-                    </div>
-                    <div class="pub-timeline-item">
-                        <span class="pub-timeline-dot"></span>
-                        <div class="small fw-bold text-primary">আগস্ট</div>
-                        <div class="fw-semibold small text-dark">অর্ধবার্ষিক মূল্যায়ন ও কেরাত প্রতিযোগিতা</div>
-                        <div class="text-muted" style="font-size:0.76rem;">সাংস্কৃতিক ও সহ-শিক্ষা কার্যক্রম</div>
-                    </div>
-                    <div class="pub-timeline-item">
-                        <span class="pub-timeline-dot"></span>
-                        <div class="small fw-bold text-primary">ডিসেম্বর</div>
-                        <div class="fw-semibold small text-dark">বার্ষিক পরীক্ষা ও মেধা পুরস্কার বিতরণী</div>
-                        <div class="text-muted" style="font-size:0.76rem;">কৃতি শিক্ষার্থীদের বৃত্তি ও সম্মাননা</div>
-                    </div>
+                    {% endfor %}
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- 5. Principal's Message (Serene Full-Width Editorial Band) -->
+<!-- 5. Principal / Muhtamim Message (Serene Full-Width Editorial Band) -->
 <section class="pub-section pub-quote-band">
     <div class="container">
         {% set principal_page = pages.get('principal') if pages else None %}
         {% set principal_img = media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.jpg') %}
         <div class="row align-items-center g-5 mx-auto" style="max-width: 980px;">
             <div class="col-md-4 text-center">
-                <img src="{{ principal_img }}" alt="Principal" class="rounded-4 border bg-white p-1" style="width: 215px; height: 215px; object-fit: cover; object-position: top; box-shadow: var(--sb-shadow-hover);">
+                <img src="{{ principal_img }}" alt="{{ inst_terms.head_title }}" class="rounded-4 border bg-white p-1" style="width: 215px; height: 215px; object-fit: cover; object-position: top; box-shadow: var(--sb-shadow-hover);">
             </div>
             <div class="col-md-8">
                 <i class="fas fa-quote-left fa-2x text-primary opacity-25 mb-2"></i>
-                <h3 class="h4 fw-bold text-dark mb-3">{{ _("Principal's Message") }}</h3>
-                <p class="text-secondary lh-lg mb-4" style="font-size: 1rem;">
+                <h3 class="h4 fw-bold text-dark mb-3">{{ inst_terms.head_msg_title }}</h3>
+                <p class="text-secondary lh-lg mb-4">
                     {{ (cfg.principal_message if cfg and cfg.principal_message else (principal_page.content if principal_page and principal_page.content else 'আমাদের প্রতিষ্ঠানে আপনাকে আন্তরিক শুভেচ্ছা। প্রতিটি শিক্ষার্থীর সুপ্ত মেধা বিকাশ, নৈতিক চরিত্র গঠন এবং যুগের সাথে তাল মিলিয়ে মানসম্মত শিক্ষাব্যবস্থা নিশ্চিত করাই আমাদের প্রধান লক্ষ্য।'))[:480] }}
                 </p>
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <div class="fw-bold text-dark">{{ cfg.principal_name if cfg and cfg.principal_name else 'প্রধান শিক্ষক / অধ্যক্ষ' }}</div>
-                        <div class="small text-muted">{{ school_title }}</div>
+                        <div class="fw-bold text-dark">{{ cfg.principal_name if cfg and cfg.principal_name else inst_terms.head_title }}</div>
+                        <div class="small text-muted">{{ inst_terms.head_title }} &middot; {{ school_title }}</div>
                     </div>
                     {% if cms_on %}
                     <a href="{{ url_for('website.page_view', slug='principal') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">সম্পূর্ণ বাণী পড়ুন</a>
@@ -348,29 +390,33 @@
     </div>
 </section>
 
-<!-- 6. Faculty & Featured Campus Gallery -->
-{% if leadership_staff %}
+<!-- 6. Faculty with Subject / Kitab Tags & Featured Campus Gallery -->
+{% if leadership_cards %}
 <section class="pub-section">
     <div class="container">
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
             <div>
-                <span class="pub-eyebrow mb-1">শিক্ষকমণ্ডলী</span>
-                <h3 class="h4 fw-bold text-dark mb-0">{{ _('Leadership & Faculty') }}</h3>
+                <span class="pub-eyebrow mb-1">{{ inst_terms.teacher_label }}</span>
+                <h3 class="h4 fw-bold text-dark mb-0">{{ inst_terms.teacher_label }}</h3>
             </div>
             {% if cms_on %}
             <a href="{{ url_for('website.teachers') }}" class="small fw-semibold text-decoration-none">সব শিক্ষক দেখুন &rarr;</a>
             {% endif %}
         </div>
         <div class="row g-4">
-            {% for st in leadership_staff[:4] %}
-            {% set nm_l = (st.name or '').lower() %}
-            {% set is_fem = ('mst.' in nm_l or 'farhana' in nm_l or 'nusrat' in nm_l or 'fatema' in nm_l or 'salma' in nm_l or 'ayesha' in nm_l) %}
-            {% set avatar_file = 'img/demo/principal_portrait.jpg' if ('principal' in (st.designation or '').lower() and 'vice' not in (st.designation or '').lower()) else ('img/demo/teacher_2.jpg' if is_fem else 'img/demo/teacher_1.jpg') %}
+            {% for st in leadership_cards %}
             <div class="col-6 col-md-3">
-                <div class="pub-card h-100 text-center p-4">
-                    <img src="{{ url_for('static', filename=avatar_file) }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-3 border" style="width: 82px; height: 82px; object-fit: cover; object-position: top;">
-                    <div class="fw-bold text-dark small">{{ st.name_bn if (current_lang == 'bn' and st.name_bn) else st.name }}</div>
-                    <div class="text-primary mt-1" style="font-size: 0.78rem;">{{ st.designation or st.department or 'শিক্ষক' }}</div>
+                <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
+                    <img src="{{ url_for('static', filename=st.avatar_path) }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-3 border" style="width: 86px; height: 86px; object-fit: cover; object-position: top;">
+                    <div class="fw-bold text-dark">{{ st.name_bn if (current_lang == 'bn' and st.name_bn) else st.name }}</div>
+                    <div class="small text-primary fw-medium mt-1 mb-2">{{ st.designation }}</div>
+                    {% if st.subjects %}
+                    <div class="d-flex flex-wrap justify-content-center gap-1 mt-auto">
+                        {% for sub in st.subjects[:2] %}
+                        <span class="pub-subject-tag">{{ sub }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
                 </div>
             </div>
             {% endfor %}
@@ -495,4 +541,20 @@
         {% endif %}
     </div>
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    var bar = document.getElementById('sbNoticeTickerBar');
+    var btn = document.getElementById('sbTickerToggle');
+    var icon = document.getElementById('sbTickerIcon');
+    if (bar && btn && icon) {
+        btn.addEventListener('click', function () {
+            var paused = bar.classList.toggle('is-paused');
+            icon.className = paused ? 'fas fa-play' : 'fas fa-pause';
+        });
+    }
+})();
+</script>
 {% endblock %}

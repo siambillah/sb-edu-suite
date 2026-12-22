@@ -1,0 +1,85 @@
+{% extends 'public_site/base_public.html' %}
+
+{% block title %}ডাউনলোড কর্নার - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
+
+{% block content %}
+<section class="pub-page-header">
+    <div class="container">
+        <span class="pub-eyebrow mb-2"><i class="fas fa-download"></i> একাডেমিক ফাইল ও ফরম</span>
+        <h1 class="h2 fw-bold text-dark mb-1">ডাউনলোড কর্নার</h1>
+        <p class="text-muted small mb-0">সিলেবাস, বইয়ের তালিকা, ক্লাস রুটিন, ভর্তি ফরম এবং সংযুক্ত বিজ্ঞপ্তি।</p>
+    </div>
+</section>
+
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row g-4 mb-5">
+            <div class="col-md-6 col-lg-4">
+                <div class="pub-card p-4 h-100 d-flex flex-column">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="pub-tile-icon rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:var(--sb-accent-soft);color:var(--sb-accent);"><i class="fas fa-user-plus"></i></span>
+                        <div>
+                            <h5 class="fw-bold text-dark mb-0">ভর্তি আবেদন ও ফরম</h5>
+                            <span class="text-muted small">শিক্ষাবর্ষ {{ format_num(site_setting.active_session if site_setting and site_setting.active_session else '2026') }}</span>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-3">অনলাইনে ভর্তি আবেদন জমা দিন এবং ট্র্যাকিং কপি প্রিন্ট করে সংরক্ষণ করুন।</p>
+                    <a href="{{ url_for('website.admission') }}" class="btn btn-sm btn-outline-primary rounded-pill mt-auto align-self-start px-3">আবেদন ফরম খুলুন &rarr;</a>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pub-card p-4 h-100 d-flex flex-column">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="pub-tile-icon rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:var(--sb-accent-soft);color:var(--sb-accent);"><i class="fas fa-award"></i></span>
+                        <div>
+                            <h5 class="fw-bold text-dark mb-0">মার্কশিট ও ফলাফল কপি</h5>
+                            <span class="text-muted small">অনলাইন যাচাই ও প্রিন্ট</span>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-3">শিক্ষার্থীর আইডি বা রোল নম্বর দিয়ে সাময়িক ও বার্ষিক পরীক্ষার মার্কশিট ডাউনলোড করুন।</p>
+                    <a href="{{ url_for('website.results') }}" class="btn btn-sm btn-outline-primary rounded-pill mt-auto align-self-start px-3">ফলাফল দেখুন &rarr;</a>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pub-card p-4 h-100 d-flex flex-column">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="pub-tile-icon rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:var(--sb-accent-soft);color:var(--sb-accent);"><i class="fas fa-book-open"></i></span>
+                        <div>
+                            <h5 class="fw-bold text-dark mb-0">ক্লাস রুটিন ও সিলেবাস</h5>
+                            <span class="text-muted small">{{ format_num(classes|length) }}টি সক্রিয় শ্রেণি</span>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-3">অভিভাবক ও শিক্ষার্থী পোর্টালে লগইন করে শ্রেণিভিত্তিক রুটিন, হোমওয়ার্ক ও সিলেবাস দেখুন।</p>
+                    <a href="{{ url_for('main.login') }}" class="btn btn-sm btn-outline-primary rounded-pill mt-auto align-self-start px-3">পোর্টালে প্রবেশ করুন &rarr;</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <span class="pub-eyebrow mb-1">সংযুক্ত বিজ্ঞপ্তি</span>
+            <h3 class="h4 fw-bold text-dark mb-0">অফিশিয়াল ডকুমেন্ট ও সার্কুলার</h3>
+        </div>
+        <div class="pub-card overflow-hidden">
+            {% for nf in notice_files %}
+            <div class="pub-notice-row justify-content-between flex-wrap">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <div class="pub-date-box flex-shrink-0"><i class="fas fa-file-pdf"></i></div>
+                    <div class="min-w-0">
+                        <div class="fw-semibold text-dark text-truncate">{{ nf.title_bn if (current_lang == 'bn' and nf.title_bn) else nf.title }}</div>
+                        <div class="small text-muted">{{ nf.category or 'সাধারণ' }} &middot; {{ format_num(nf.published_at or '') }}</div>
+                    </div>
+                </div>
+                <a href="{{ media_url(nf.attachment) }}" target="_blank" class="btn btn-sm btn-primary rounded-pill px-3">
+                    <i class="fas fa-download me-1"></i> ডাউনলোড
+                </a>
+            </div>
+            {% else %}
+            <div class="p-5 text-center text-muted small">
+                <i class="fas fa-folder-open fa-2x mb-2 opacity-50 d-block"></i>
+                অ্যাডমিন প্যানেল থেকে নোটিশে কোনো পিডিএফ/ফাইল যুক্ত করলে তা এখানে ডাউনলোডের জন্য প্রদর্শিত হবে।
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

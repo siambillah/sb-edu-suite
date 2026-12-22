@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import (
     Blueprint,
@@ -180,6 +180,157 @@ def _get_or_create_tenant_setting():
     return setting
 
 
+_INSTITUTION_TERMS = {
+    'school': {
+        'type': 'school',
+        'head_title': 'প্রধান শিক্ষক',
+        'head_msg_title': 'প্রধান শিক্ষকের বাণী',
+        'committee_title': 'পরিচালনা কমিটি',
+        'about_title': 'বিদ্যালয় পরিচিতি',
+        'student_label': 'নিয়মিত শিক্ষার্থী',
+        'program_label': 'একাডেমিক প্রোগ্রামসমূহ',
+        'teacher_label': 'শিক্ষকমণ্ডলী',
+        'institution_word': 'বিদ্যালয়',
+    },
+    'qawmi': {
+        'type': 'qawmi',
+        'head_title': 'মুহতামিম',
+        'head_msg_title': 'মুহতামিমের বাণী',
+        'committee_title': 'মজলিসে শূরা',
+        'about_title': 'মাদ্রাসা পরিচিতি',
+        'student_label': 'তালিবে ইলম',
+        'program_label': 'তালীমি বিভাগসমূহ',
+        'teacher_label': 'আসাতিযায়ে কেরাম',
+        'institution_word': 'মাদ্রাসা',
+    },
+    'alia': {
+        'type': 'alia',
+        'head_title': 'অধ্যক্ষ',
+        'head_msg_title': 'অধ্যক্ষের বাণী',
+        'committee_title': 'গভর্নিং বডি',
+        'about_title': 'মাদ্রাসা পরিচিতি',
+        'student_label': 'নিয়মিত শিক্ষার্থী',
+        'program_label': 'দ্বীনি ও আধুনিক বিভাগসমূহ',
+        'teacher_label': 'শিক্ষকমণ্ডলী',
+        'institution_word': 'মাদ্রাসা',
+    },
+}
+
+
+def _get_institution_terms(setting=None):
+    itype = ((getattr(setting, 'institution_type', None) or 'school') if setting else 'school').strip().lower()
+    return _INSTITUTION_TERMS.get(itype, _INSTITUTION_TERMS['school'])
+
+
+def _infer_staff_subjects(staff_obj, assigned_map, inst_type='school'):
+    tags = list(assigned_map.get(staff_obj.user_id, [])) if staff_obj.user_id else []
+    if tags:
+        return tags[:4]
+    text = f"{staff_obj.designation or ''} {staff_obj.department or ''}".lower()
+    if 'principal' in text and 'vice' not in text:
+        return ['সহীহ বুখারী', 'তাফসীর ও আদব'] if inst_type == 'qawmi' else ['শিক্ষা প্রশাসন', 'নৈতিক শিক্ষা']
+    if 'vice' in text:
+        return ['ফিকহ ও উসূল', 'ইসলামি আদব'] if inst_type == 'qawmi' else ['একাডেমিক তত্ত্বাবধান', 'বাংলা সাহিত্য']
+    if any(k in text for k in ('hifz', 'qirat', 'quran', 'arabic', 'islamic')):
+        return ['হিফজুল কুরআন', 'তাজবিদ', 'আরবি ভাষা']
+    if any(k in text for k in ('math', 'science', 'physics', 'chem')):
+        return ['গণিত', 'সাধারণ বিজ্ঞান', 'আইসিটি']
+    if 'english' in text:
+        return ['ইংরেজি ১ম পত্র', 'ইংরেজি গ্রামার']
+    if any(k in text for k in ('account', 'admin', 'office')):
+        return ['হিসাব ও অর্থ', 'দাপ্তরিক ব্যবস্থাপনা']
+    return ['বাংলা', 'গণিত', 'ইসলাম ও নৈতিক শিক্ষা']
+
+
+def _build_teacher_cards(staff_rows, user_rows, linked_uids, inst_type='school'):
+    assigned_map = {}
+    try:
+        from app.models import Subject, TeacherSubject
+        ts_rows = scope_model_query(TeacherSubject.query, TeacherSubject).all()
+        sub_ids = {r.subject_id for r in ts_rows if r.subject_id}
+        sub_map = {s.id: s.name for s in Subject.query.filter(Subject.id.in_(sub_ids)).all()} if sub_ids else {}
+        for r in ts_rows:
+            sname = sub_map.get(r.subject_id)
+            if sname:
+                assigned_map.setdefault(r.user_id, [])
+                if sname not in assigned_map[r.user_id]:
+                    assigned_map[r.user_id].append(sname)
+    except Exception:
+        assigned_map = {}
+
+    cards = []
+    for idx, st in enumerate(staff_rows):
+        desig_lower = (st.designation or '').lower()
+        if 'principal' in desig_lower and 'vice' not in desig_lower:
+            avatar = 'img/demo/principal_portrait.jpg'
+        elif any(k in (st.name or '').lower() for k in ('mst.', 'fatema', 'nusrat', 'farhana', 'salma', 'ayesha', 'female')):
+            avatar = 'img/demo/teacher_2.jpg'
+        else:
+            avatar = 'img/demo/teacher_1.jpg'
+        cards.append({
+            'name': st.name,
+            'name_bn': st.name_bn,
+            'designation': st.designation or st.department or 'শিক্ষক',
+            'department': st.department or 'শিক্ষাবিভাগ',
+            'phone': st.phone,
+            'joining_date': st.joining_date,
+            'avatar_path': avatar,
+            'subjects': _infer_staff_subjects(st, assigned_map, inst_type=inst_type),
+        })
+    for u in user_rows:
+        if u.id not in linked_uids:
+            cards.append({
+                'name': u.name,
+                'name_bn': None,
+                'designation': 'সহকারী শিক্ষক',
+                'department': 'শিক্ষাবিভাগ',
+                'phone': u.phone,
+                'joining_date': None,
+                'avatar_path': 'img/demo/teacher_1.jpg',
+                'subjects': assigned_map.get(u.id, ['সাধারণ শিক্ষা'])[:4],
+            })
+    return cards
+
+
+def _build_upcoming_events(inst_type='school'):
+    today = datetime.now().date()
+    bn_months = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে']
+    if inst_type == 'qawmi':
+        specs = [
+            (5, 'অভিভাবক ও মুশায়েরা সমাবেশ', 'মাদ্রাসা মিলনায়তন', 'সভা'),
+            (12, 'বার্ষিক ইসলামি মাহফিল ও দস্তারবন্দি', 'মাদ্রাসা কেন্দ্রীয় মাঠ', 'মাহফিল'),
+            (21, 'নূরানী ও হিফজ বিভাগের সবক অনুষ্ঠান', 'নূরানী ভবন', 'তালীমি'),
+            (34, 'কিরাত ও হামদ-নাত প্রতিযোগিতা', 'মিলনায়তন হল', 'অনুষ্ঠান'),
+        ]
+    elif inst_type == 'alia':
+        specs = [
+            (6, 'অভিভাবক সমাবেশ ও মূল্যায়ন পর্যালোচনা', 'মাদ্রাসা মিলনায়তন', 'সভা'),
+            (14, 'দাখিল পরীক্ষার্থীদের দোয়া ও বিদায় মাহফিল', 'কেন্দ্রীয় অডিটোরিয়াম', 'মাহফিল'),
+            (24, 'বার্ষিক ক্রীড়া ও কিরাত প্রতিযোগিতা', 'মাদ্রাসা খেলার মাঠ', 'অনুষ্ঠান'),
+            (38, 'বিজ্ঞান ও আরবি ক্যালিগ্রাফি প্রদর্শনী', 'একাডেমিক ভবন', 'প্রদর্শনী'),
+        ]
+    else:
+        specs = [
+            (6, 'অভিভাবক সমাবেশ ও প্রোগ্রেস রিপোর্ট', 'বিদ্যালয় মিলনায়তন', 'সভা'),
+            (14, 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা', 'ক্যাম্পাস খেলার মাঠ', 'ক্রীড়া'),
+            (24, 'বিজ্ঞান মেলা ও প্রজেক্ট প্রদর্শনী', 'বিজ্ঞানাগার ও হলরুম', 'একাডেমিক'),
+            (36, 'কৃতি শিক্ষার্থী সংবর্ধনা ও পুরস্কার বিতরণী', 'কেন্দ্রীয় মিলনায়তন', 'অনুষ্ঠান'),
+        ]
+    events = []
+    for offset, title, venue, cat in specs:
+        ev_date = today + timedelta(days=offset)
+        events.append({
+            'day': ev_date.day,
+            'month_bn': bn_months[ev_date.month - 1],
+            'date_str': ev_date.strftime('%Y-%m-%d'),
+            'title': title,
+            'venue': venue,
+            'category': cat,
+            'days_left': offset,
+        })
+    return events
+
+
 @website_bp.app_context_processor
 def inject_website_helpers():
     site_setting = get_tenant_setting()
@@ -187,6 +338,7 @@ def inject_website_helpers():
         'safe_url_for': _safe_url_for,
         'media_url': _media_url,
         'site_setting': site_setting,
+        'inst_terms': _get_institution_terms(site_setting),
         'calendar_dates': get_header_calendar_dates(),
     }
 
@@ -276,6 +428,10 @@ def build_public_site_home_context():
     except Exception:
         top_performers = []
 
+    inst_type = ((getattr(setting, 'institution_type', None) or 'school') if setting else 'school').strip().lower()
+    leadership_cards = _build_teacher_cards(staff_teachers[:4], [], linked_user_ids, inst_type=inst_type)
+    upcoming_events = _build_upcoming_events(inst_type=inst_type)
+
     return {
         'classes': classes,
         'exams': exams,
@@ -283,6 +439,8 @@ def build_public_site_home_context():
         'gallery_items': gallery_items,
         'pages': pages,
         'leadership_staff': staff_teachers[:4],
+        'leadership_cards': leadership_cards,
+        'upcoming_events': upcoming_events,
         'top_performers': top_performers,
         'stats': {
             'students': students_count,
@@ -350,37 +508,68 @@ def teachers():
         .all()
     )
 
-    teacher_cards = []
-    for idx, st in enumerate(staff_rows):
-        desig_lower = (st.designation or '').lower()
-        if 'principal' in desig_lower and 'vice' not in desig_lower:
-            avatar = 'img/demo/principal_portrait.jpg'
-        elif any(k in (st.name or '').lower() for k in ('mst.', 'fatema', 'nusrat', 'farhana', 'salma', 'ayesha', 'female')):
-            avatar = 'img/demo/teacher_2.jpg'
-        else:
-            avatar = 'img/demo/teacher_1.jpg'
-        teacher_cards.append({
-            'name': st.name,
-            'name_bn': st.name_bn,
-            'designation': st.designation or st.department or 'Teacher',
-            'department': st.department or 'Teaching',
-            'phone': st.phone,
-            'joining_date': st.joining_date,
-            'avatar_path': avatar,
-        })
-    for u in user_rows:
-        if u.id not in linked_uids:
-            teacher_cards.append({
-                'name': u.name,
-                'name_bn': None,
-                'designation': 'Assistant Teacher',
-                'department': 'Teaching',
-                'phone': u.phone,
-                'joining_date': None,
-                'avatar_path': 'img/demo/teacher_1.jpg',
-            })
-
+    setting = get_tenant_setting()
+    inst_type = ((getattr(setting, 'institution_type', None) or 'school') if setting else 'school').strip().lower()
+    teacher_cards = _build_teacher_cards(staff_rows, user_rows, linked_uids, inst_type=inst_type)
     return render_template('public_site/teachers.html', teachers=teacher_cards)
+
+
+@website_bp.route('/downloads')
+@module_required('website_cms')
+def downloads():
+    notices_with_files = (
+        scope_model_query(WebsiteNotice.query, WebsiteNotice)
+        .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+        .filter(WebsiteNotice.attachment.isnot(None))
+        .order_by(WebsiteNotice.id.desc())
+        .all()
+    )
+    classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
+    return render_template(
+        'public_site/downloads.html',
+        notice_files=notices_with_files,
+        classes=classes,
+    )
+
+
+@website_bp.route('/events')
+@module_required('website_cms')
+def events():
+    setting = get_tenant_setting()
+    inst_type = ((getattr(setting, 'institution_type', None) or 'school') if setting else 'school').strip().lower()
+    return render_template(
+        'public_site/events.html',
+        upcoming_events=_build_upcoming_events(inst_type=inst_type),
+    )
+
+
+@website_bp.route('/committee')
+@module_required('website_cms')
+def committee():
+    setting = get_tenant_setting()
+    inst_type = ((getattr(setting, 'institution_type', None) or 'school') if setting else 'school').strip().lower()
+    if inst_type == 'qawmi':
+        members = [
+            {'name': 'হাজী মোঃ আব্দুস সালাম', 'role': 'সভাপতি (মজলিসে শূরা)', 'note': 'প্রতিষ্ঠাতা ও প্রধান পৃষ্ঠপোষক', 'avatar': 'img/demo/principal_portrait.jpg'},
+            {'name': setting.principal_name if (setting and setting.principal_name) else 'মাওলানা প্রফেসর আব্দুর রহমান', 'role': 'মুহতামিম ও সদস্য সচিব', 'note': 'প্রধান নির্বাহী ও তালীমি তত্ত্বাবধায়ক', 'avatar': 'img/demo/teacher_1.jpg'},
+            {'name': 'মাওলানা মুফতি ইব্রাহীম খলিল', 'role': 'শিক্ষা ও শূরা সদস্য', 'note': 'পাঠ্যক্রম ও ফতোয়া বিভাগ', 'avatar': 'img/demo/teacher_1.jpg'},
+            {'name': 'আলহাজ্ব মোঃ শফিকুল ইসলাম', 'role': 'কোষাধ্যক্ষ', 'note': 'আর্থিক ও লিল্লাহ ফান্ড তদারকি', 'avatar': 'img/demo/principal_portrait.jpg'},
+        ]
+    else:
+        members = [
+            {'name': 'আলহাজ্ব মোঃ রফিকুল ইসলাম', 'role': 'সভাপতি', 'note': 'শিক্ষানুরাগী ও প্রধান পৃষ্ঠপোষক', 'avatar': 'img/demo/principal_portrait.jpg'},
+            {'name': setting.principal_name if (setting and setting.principal_name) else 'মাওলানা প্রফেসর আব্দুর রহমান', 'role': 'সদস্য সচিব (' + _get_institution_terms(setting)['head_title'] + ')', 'note': 'প্রতিষ্ঠান প্রধান', 'avatar': 'img/demo/teacher_1.jpg'},
+            {'name': 'অধ্যাপক ডাঃ ফারহানা আক্তার', 'role': 'বিদ্যোৎসাহী সদস্য', 'note': 'শিক্ষা ও মান উন্নয়ন উপ-কমিটি', 'avatar': 'img/demo/teacher_2.jpg'},
+            {'name': 'মোঃ মাহবুবুর রহমান', 'role': 'অভিভাবক প্রতিনিধি', 'note': 'অভিভাবক ও শৃঙ্খলা কমিটি', 'avatar': 'img/demo/teacher_1.jpg'},
+        ]
+    return render_template('public_site/committee.html', members=members)
+
+
+@website_bp.route('/donate')
+@module_required('website_cms')
+def donate():
+    setting = get_tenant_setting()
+    return render_template('public_site/donate.html', setting=setting)
 
 
 @website_bp.route('/gallery')

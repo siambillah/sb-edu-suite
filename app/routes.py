@@ -849,7 +849,11 @@ def settings():
                 save_compressed_image(sig_file, os.path.join(upload_dir, sig_filename), max_size=(800, 800))
                 setting.principal_signature = f"uploads/{sig_filename}"
 
-        # Minimalist UI Theme, Bangla Font & Custom Letterhead / Pad Settings
+        # Minimalist UI Theme, Institution Type, Bangla Font & Custom Letterhead / Pad Settings
+        if 'institution_type' in request.form:
+            itype = (request.form.get('institution_type') or 'school').strip().lower()
+            if itype in ('school', 'qawmi', 'alia'):
+                setting.institution_type = itype
         if 'ui_theme_preset' in request.form:
             preset = (request.form.get('ui_theme_preset') or 'slate_blue').strip()
             if preset in ('slate_blue', 'madrasa_emerald', 'warm_indigo', 'minimal_charcoal'):

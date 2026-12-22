@@ -1,0 +1,88 @@
+{% extends 'public_site/base_public.html' %}
+
+{% set cfg = setting or site_setting or system_settings %}
+{% block title %}দান, সাদাকাহ ও যাকাত - {{ (cfg.school_name if cfg else 'School') }}{% endblock %}
+
+{% block content %}
+<section class="pub-page-header">
+    <div class="container">
+        <span class="pub-eyebrow mb-2"><i class="fas fa-hand-holding-heart"></i> কল্যাণ ও উন্নয়ন তহবিল</span>
+        <h1 class="h2 fw-bold text-dark mb-1">দান, সাদাকাহ ও যাকাত ফান্ড</h1>
+        <p class="text-muted small mb-0">এতিম, অসচ্ছল মেধাবী শিক্ষার্থী ও {{ inst_terms.institution_word }}র উন্নয়নে আপনার সাদাকায়ে জারিয়া শরিক করুন।</p>
+    </div>
+</section>
+
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row g-4 mb-5">
+            <div class="col-md-6 col-lg-3">
+                <div class="pub-card p-4 h-100">
+                    <span class="sb-badge-soft mb-2 d-inline-block">লিল্লাহ বোর্ডিং</span>
+                    <h5 class="fw-bold text-dark mb-2">এতিম ও লিল্লাহ ফান্ড</h5>
+                    <p class="small text-muted mb-0">অসচ্ছল ও এতিম শিক্ষার্থীদের থাকা-খাওয়া, পোশাক এবং বই-খাতার সম্পূর্ণ ব্যয় নির্বাহে।</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="pub-card p-4 h-100">
+                    <span class="sb-badge-soft mb-2 d-inline-block">যাকাত ও ফিতরা</span>
+                    <h5 class="fw-bold text-dark mb-2">যাকাত ও শিক্ষাবৃত্তি</h5>
+                    <p class="small text-muted mb-0">শরীয়াহসম্মতভাবে যাচাইকৃত হকদার শিক্ষার্থীদের পড়াশোনা ও বৃত্তি প্রদানে ব্যবহৃত হয়।</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="pub-card p-4 h-100">
+                    <span class="sb-badge-soft mb-2 d-inline-block">সাদাকায়ে জারিয়া</span>
+                    <h5 class="fw-bold text-dark mb-2">ভবন ও লাইব্রেরি উন্নয়ন</h5>
+                    <p class="small text-muted mb-0">শ্রেণিকক্ষ, মসজিদ, কিতাবখানা ও আধুনিক শিক্ষাসামগ্রী সম্প্রসারণে অবদান রাখুন।</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="pub-card p-4 h-100">
+                    <span class="sb-badge-soft mb-2 d-inline-block">স্বচ্ছ হিসাব</span>
+                    <h5 class="fw-bold text-dark mb-2">তাৎক্ষণিক রসিদ</h5>
+                    <p class="small text-muted mb-0">প্রতিটি অনুদানের জন্য অফিস থেকে ডিজিটাল ও প্রিন্টেড মানি রসিদ প্রদান করা হয়।</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="pub-card p-4 p-md-5">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-7">
+                    <span class="pub-eyebrow mb-2">অনুদান পাঠানোর মাধ্যম</span>
+                    <h3 class="h4 fw-bold text-dark mb-2">মোবাইল ব্যাংকিং ও সরাসরি যোগাযোগ</h3>
+                    <p class="small text-muted mb-4">নিচের যেকোনো নম্বরে অনুদান পাঠিয়ে ফোনে বা অফিসে জানালে আপনার নামে অফিশিয়াল রসিদ ইস্যু করা হবে।</p>
+                    <div class="row g-3">
+                        <div class="col-sm-4">
+                            <div class="p-3 rounded-3 border bg-light">
+                                <div class="small text-muted fw-semibold">বিকাশ (bKash)</div>
+                                <div class="fw-bold text-dark font-monospace mt-1">{{ cfg.bkash_number if (cfg and cfg.bkash_number) else 'অফিসে যোগাযোগ করুন' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="p-3 rounded-3 border bg-light">
+                                <div class="small text-muted fw-semibold">নগদ (Nagad)</div>
+                                <div class="fw-bold text-dark font-monospace mt-1">{{ cfg.nagad_number if (cfg and cfg.nagad_number) else 'অফিসে যোগাযোগ করুন' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="p-3 rounded-3 border bg-light">
+                                <div class="small text-muted fw-semibold">রকেট (Rocket)</div>
+                                <div class="fw-bold text-dark font-monospace mt-1">{{ cfg.rocket_number if (cfg and cfg.rocket_number) else 'অফিসে যোগাযোগ করুন' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="p-4 rounded-4 border" style="background: var(--sb-accent-soft); border-color: var(--sb-accent-border) !important;">
+                        <h6 class="fw-bold text-dark mb-2"><i class="fas fa-phone-alt text-primary me-2"></i>সরাসরি যোগাযোগ</h6>
+                        <p class="small text-secondary mb-2">{{ cfg.school_address if (cfg and cfg.school_address) else '' }}</p>
+                        {% if cfg and cfg.phone %}<div class="fw-bold text-dark mb-1">ফোন: {{ cfg.phone }}</div>{% endif %}
+                        {% if cfg and cfg.email %}<div class="small text-muted mb-3">ইমেইল: {{ cfg.email }}</div>{% endif %}
+                        <a href="{{ url_for('website.page_view', slug='contact') }}" class="btn btn-primary btn-sm rounded-pill px-4">যোগাযোগের ঠিকানা দেখুন</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

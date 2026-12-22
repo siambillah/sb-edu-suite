@@ -1,0 +1,30 @@
+{% extends 'public_site/base_public.html' %}
+
+{% block title %}{{ inst_terms.committee_title }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
+
+{% block content %}
+<section class="pub-page-header">
+    <div class="container">
+        <span class="pub-eyebrow mb-2"><i class="fas fa-users"></i> পরিচালনা পর্ষদ</span>
+        <h1 class="h2 fw-bold text-dark mb-1">{{ inst_terms.committee_title }}</h1>
+        <p class="text-muted small mb-0">{{ inst_terms.institution_word }}র সার্বিক উন্নয়ন, শৃঙ্খলা ও নীতিনির্ধারণে সম্মানিত সদস্যবৃন্দ।</p>
+    </div>
+</section>
+
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row g-4">
+            {% for m in members %}
+            <div class="col-sm-6 col-lg-3">
+                <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
+                    <img src="{{ url_for('static', filename=m.avatar) }}" alt="{{ m.name }}" class="rounded-circle mb-3 border" style="width: 92px; height: 92px; object-fit: cover; object-position: top;">
+                    <h6 class="fw-bold text-dark mb-1">{{ m.name }}</h6>
+                    <div class="small text-primary fw-semibold mb-2">{{ m.role }}</div>
+                    <p class="small text-muted mb-0 mt-auto">{{ m.note }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

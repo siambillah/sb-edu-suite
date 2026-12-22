@@ -276,6 +276,7 @@ class SystemSetting(db.Model):
     sms_gateway_url = db.Column(db.String(300), nullable=True)
     sms_api_key = db.Column(db.String(150), nullable=True)
     # Minimalist UI Theme, Typography & Custom Letterhead/Pad Settings
+    institution_type = db.Column(db.String(30), default='school')             # school, qawmi, alia
     ui_theme_preset = db.Column(db.String(30), default='slate_blue')          # slate_blue, madrasa_emerald, warm_indigo, minimal_charcoal
     bangla_font_choice = db.Column(db.String(120), default='hind_siliguri')   # hind_siliguri, tiro_bangla, noto_sans_bengali, custom:<filename>
     letterhead_image = db.Column(db.String(255), nullable=True)

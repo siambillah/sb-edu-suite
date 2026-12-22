@@ -156,19 +156,28 @@
                         <small class="text-muted">এখানে সেট করা নিয়মাবলি সব এডমিট কার্ডে ডিফল্ট হিসেবে বসবে (এবং এডমিট পেজ থেকেও তাৎক্ষণিক বদলানো যাবে)।</small>
                     </div>
 
-                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-palette me-1"></i> মিনিমালিস্ট UI থিম ও বাংলা ফন্ট (UI Theme &amp; Typography)</h6>
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-palette me-1"></i> প্রতিষ্ঠানের ধরন, মিনিমালিস্ট UI থিম ও বাংলা ফন্ট</h6>
                     <div class="row g-3 mb-4">
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">অ্যাক্সেন্ট কালার প্রিসেট (Accent Color Preset)</label>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">প্রতিষ্ঠানের ধরন (Institution Type)</label>
+                            <select name="institution_type" class="form-select form-select-sm">
+                                <option value="school" {% if (setting.institution_type or 'school') == 'school' %}selected{% endif %}>স্কুল / কিন্ডারগার্টেন (প্রধান শিক্ষক, পরিচালনা কমিটি)</option>
+                                <option value="qawmi" {% if setting.institution_type == 'qawmi' %}selected{% endif %}>কওমি মাদ্রাসা (মুহতামিম, মজলিসে শূরা)</option>
+                                <option value="alia" {% if setting.institution_type == 'alia' %}selected{% endif %}>আলিয়া মাদ্রাসা (অধ্যক্ষ, গভর্নিং বডি)</option>
+                            </select>
+                            <small class="text-muted">ওয়েবসাইটের শিরোনাম ও পদবির পরিভাষা স্বয়ংক্রিয়ভাবে বদলে যাবে।</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">অ্যাক্সেন্ট কালার প্রিসেট</label>
                             <select name="ui_theme_preset" class="form-select form-select-sm">
                                 <option value="slate_blue" {% if (setting.ui_theme_preset or 'slate_blue') == 'slate_blue' %}selected{% endif %}>Slate Blue — শান্ত নীল (ডিফল্ট)</option>
                                 <option value="madrasa_emerald" {% if setting.ui_theme_preset == 'madrasa_emerald' %}selected{% endif %}>Madrasa Emerald — সফট পান্না সবুজ</option>
                                 <option value="warm_indigo" {% if setting.ui_theme_preset == 'warm_indigo' %}selected{% endif %}>Warm Indigo — আধুনিক ইন্ডিগো</option>
                                 <option value="minimal_charcoal" {% if setting.ui_theme_preset == 'minimal_charcoal' %}selected{% endif %}>Minimal Charcoal — একদম মিনিমাল গ্রে</option>
                             </select>
-                            <small class="text-muted">পুরো ড্যাশবোর্ড, সাইডবার ও ওয়েবসাইটে সফট মিনিমালিস্ট রঙ প্রয়োগ হবে।</small>
+                            <small class="text-muted">ড্যাশবোর্ড ও ওয়েবসাইটে সফট মিনিমালিস্ট রঙ প্রয়োগ হবে।</small>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label class="form-label fw-semibold small">বাংলা ফন্ট নির্বাচন (Bangla Font)</label>
                             <select name="bangla_font_choice" class="form-select form-select-sm">
                                 <option value="hind_siliguri" {% if (setting.bangla_font_choice or 'hind_siliguri') == 'hind_siliguri' %}selected{% endif %}>Hind Siliguri — আধুনিক ও পরিচ্ছন্ন (ডিফল্ট)</option>

@@ -161,6 +161,7 @@ def ensure_database_schema_for_engine(engine):
             ("sslc_is_sandbox", bool_true),
             ("sms_gateway_url", "VARCHAR(300)"),
             ("sms_api_key", "VARCHAR(150)"),
+            ("institution_type", "VARCHAR(30) DEFAULT 'school'"),
             ("ui_theme_preset", "VARCHAR(30) DEFAULT 'slate_blue'"),
             ("bangla_font_choice", "VARCHAR(120) DEFAULT 'hind_siliguri'"),
             ("letterhead_image", "VARCHAR(255)"),

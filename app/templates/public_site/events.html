@@ -1,0 +1,38 @@
+{% extends 'public_site/base_public.html' %}
+
+{% block title %}আসন্ন ইভেন্ট ও কার্যক্রম - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
+
+{% block content %}
+<section class="pub-page-header">
+    <div class="container">
+        <span class="pub-eyebrow mb-2"><i class="fas fa-calendar-check"></i> ক্যাম্পাস সময়সূচি</span>
+        <h1 class="h2 fw-bold text-dark mb-1">আসন্ন ইভেন্ট ও অনুষ্ঠানসমূহ</h1>
+        <p class="text-muted small mb-0">{{ inst_terms.institution_word }}র আসন্ন একাডেমিক, সাংস্কৃতিক ও দ্বীনি আয়োজনের তালিকা।</p>
+    </div>
+</section>
+
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row g-4">
+            {% for ev in upcoming_events %}
+            <div class="col-md-6">
+                <div class="pub-card p-4 h-100 d-flex align-items-start gap-3">
+                    <div class="pub-date-box flex-shrink-0 py-2 px-3">
+                        <div class="fs-5 fw-bold lh-1">{{ format_num(ev.day) }}</div>
+                        <div style="font-size: 0.78rem;">{{ ev.month_bn }}</div>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span class="sb-badge-neutral">{{ ev.category }}</span>
+                            <span class="pub-countdown-pill"><i class="far fa-clock"></i> আর {{ format_num(ev.days_left) }} দিন</span>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-1">{{ ev.title }}</h5>
+                        <div class="small text-muted"><i class="fas fa-map-marker-alt text-primary me-1 opacity-75"></i> স্থান: {{ ev.venue }}</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}
