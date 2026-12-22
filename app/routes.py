@@ -849,6 +849,39 @@ def settings():
                 save_compressed_image(sig_file, os.path.join(upload_dir, sig_filename), max_size=(800, 800))
                 setting.principal_signature = f"uploads/{sig_filename}"
 
+        # Minimalist UI Theme, Bangla Font & Custom Letterhead / Pad Settings
+        if 'ui_theme_preset' in request.form:
+            preset = (request.form.get('ui_theme_preset') or 'slate_blue').strip()
+            if preset in ('slate_blue', 'madrasa_emerald', 'warm_indigo', 'minimal_charcoal'):
+                setting.ui_theme_preset = preset
+        if 'bangla_font_choice' in request.form:
+            f_choice = (request.form.get('bangla_font_choice') or 'hind_siliguri').strip()[:120]
+            if f_choice in ('hind_siliguri', 'tiro_bangla', 'noto_sans_bengali') or f_choice.startswith('custom:'):
+                setting.bangla_font_choice = f_choice
+        if 'letterhead_mode' in request.form:
+            lh_mode = (request.form.get('letterhead_mode') or 'header_only').strip()
+            if lh_mode in ('header_only', 'full_page_bg'):
+                setting.letterhead_mode = lh_mode
+        if 'letterhead_top_margin_mm' in request.form:
+            try:
+                mm_val = int(float((request.form.get('letterhead_top_margin_mm') or '38').strip()))
+            except (ValueError, TypeError):
+                mm_val = 38
+            setting.letterhead_top_margin_mm = max(10, min(120, mm_val))
+
+        if request.form.get('remove_letterhead'):
+            setting.letterhead_image = None
+
+        lh_file = request.files.get('letterhead_image')
+        if lh_file and lh_file.filename:
+            ext = os.path.splitext(secure_filename(lh_file.filename))[1].lower()
+            if ext in ['.png', '.jpg', '.jpeg', '.webp']:
+                tid_tag = f"t{setting.tenant_id}_" if setting.tenant_id and setting.tenant_id > 1 else ""
+                lh_filename = f"{tid_tag}letterhead_pad{ext}"
+                # Keep crisp A4 print resolution (up to 2480x3508)
+                save_compressed_image(lh_file, os.path.join(upload_dir, lh_filename), max_size=(2480, 3508))
+                setting.letterhead_image = f"uploads/{lh_filename}"
+
         want_to_enable = True if request.form.get('enable_google_sync') else False
 
         if want_to_enable and not setting.enable_google_sync:

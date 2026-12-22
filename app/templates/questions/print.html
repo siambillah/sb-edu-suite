@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="{{ 'ar' if paper.language_mode == 'ar' else 'bn' }}" dir="{{ 'rtl' if paper.language_mode == 'ar' else 'ltr' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ paper.title }} - প্রিন্ট</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    {% if active_custom_font_item %}
+    <style>
+        @font-face {
+            font-family: 'SBCustomBangla';
+            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
+            font-weight: 100 900;
+            font-display: swap;
+        }
+    </style>
+    {% endif %}
+    <style>
+        body {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .qp-page {
+            max-width: {{ '216mm' if paper.paper_size == 'Legal' else '210mm' }};
+            margin: 16px auto 32px;
+        }
+        .qp-columns-2 {
+            column-count: 2;
+            column-gap: 10mm;
+            column-rule: 1px solid #cbd5e1;
+        }
+        .qp-question-item {
+            break-inside: avoid;
+            margin-bottom: 0.7rem;
+        }
+        .qp-section-block {
+            margin-bottom: 1.1rem;
+        }
+        .qp-section-title {
+            font-weight: 700;
+            font-size: 1rem;
+            border-bottom: 1px solid #94a3b8;
+            padding-bottom: 2px;
+            margin-bottom: 0.45rem;
+        }
+        .qp-ans-box {
+            background: #f0fdf4;
+            border: 1px dashed #86efac;
+            color: #166534;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 0.82rem;
+            margin-top: 4px;
+        }
+        @media print {
+            @page {
+                size: {{ 'legal portrait' if paper.paper_size == 'Legal' else 'A4 portrait' }};
+                margin: 10mm;
+            }
+            body { background: #ffffff !important; }
+            .qp-page { margin: 0 !important; max-width: none !important; }
+        }
+    </style>
+</head>
+{% set _fc = active_bangla_font or 'hind_siliguri' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+<body class="{{ _font_cls }} {{ 'font-ar' if paper.language_mode == 'ar' else '' }}">
+
+{% set lh_img = setting.letterhead_image if (paper.use_letterhead and setting and setting.letterhead_image) else '' %}
+{% set lh_mode = (setting.letterhead_mode or 'header_only') if lh_img else 'default' %}
+{% set lh_top_mm = setting.letterhead_top_margin_mm if (setting and setting.letterhead_top_margin_mm) else 38 %}
+{% set is_ar_paper = (paper.language_mode == 'ar') %}
+
+<!-- Print Toolbar (Hidden on Print) -->
+<div class="d-print-none bg-white border-bottom py-2 px-3 sticky-top" dir="ltr">
+    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2" style="max-width: 210mm;">
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('questions.edit_paper', paper_id=paper.id) }}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> এডিটরে ফিরুন
+            </a>
+            {% if show_answer_key %}
+            <a href="{{ url_for('questions.print_paper', paper_id=paper.id) }}" class="btn btn-sm btn-outline-primary">
+                শিক্ষার্থী কপি (উত্তর ছাড়া)
+            </a>
+            {% else %}
+            <a href="{{ url_for('questions.print_paper', paper_id=paper.id, answer_key=1) }}" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-key me-1"></i> শিক্ষক উত্তরমালা কপি
+            </a>
+            {% endif %}
+        </div>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-primary px-3">
+            <i class="fas fa-print me-1"></i> প্রিন্ট / PDF সেভ করুন
+        </button>
+    </div>
+</div>
+
+<!-- Printable Sheet -->
+<div class="qp-page sb-letterhead-sheet mode-{{ lh_mode }}"
+     style="{% if lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=lh_img) }}'); --lh-top-mm: {{ lh_top_mm }}mm;{% endif %}">
+
+    {% if lh_mode == 'header_only' %}
+        <img src="{{ url_for('static', filename=lh_img) }}" alt="Letterhead" class="sb-lh-header-img">
+    {% endif %}
+
+    <div class="sb-lh-body">
+        {% if show_answer_key %}
+        <div class="text-center mb-2">
+            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1">
+                TEACHER'S ANSWER KEY / শিক্ষক উত্তরমালা কপি
+            </span>
+        </div>
+        {% endif %}
+
+        <!-- Top Bismillah & Institution Header -->
+        <div class="text-center mb-2">
+            {% if paper.bismillah_text %}
+            <div class="{{ 'font-ar' if 'بِسْمِ' in paper.bismillah_text or is_ar_paper else '' }} fw-semibold mb-1" style="font-size: 0.95rem;">
+                {{ paper.bismillah_text }}
+            </div>
+            {% endif %}
+
+            {% if lh_mode == 'default' %}
+            <h4 class="fw-bold mb-0">{{ setting.school_name if setting and setting.school_name else 'SB EduSuite' }}</h4>
+            {% if setting and setting.school_address %}
+            <div class="small text-muted">{{ setting.school_address }}</div>
+            {% endif %}
+            {% endif %}
+
+            <div class="fw-bold mt-1" style="font-size: 1.05rem;">
+                {{ paper.exam_name or paper.title }}
+            </div>
+            <div class="small fw-semibold">
+                {% if is_ar_paper %}
+                    الصف: {{ paper.class_name or '—' }} &nbsp;|&nbsp; المادة: {{ paper.subject_name or '—' }}
+                {% else %}
+                    শ্রেণি: {{ paper.class_name or '—' }} &nbsp;|&nbsp; বিষয়: {{ paper.subject_name or '—' }}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Time & Marks Meta Bar -->
+        <div class="d-flex justify-content-between align-items-center border-top border-bottom border-dark py-1 px-1 mb-2 small fw-semibold">
+            <div>
+                {% if is_ar_paper %}الوقت: {{ paper.duration_text }}{% else %}সময়: {{ paper.duration_text }}{% endif %}
+            </div>
+            <div>
+                {% if is_ar_paper %}
+                    الدرجة الكاملة: {{ fmt_qnum(paper.full_marks) }}
+                {% else %}
+                    পূর্ণমান: {{ fmt_qnum(paper.full_marks) }}
+                {% endif %}
+            </div>
+        </div>
+
+        {% if paper.instructions %}
+        <div class="text-center small fst-italic mb-3">{{ paper.instructions }}</div>
+        {% endif %}
+
+        <!-- Sections & Questions -->
+        <div class="{{ 'qp-columns-2' if paper.columns_count == 2 else '' }}">
+            {% for sec in sections %}
+            {% set sec_rtl = (sec.direction == 'rtl') %}
+            <div class="qp-section-block {{ 'font-ar' if sec_rtl else '' }}" dir="{{ 'rtl' if sec_rtl else 'ltr' }}">
+                {% if sec.title %}
+                <div class="qp-section-title text-center">{{ sec.title }}</div>
+                {% endif %}
+                {% if sec.instruction %}
+                <div class="small text-muted mb-2">{{ sec.instruction }}</div>
+                {% endif %}
+
+                {% for q in sec.questions %}
+                <div class="qp-question-item">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="flex-grow-1" style="white-space: pre-line;">
+                            <strong>{{ fmt_qnum(loop.index, 'ar' if sec_rtl else paper.language_mode) }}।</strong>
+                            {{ q.text }}
+                        </div>
+                        {% if q.marks and q.marks > 0 %}
+                        <div class="fw-semibold small text-nowrap">
+                            [{{ fmt_qnum(q.marks, 'ar' if sec_rtl else paper.language_mode) }}]
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if q.options %}
+                    {% set opt_labels = ['أ', 'ب', 'ج', 'د'] if sec_rtl else ['ক', 'খ', 'গ', 'ঘ'] %}
+                    <div class="row g-1 mt-1 ps-3 pe-2 small">
+                        {% for opt in q.options %}
+                        <div class="col-6">
+                            ({{ opt_labels[loop.index0] if loop.index0 < 4 else loop.index }}) {{ opt }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {% if q.sub_questions %}
+                    <div class="mt-1 ps-3 pe-2">
+                        {% for sq in q.sub_questions %}
+                        <div class="d-flex justify-content-between align-items-start gap-2 small mb-1">
+                            <div><strong>{{ sq.label }})</strong> {{ sq.text }}</div>
+                            {% if sq.marks and sq.marks > 0 %}
+                            <div class="text-nowrap">{{ fmt_qnum(sq.marks, 'ar' if sec_rtl else paper.language_mode) }}</div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {% if show_answer_key and q.answer_key %}
+                    <div class="qp-ans-box">
+                        <strong>উত্তর:</strong> {{ q.answer_key }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+</body>
+</html>

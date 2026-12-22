@@ -29,6 +29,7 @@ from app.models import (
     NotificationLog,
     OnlineAdmission,
     PaymentTransaction,
+    QuestionPaper,
     SalaryPayment,
     SchoolTenant,
     Section,
@@ -138,6 +139,7 @@ def factory_reset_database(
     অ্যাডমিন একাউন্ট ও লাইসেন্স কী নিরাপদে অক্ষুণ্ণ থাকে।
     """
     # Strict child-first deletion order (PRAGMA foreign_keys=ON safe)
+    QuestionPaper.query.delete(synchronize_session=False)
     NotificationLog.query.delete(synchronize_session=False)
     Homework.query.delete(synchronize_session=False)
     ExamRoutine.query.delete(synchronize_session=False)
@@ -812,6 +814,51 @@ def load_one_year_demo_data(db_ext, session_year='2026', tenant=None, branch=Non
             end_time="12:30",
             room_no="Hall A",
         ))
+
+    # Sample Question Papers (1 Bangla Standard/CQ + 1 Madrasa Arabic RTL)
+    from app.questions import STARTER_FRAMES
+    bn_frame = STARTER_FRAMES['standard_bn']
+    ar_frame = STARTER_FRAMES['madrasa_ar']
+    db_ext.session.add(QuestionPaper(
+        tenant_id=tid,
+        branch_id=bid,
+        title="বাংলা প্রথম পত্র — অর্ধবার্ষিক পরীক্ষা ২০২৬",
+        exam_name=f"অর্ধবার্ষিক পরীক্ষা {session_year}",
+        class_name="পঞ্চম শ্রেণি",
+        subject_name="বাংলা",
+        language_mode="bn",
+        frame_type="standard_bn",
+        bismillah_text=bn_frame['bismillah_text'],
+        duration_text=bn_frame['duration_text'],
+        full_marks=100.0,
+        pass_marks=33.0,
+        instructions=bn_frame['instructions'],
+        paper_size="A4",
+        columns_count=1,
+        use_letterhead=True,
+        sections_json=json.dumps(bn_frame['sections'], ensure_ascii=False),
+        created_by="Demo Principal / Admin",
+    ))
+    db_ext.session.add(QuestionPaper(
+        tenant_id=tid,
+        branch_id=bid,
+        title="الامتحان النصفي — القرآن والفقه (মাদ্রাসা আরবি প্রশ্নপত্র)",
+        exam_name=f"الامتحان النصفي {session_year}",
+        class_name="الصف الخامس",
+        subject_name="القرآن والفقه",
+        language_mode="ar",
+        frame_type="madrasa_ar",
+        bismillah_text=ar_frame['bismillah_text'],
+        duration_text=ar_frame['duration_text'],
+        full_marks=100.0,
+        pass_marks=33.0,
+        instructions=ar_frame['instructions'],
+        paper_size="A4",
+        columns_count=1,
+        use_letterhead=True,
+        sections_json=json.dumps(ar_frame['sections'], ensure_ascii=False),
+        created_by="Demo Principal / Admin",
+    ))
 
     for hw_idx, sub in enumerate(first_subs[:2], start=1):
         db_ext.session.add(Homework(

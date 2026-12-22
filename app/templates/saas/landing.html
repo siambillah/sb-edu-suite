@@ -14,15 +14,17 @@
             color: #0f172a;
         }
         .saas-hero {
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #065f46 100%);
-            color: #fff;
-            padding: 4.5rem 0 4rem;
+            background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+            border-bottom: 1px solid #e5e7eb;
+            color: #0f172a;
+            padding: 4rem 0 3.5rem;
             position: relative;
             overflow: hidden;
         }
         .saas-nav {
-            background: rgba(15, 23, 42, 0.96);
+            background: rgba(255, 255, 255, 0.96);
             backdrop-filter: blur(8px);
+            border-bottom: 1px solid #e5e7eb;
         }
         .module-card {
             border: 1px solid rgba(15, 23, 42, 0.08);
@@ -60,30 +62,30 @@
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg navbar-dark saas-nav sticky-top shadow-sm">
+<nav class="navbar navbar-expand-lg navbar-light saas-nav sticky-top">
     <div class="container">
-        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('saas.platform') }}">
-            <span class="rounded-3 bg-primary px-2 py-1"><i class="fas fa-graduation-cap"></i></span>
-            <span>SB EduSuite <small class="text-info fw-normal">SaaS</small></span>
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-dark" href="{{ url_for('saas.platform') }}">
+            <span class="rounded-3 px-2 py-1" style="background: var(--sb-accent-soft); color: var(--sb-accent);"><i class="fas fa-graduation-cap"></i></span>
+            <span>SB EduSuite <small class="text-primary fw-normal">SaaS</small></span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#saasNav">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="saasNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if active_section == 'all' else '' }}" href="{{ url_for('saas.platform') }}">হোম / Overview</a></li>
-                <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if active_section == 'features' else '' }}" href="{{ url_for('saas.features') }}">মডিউলসমূহ / Features</a></li>
-                <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if active_section == 'pricing' else '' }}" href="{{ url_for('saas.pricing') }}">প্যাকেজ ও ক্যালকুলেটর / Pricing</a></li>
+                <li class="nav-item"><a class="nav-link {{ 'active fw-semibold text-primary' if active_section == 'all' else '' }}" href="{{ url_for('saas.platform') }}">হোম / Overview</a></li>
+                <li class="nav-item"><a class="nav-link {{ 'active fw-semibold text-primary' if active_section == 'features' else '' }}" href="{{ url_for('saas.features') }}">মডিউলসমূহ / Features</a></li>
+                <li class="nav-item"><a class="nav-link {{ 'active fw-semibold text-primary' if active_section == 'pricing' else '' }}" href="{{ url_for('saas.pricing') }}">প্যাকেজ ও ক্যালকুলেটর / Pricing</a></li>
                 <li class="nav-item"><a class="nav-link" href="{{ url_for('saas.demo_hub') }}">লাইভ ডেমো / Demo</a></li>
             </ul>
             <div class="d-flex gap-2 align-items-center flex-wrap">
-                <a href="{{ url_for('main.login') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+                <a href="{{ url_for('main.login') }}" class="btn btn-outline-secondary btn-sm px-3">
                     <i class="fas fa-sign-in-alt me-1"></i> লগইন
                 </a>
                 <form method="POST" action="{{ url_for('saas.demo_start') }}" class="d-inline">
                     <input type="hidden" name="role" value="admin">
                     <input type="hidden" name="target" value="dashboard">
-                    <button type="submit" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark">
+                    <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold">
                         <i class="fas fa-rocket me-1"></i> ১-ক্লিকে লাইভ ডেমো দেখুন
                     </button>
                 </form>
@@ -96,27 +98,27 @@
     <div class="container">
         <div class="row align-items-center g-4">
             <div class="col-lg-7">
-                <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-3 fw-bold">
-                    <i class="fas fa-mosque me-1"></i> স্কুল, কওমি ও আলিয়া মাদ্রাসা — সব প্রতিষ্ঠানের জন্য মডুলার SaaS ERP
+                <span class="sb-badge-soft mb-3 d-inline-block">
+                    <i class="fas fa-mosque me-1"></i> স্কুল, কওমি ও আলিয়া মাদ্রাসা — সব প্রতিষ্ঠানের জন্য মিনিমালিস্ট SaaS ERP
                 </span>
-                <h1 class="display-5 fw-bold mb-3">
+                <h1 class="display-5 fw-bold text-dark mb-3">
                     স্মার্ট স্কুল ও মাদ্রাসা ম্যানেজমেন্ট সফটওয়্যার
                 </h1>
-                <p class="lead text-light opacity-75 mb-4">
-                    রেজাল্ট (২৫%+২৫%+৫০%), CR80 আইডি কার্ড, অনলাইন ভর্তি ও ওয়েবসাইট, যাকাত-দান-বোর্ডিং হিসাব, বায়োমেট্রিক হাজিরা, শিক্ষক-অভিভাবক পোর্টাল এবং বিকাশ/নগদ/SSLCommerz — আপনার প্রতিষ্ঠানের প্রয়োজন অনুযায়ী মডিউল বেছে নিন।
+                <p class="lead text-secondary mb-4">
+                    রেজাল্ট (২৫%+২৫%+৫০%), CR80 আইডি কার্ড, বাংলা ও আরবি RTL প্রশ্নপত্র বিল্ডার, কাস্টম লেটারহেড প্রিন্ট, অনলাইন ভর্তি ও ওয়েবসাইট, হিসাববিজ্ঞান এবং বিকাশ/নগদ/SSLCommerz — সব এক প্ল্যাটফর্মে।
                 </p>
-                <div class="d-flex flex-wrap gap-3">
+                <div class="d-flex flex-wrap gap-2">
                     <form method="POST" action="{{ url_for('saas.demo_start') }}" class="d-inline">
                         <input type="hidden" name="role" value="admin">
                         <input type="hidden" name="target" value="dashboard">
-                        <button type="submit" class="btn btn-warning btn-lg rounded-pill px-4 fw-bold text-dark shadow">
+                        <button type="submit" class="btn btn-primary btn-lg px-4 fw-semibold">
                             <i class="fas fa-play-circle me-2"></i>১-ক্লিকে লাইভ ডেমো দেখুন
                         </button>
                     </form>
-                    <a href="#calculator" class="btn btn-outline-light btn-lg rounded-pill px-4 fw-semibold">
+                    <a href="#calculator" class="btn btn-outline-primary btn-lg px-4 fw-semibold">
                         <i class="fas fa-calculator me-2"></i>প্যাকেজ তৈরি করুন
                     </a>
-                    <a href="{{ url_for('saas.demo_hub') }}" class="btn btn-outline-info btn-lg rounded-pill px-4 fw-semibold">
+                    <a href="{{ url_for('saas.demo_hub') }}" class="btn btn-outline-secondary btn-lg px-4 fw-semibold">
                         <i class="fas fa-users me-2"></i>সব রোল ডেমো
                     </a>
                 </div>

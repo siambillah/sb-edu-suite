@@ -1,0 +1,429 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'প্রশ্নপত্র সম্পাদনা' if is_edit else 'নতুন প্রশ্নপত্র তৈরি' }} - SB EduSuite{% endblock %}
+
+{% block extra_head %}
+<style>
+    .qb-sticky-bar {
+        position: sticky;
+        top: 0;
+        z-index: 80;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--sb-border);
+    }
+    .qb-section-card {
+        background: #ffffff;
+        border: 1px solid var(--sb-border);
+        border-radius: 12px;
+        margin-bottom: 1rem;
+    }
+    .qb-question-row {
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 0.85rem;
+        margin-bottom: 0.75rem;
+    }
+    .qb-symbol-btn {
+        font-size: 0.82rem;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--sb-border);
+        background: #ffffff;
+        color: var(--sb-text);
+        cursor: pointer;
+    }
+    .qb-symbol-btn:hover {
+        background: var(--sb-accent-soft);
+        border-color: var(--sb-accent-border);
+        color: var(--sb-accent-text);
+    }
+    .qb-rtl-input {
+        direction: rtl;
+        text-align: right;
+        font-family: var(--sb-font-ar) !important;
+        font-size: 1.05rem;
+        line-height: 1.9;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<form id="questionPaperForm" method="POST" action="{{ url_for('questions.edit_paper', paper_id=paper.id) if is_edit else url_for('questions.create_paper', frame=paper.frame_type) }}">
+    <input type="hidden" name="frame_type" value="{{ paper.frame_type }}">
+    <input type="hidden" name="sections_json" id="sectionsJsonInput" value="">
+    <input type="hidden" name="action" id="formActionInput" value="save">
+
+    <!-- Sticky Action & Live Marks Bar -->
+    <div class="qb-sticky-bar px-3 py-2 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('questions.list_papers') }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i>
+                </a>
+                <div>
+                    <div class="fw-bold small">{{ 'প্রশ্নপত্র সম্পাদনা' if is_edit else 'নতুন প্রশ্নপত্র বিল্ডার' }}</div>
+                    <div class="text-muted" style="font-size: 0.74rem;">
+                        প্রশ্নের মোট নম্বর: <strong id="liveTotalMarks" class="text-primary">0</strong> /
+                        <span id="targetFullMarks">{{ paper.full_marks|int }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                {% if is_edit %}
+                <a href="{{ url_for('questions.print_paper', paper_id=paper.id) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-eye me-1"></i> প্রিভিউ
+                </a>
+                {% endif %}
+                <button type="submit" onclick="document.getElementById('formActionInput').value='save'" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-save me-1"></i> সেভ করুন
+                </button>
+                <button type="submit" onclick="document.getElementById('formActionInput').value='save_and_print'" class="btn btn-sm btn-primary">
+                    <i class="fas fa-print me-1"></i> সেভ ও প্রিন্ট
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid pb-5">
+        <!-- Paper Header & Layout Settings -->
+        <div class="card mb-3">
+            <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small"><i class="fas fa-sliders-h me-1 text-primary"></i> প্রশ্নপত্রের শিরোনাম ও ফরম্যাট</span>
+                <button class="btn btn-sm btn-link text-decoration-none p-0 small" type="button" data-bs-toggle="collapse" data-bs-target="#headerSettingsCollapse">
+                    সংকুচিত / বিস্তৃত করুন
+                </button>
+            </div>
+            <div class="collapse show" id="headerSettingsCollapse">
+                <div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">প্রশ্নপত্রের নাম <span class="text-danger">*</span></label>
+                            <input type="text" name="title" class="form-control form-control-sm" value="{{ paper.title }}" required placeholder="যেমন: বাংলা ১ম পত্র - অর্ধবার্ষিক">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">পরীক্ষার নাম</label>
+                            <input type="text" name="exam_name" list="examSuggestions" class="form-control form-control-sm" value="{{ paper.exam_name or '' }}" placeholder="অর্ধবার্ষিক পরীক্ষা ২০২৬">
+                            <datalist id="examSuggestions">
+                                {% for e in exams %}<option value="{{ e.name }} {{ e.year }}">{% endfor %}
+                            </datalist>
+                        </div>
+                        <div class="col-md-2 col-6">
+                            <label class="form-label small fw-semibold mb-1">শ্রেণি / জামাত</label>
+                            <input type="text" name="class_name" list="classSuggestions" class="form-control form-control-sm" value="{{ paper.class_name or '' }}" placeholder="পঞ্চম শ্রেণি">
+                            <datalist id="classSuggestions">
+                                {% for c in classes %}<option value="{{ c.name }}">{% endfor %}
+                            </datalist>
+                        </div>
+                        <div class="col-md-2 col-6">
+                            <label class="form-label small fw-semibold mb-1">বিষয় / কিতাব</label>
+                            <input type="text" name="subject_name" list="subjectSuggestions" class="form-control form-control-sm" value="{{ paper.subject_name or '' }}" placeholder="বাংলা / ফিকহ">
+                            <datalist id="subjectSuggestions">
+                                {% for s in subjects %}<option value="{{ s }}">{% endfor %}
+                            </datalist>
+                        </div>
+
+                        <div class="col-md-3 col-6">
+                            <label class="form-label small fw-semibold mb-1">ভাষা ও নম্বর ধরন</label>
+                            <select name="language_mode" id="languageModeSelect" class="form-select form-select-sm">
+                                <option value="bn" {% if paper.language_mode == 'bn' %}selected{% endif %}>বাংলা (১, ২, ৩)</option>
+                                <option value="ar" {% if paper.language_mode == 'ar' %}selected{% endif %}>আরবি RTL (١, ٢, ٣)</option>
+                                <option value="mixed" {% if paper.language_mode == 'mixed' %}selected{% endif %}>মিশ্র বাংলা + আরবি</option>
+                                <option value="en" {% if paper.language_mode == 'en' %}selected{% endif %}>English (1, 2, 3)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label class="form-label small fw-semibold mb-1">বিসমিল্লাহ / শীর্ষ লেখা</label>
+                            <input type="text" name="bismillah_text" class="form-control form-control-sm" value="{{ paper.bismillah_text or '' }}" placeholder="بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ">
+                        </div>
+                        <div class="col-md-2 col-4">
+                            <label class="form-label small fw-semibold mb-1">সময়</label>
+                            <input type="text" name="duration_text" class="form-control form-control-sm" value="{{ paper.duration_text or '২ ঘণ্টা ৩০ মিনিট' }}">
+                        </div>
+                        <div class="col-md-2 col-4">
+                            <label class="form-label small fw-semibold mb-1">পূর্ণমান</label>
+                            <input type="number" step="0.5" name="full_marks" id="fullMarksInput" class="form-control form-control-sm" value="{{ paper.full_marks|int if paper.full_marks == paper.full_marks|int else paper.full_marks }}">
+                        </div>
+                        <div class="col-md-2 col-4">
+                            <label class="form-label small fw-semibold mb-1">পাস মার্কস</label>
+                            <input type="number" step="0.5" name="pass_marks" class="form-control form-control-sm" value="{{ paper.pass_marks|int if paper.pass_marks == paper.pass_marks|int else paper.pass_marks }}">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">সাধারণ নির্দেশনা (Instructions)</label>
+                            <input type="text" name="instructions" class="form-control form-control-sm" value="{{ paper.instructions or '' }}" placeholder="[দ্রষ্টব্য: ডান পাশের সংখ্যা প্রশ্নের পূর্ণমান জ্ঞাপক।]">
+                        </div>
+                        <div class="col-md-2 col-6">
+                            <label class="form-label small fw-semibold mb-1">কাগজের মাপ</label>
+                            <select name="paper_size" class="form-select form-select-sm">
+                                <option value="A4" {% if paper.paper_size == 'A4' %}selected{% endif %}>A4</option>
+                                <option value="Legal" {% if paper.paper_size == 'Legal' %}selected{% endif %}>Legal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 col-6">
+                            <label class="form-label small fw-semibold mb-1">কলাম সংখ্যা</label>
+                            <select name="columns_count" class="form-select form-select-sm">
+                                <option value="1" {% if paper.columns_count == 1 %}selected{% endif %}>১ কলাম</option>
+                                <option value="2" {% if paper.columns_count == 2 %}selected{% endif %}>২ কলাম (MCQ/কমপ্যাক্ট)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" id="useLetterheadSwitch" name="use_letterhead" value="1" {% if paper.use_letterhead %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="useLetterheadSwitch">লেটারহেড</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Arabic & Math Symbol Insert Bar (Mobile Friendly) -->
+        <div class="card mb-3">
+            <div class="card-body py-2 px-3 d-flex align-items-center flex-wrap gap-1">
+                <span class="small text-muted fw-semibold me-2"><i class="fas fa-keyboard me-1"></i>১-ট্যাপ চিহ্ন:</span>
+                {% for sym in ['بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', 'ﷺ', 'ﷻ', 'رضي الله عنه', '« »', '×', '÷', '√', '°', 'π', '²', '³', '৳'] %}
+                <button type="button" class="qb-symbol-btn" onclick="insertQuickSymbol('{{ sym }}')">{{ sym }}</button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Sections Container -->
+        <div id="sectionsContainer"></div>
+
+        <!-- Add Section Buttons -->
+        <div class="card p-3 text-center">
+            <div class="small text-muted mb-2">নতুন বিভাগ যুক্ত করুন (Add Section)</div>
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addSection('short', 'ltr')">
+                    <i class="fas fa-plus me-1"></i> বাংলা সংক্ষিপ্ত / রচনামূলক
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addSection('mcq', 'ltr')">
+                    <i class="fas fa-list-ol me-1"></i> MCQ বহুনির্বাচনি
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addSection('cq', 'ltr')">
+                    <i class="fas fa-lightbulb me-1"></i> সৃজনশীল (CQ)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addSection('short', 'rtl')">
+                    <i class="fas fa-mosque me-1"></i> আরবি বিভাগ (RTL)
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+let sectionsState = {{ sections_data | tojson }};
+let lastFocusedInput = null;
+
+document.addEventListener('focusin', function (e) {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+        lastFocusedInput = e.target;
+    }
+});
+
+function insertQuickSymbol(sym) {
+    if (!lastFocusedInput) return;
+    const start = lastFocusedInput.selectionStart || lastFocusedInput.value.length;
+    const end = lastFocusedInput.selectionEnd || lastFocusedInput.value.length;
+    const val = lastFocusedInput.value;
+    lastFocusedInput.value = val.slice(0, start) + sym + val.slice(end);
+    lastFocusedInput.focus();
+    lastFocusedInput.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function addSection(qType, dir) {
+    const isRtl = dir === 'rtl';
+    let title = isRtl ? 'قسم جديد' : (qType === 'mcq' ? 'বহুনির্বাচনি প্রশ্ন (MCQ)' : (qType === 'cq' ? 'সৃজনশীল অংশ' : 'নতুন বিভাগ'));
+    let instruction = isRtl ? 'أجب عن الأسئلة الآتية:' : 'সকল প্রশ্নের উত্তর দাও।';
+    let initQ = { text: '', marks: qType === 'mcq' ? 1 : (qType === 'cq' ? 10 : 5), options: qType === 'mcq' ? ['', '', '', ''] : [], sub_questions: [], answer_key: '' };
+    if (qType === 'cq') {
+        initQ.sub_questions = [
+            { label: 'ক', text: '', marks: 1 },
+            { label: 'খ', text: '', marks: 2 },
+            { label: 'গ', text: '', marks: 3 },
+            { label: 'ঘ', text: '', marks: 4 },
+        ];
+    }
+    sectionsState.push({
+        title: title,
+        direction: dir,
+        instruction: instruction,
+        q_type: qType,
+        questions: [initQ]
+    });
+    renderSections();
+}
+
+function removeSection(sIdx) {
+    if (!confirm('এই বিভাগটি মুছে ফেলবেন?')) return;
+    sectionsState.splice(sIdx, 1);
+    renderSections();
+}
+
+function toggleSectionDir(sIdx) {
+    sectionsState[sIdx].direction = sectionsState[sIdx].direction === 'rtl' ? 'ltr' : 'rtl';
+    renderSections();
+}
+
+function addQuestion(sIdx) {
+    const sec = sectionsState[sIdx];
+    const qType = sec.q_type || 'short';
+    let newQ = {
+        text: '',
+        marks: qType === 'mcq' ? 1 : (qType === 'cq' ? 10 : 5),
+        options: qType === 'mcq' ? ['', '', '', ''] : [],
+        sub_questions: qType === 'cq' ? [
+            { label: 'ক', text: '', marks: 1 },
+            { label: 'খ', text: '', marks: 2 },
+            { label: 'গ', text: '', marks: 3 },
+            { label: 'ঘ', text: '', marks: 4 },
+        ] : [],
+        answer_key: ''
+    };
+    sec.questions.push(newQ);
+    renderSections();
+}
+
+function removeQuestion(sIdx, qIdx) {
+    sectionsState[sIdx].questions.splice(qIdx, 1);
+    renderSections();
+}
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function recalcMarks() {
+    let total = 0;
+    sectionsState.forEach(sec => {
+        (sec.questions || []).forEach(q => {
+            total += parseFloat(q.marks || 0) || 0;
+        });
+    });
+    const el = document.getElementById('liveTotalMarks');
+    if (el) el.textContent = Number.isInteger(total) ? total : total.toFixed(1);
+    const fullEl = document.getElementById('fullMarksInput');
+    const targetEl = document.getElementById('targetFullMarks');
+    if (fullEl && targetEl) targetEl.textContent = fullEl.value || '0';
+}
+
+function renderSections() {
+    const container = document.getElementById('sectionsContainer');
+    container.innerHTML = '';
+
+    sectionsState.forEach((sec, sIdx) => {
+        const isRtl = sec.direction === 'rtl';
+        const rtlClass = isRtl ? 'qb-rtl-input' : '';
+        const card = document.createElement('div');
+        card.className = 'qb-section-card p-3';
+
+        let questionsHtml = '';
+        (sec.questions || []).forEach((q, qIdx) => {
+            let extraHtml = '';
+            if (sec.q_type === 'mcq') {
+                const optLabels = isRtl ? ['أ', 'ب', 'ج', 'د'] : ['ক', 'খ', 'গ', 'ঘ'];
+                while ((q.options || []).length < 4) q.options.push('');
+                extraHtml += `<div class="row g-2 mt-1">`;
+                for (let oi = 0; oi < 4; oi++) {
+                    extraHtml += `
+                        <div class="col-6 col-md-3">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">${optLabels[oi]}</span>
+                                <input type="text" class="form-control ${rtlClass}" value="${escapeHtml(q.options[oi])}"
+                                       oninput="sectionsState[${sIdx}].questions[${qIdx}].options[${oi}]=this.value" placeholder="অপশন ${optLabels[oi]}">
+                            </div>
+                        </div>`;
+                }
+                extraHtml += `</div>`;
+            } else if (sec.q_type === 'cq') {
+                extraHtml += `<div class="mt-2 ps-2 border-start">`;
+                (q.sub_questions || []).forEach((sq, sqIdx) => {
+                    extraHtml += `
+                        <div class="row g-1 align-items-center mb-1">
+                            <div class="col-2 col-md-1">
+                                <input type="text" class="form-control form-control-sm text-center fw-bold" value="${escapeHtml(sq.label)}"
+                                       oninput="sectionsState[${sIdx}].questions[${qIdx}].sub_questions[${sqIdx}].label=this.value">
+                            </div>
+                            <div class="col-7 col-md-9">
+                                <input type="text" class="form-control form-control-sm ${rtlClass}" value="${escapeHtml(sq.text)}"
+                                       oninput="sectionsState[${sIdx}].questions[${qIdx}].sub_questions[${sqIdx}].text=this.value" placeholder="উপ-প্রশ্ন লিখুন...">
+                            </div>
+                            <div class="col-3 col-md-2">
+                                <input type="number" step="0.5" class="form-control form-control-sm text-center" value="${sq.marks}"
+                                       oninput="sectionsState[${sIdx}].questions[${qIdx}].sub_questions[${sqIdx}].marks=parseFloat(this.value||0)" placeholder="নম্বর">
+                            </div>
+                        </div>`;
+                });
+                extraHtml += `</div>`;
+            }
+
+            questionsHtml += `
+                <div class="qb-question-row">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge bg-white text-dark border">প্রশ্ন #${qIdx + 1}</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="input-group input-group-sm" style="width: 115px;">
+                                <span class="input-group-text">নম্বর</span>
+                                <input type="number" step="0.5" class="form-control text-center fw-semibold" value="${q.marks}"
+                                       oninput="sectionsState[${sIdx}].questions[${qIdx}].marks=parseFloat(this.value||0); recalcMarks();">
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeQuestion(${sIdx}, ${qIdx})" title="প্রশ্ন মুছুন">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <textarea rows="2" class="form-control form-control-sm ${rtlClass}"
+                              oninput="sectionsState[${sIdx}].questions[${qIdx}].text=this.value"
+                              placeholder="${isRtl ? 'اكتب السؤال هنا...' : (sec.q_type === 'cq' ? 'উদ্দীপক লিখুন...' : 'প্রশ্নটি এখানে লিখুন...')}">${escapeHtml(q.text)}</textarea>
+                    ${extraHtml}
+                    <div class="mt-2">
+                        <input type="text" class="form-control form-control-sm bg-white ${rtlClass}" value="${escapeHtml(q.answer_key)}"
+                               oninput="sectionsState[${sIdx}].questions[${qIdx}].answer_key=this.value"
+                               placeholder="উত্তর সংকেত / Answer Key (ঐচ্ছিক — শুধু শিক্ষকের প্রিন্টে দেখাবে)">
+                    </div>
+                </div>`;
+        });
+
+        card.innerHTML = `
+            <div class="row g-2 align-items-center pb-2 mb-3 border-bottom">
+                <div class="col-md-5">
+                    <input type="text" class="form-control form-control-sm fw-bold ${rtlClass}" value="${escapeHtml(sec.title)}"
+                           oninput="sectionsState[${sIdx}].title=this.value" placeholder="বিভাগের শিরোনাম">
+                </div>
+                <div class="col-md-4">
+                    <input type="text" class="form-control form-control-sm ${rtlClass}" value="${escapeHtml(sec.instruction)}"
+                           oninput="sectionsState[${sIdx}].instruction=this.value" placeholder="বিভাগের নির্দেশনা (যেমন: যেকোনো ৫টি)">
+                </div>
+                <div class="col-md-3 d-flex justify-content-end gap-1 flex-wrap">
+                    <button type="button" class="btn btn-sm ${isRtl ? 'btn-primary' : 'btn-outline-secondary'}" onclick="toggleSectionDir(${sIdx})" title="LTR / RTL বদলান">
+                        ${isRtl ? 'RTL আরবি' : 'LTR বাংলা'}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeSection(${sIdx})" title="বিভাগ মুছুন">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            <div>${questionsHtml}</div>
+            <button type="button" class="btn btn-sm btn-outline-primary w-100" onclick="addQuestion(${sIdx})">
+                <i class="fas fa-plus me-1"></i> এই বিভাগে নতুন প্রশ্ন যোগ করুন
+            </button>`;
+
+        container.appendChild(card);
+    });
+
+    recalcMarks();
+}
+
+document.getElementById('fullMarksInput').addEventListener('input', recalcMarks);
+document.getElementById('questionPaperForm').addEventListener('submit', function () {
+    document.getElementById('sectionsJsonInput').value = JSON.stringify(sectionsState);
+});
+
+renderSections();
+</script>
+{% endblock %}

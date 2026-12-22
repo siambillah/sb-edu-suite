@@ -1,18 +1,30 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang or 'en' }}">
+<html lang="{{ current_lang or 'en' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f172a">
-    <title>{% block title %}School Result System{% endblock %}</title>
+    <meta name="theme-color" content="#ffffff">
+    <title>{% block title %}SB EduSuite{% endblock %}</title>
     <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}">
-    <!-- 100% Offline Local Vendor Assets (Bootstrap 5 + FontAwesome 6 + Modern Theme) -->
+    <!-- 100% Offline Local Vendor Assets (Bootstrap 5 + FontAwesome 6 + Minimalist Light Theme) -->
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    {% if active_custom_font_item %}
+    <style>
+        @font-face {
+            font-family: 'SBCustomBangla';
+            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
+            font-weight: 100 900;
+            font-display: swap;
+        }
+    </style>
+    {% endif %}
     {% block extra_head %}{% endblock %}
 </head>
-<body>
+{% set _fc = active_bangla_font or 'hind_siliguri' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+<body class="{{ _font_cls }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 
 {% set ep = request.endpoint or '' %}
 {% set is_published = true if (not system_settings or system_settings.results_published is none) else system_settings.results_published %}
@@ -31,26 +43,26 @@
                 {% if system_settings and system_settings.school_logo %}
                     <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="Logo" class="sb-brand-logo">
                 {% else %}
-                    <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary bg-opacity-25 text-info" style="width: 50px; height: 50px;">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-3" style="width: 46px; height: 46px; background: var(--sb-accent-soft); color: var(--sb-accent);">
                         <i class="fas fa-graduation-cap fa-lg"></i>
                     </div>
                 {% endif %}
                 <div class="sb-brand-name">
                     {{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}
                 </div>
-                <span class="badge bg-primary bg-opacity-25 text-info mt-1" style="font-size: 0.7rem;">
-                    {{ _('Session') }} {{ format_num(system_settings.active_session if system_settings and system_settings.active_session else '2026') }}
-                </span>
-                {% if current_branch %}
-                <div class="mt-1">
-                    <span class="badge bg-info bg-opacity-25 text-light" style="font-size: 0.65rem;">
+                <div class="d-flex justify-content-center flex-wrap gap-1 mt-2">
+                    <span class="sb-badge-soft" style="font-size: 0.68rem;">
+                        {{ _('Session') }} {{ format_num(system_settings.active_session if system_settings and system_settings.active_session else '2026') }}
+                    </span>
+                    {% if current_branch %}
+                    <span class="sb-badge-neutral" style="font-size: 0.66rem;">
                         <i class="fas fa-code-branch me-1"></i>{{ current_branch.name }}
                     </span>
+                    {% endif %}
+                    {% if system_settings and system_settings.is_demo_mode %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size: 0.64rem;">DEMO</span>
+                    {% endif %}
                 </div>
-                {% endif %}
-                {% if system_settings and system_settings.is_demo_mode %}
-                    <span class="badge bg-warning text-dark mt-1" style="font-size: 0.65rem;">DEMO DATA</span>
-                {% endif %}
             </div>
 
             <div class="flex-grow-1 py-2">
@@ -92,14 +104,17 @@
                 </a>
                 {% endif %}
                 <a href="{{ url_for('operations.attendance_entry') }}" class="sb-nav-link {{ 'active' if ep == 'operations.attendance_entry' else '' }}">
-                    <i class="fas fa-clipboard-check text-success"></i> {{ _('Attendance') }}
+                    <i class="fas fa-clipboard-check"></i> {{ _('Attendance') }}
+                </a>
+                <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}">
+                    <i class="fas fa-file-signature"></i> প্রশ্নপত্র বিল্ডার
                 </a>
                 {% if module_enabled('portals_pwa') %}
                 <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}">
-                    <i class="fas fa-calendar-week text-primary"></i> {{ _('Routines') }}
+                    <i class="fas fa-calendar-week"></i> {{ _('Routines') }}
                 </a>
                 <a href="{{ url_for('portal.homework_list') }}" class="sb-nav-link {{ 'active' if ep == 'portal.homework_list' else '' }}">
-                    <i class="fas fa-book-open text-warning"></i> {{ _('Homework') }}
+                    <i class="fas fa-book-open"></i> {{ _('Homework') }}
                 </a>
                 {% endif %}
                 {% endif %}
@@ -234,19 +249,19 @@
                 {% endif %}
             </div>
 
-            <div class="p-2 border-top border-secondary border-opacity-25">
-                <a href="{{ url_for('main.logout') }}" class="sb-nav-link bg-danger bg-opacity-75 text-white justify-content-center fw-semibold m-1">
-                    <i class="fas fa-sign-out-alt"></i> {{ _('Logout') }}
+            <div class="p-2 border-top">
+                <a href="{{ url_for('main.logout') }}" class="sb-nav-link text-danger justify-content-center fw-semibold m-1" style="background: #fef2f2;">
+                    <i class="fas fa-sign-out-alt text-danger"></i> {{ _('Logout') }}
                 </a>
             </div>
         </nav>
 
         <!-- Main Column -->
         <div class="col-md-10 ms-sm-auto d-flex flex-column min-vh-100">
-            <!-- Mobile Header -->
-            <div class="d-md-none bg-dark text-white px-3 py-2 d-flex justify-content-between align-items-center d-print-none">
+            <!-- Mobile Header (Light Minimalist) -->
+            <div class="d-md-none sb-mobile-header px-3 py-2 d-flex justify-content-between align-items-center d-print-none">
                 <div class="d-flex align-items-center gap-2 text-truncate">
-                    <i class="fas fa-graduation-cap text-info"></i>
+                    <i class="fas fa-graduation-cap text-primary"></i>
                     <strong class="text-truncate">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</strong>
                 </div>
                 <div class="d-flex align-items-center gap-1">

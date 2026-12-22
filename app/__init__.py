@@ -161,6 +161,11 @@ def ensure_database_schema_for_engine(engine):
             ("sslc_is_sandbox", bool_true),
             ("sms_gateway_url", "VARCHAR(300)"),
             ("sms_api_key", "VARCHAR(150)"),
+            ("ui_theme_preset", "VARCHAR(30) DEFAULT 'slate_blue'"),
+            ("bangla_font_choice", "VARCHAR(120) DEFAULT 'hind_siliguri'"),
+            ("letterhead_image", "VARCHAR(255)"),
+            ("letterhead_mode", "VARCHAR(20) DEFAULT 'header_only'"),
+            ("letterhead_top_margin_mm", "INTEGER DEFAULT 38"),
         ],
         "branch": [
             ("tenant_id", "INTEGER"),
@@ -362,6 +367,44 @@ def create_app():
         translate, to_bn_digits, format_num, format_currency, inject_i18n_context
     )
 
+    def _list_custom_fonts():
+        fonts_dir = os.path.join(app.root_path, 'static', 'fonts', 'custom')
+        items = []
+        if os.path.isdir(fonts_dir):
+            for fname in sorted(os.listdir(fonts_dir)):
+                low = fname.lower()
+                if low.endswith(('.woff2', '.ttf', '.otf')):
+                    label = os.path.splitext(fname)[0].replace('_', ' ').replace('-', ' ')
+                    fmt = 'woff2' if low.endswith('.woff2') else ('opentype' if low.endswith('.otf') else 'truetype')
+                    items.append({'filename': fname, 'label': label, 'format': fmt})
+        return items
+
+    @app.context_processor
+    def _inject_ui_theme_and_fonts():
+        from app.services.tenant_service import get_tenant_setting
+        try:
+            st = get_tenant_setting()
+        except Exception:
+            st = None
+        accent = (getattr(st, 'ui_theme_preset', None) or 'slate_blue').strip()
+        if accent not in ('slate_blue', 'madrasa_emerald', 'warm_indigo', 'minimal_charcoal'):
+            accent = 'slate_blue'
+        font_choice = (getattr(st, 'bangla_font_choice', None) or 'hind_siliguri').strip()
+        custom_fonts = _list_custom_fonts()
+        custom_font_item = None
+        if font_choice.startswith('custom:'):
+            target_fname = font_choice.split(':', 1)[1]
+            for cf in custom_fonts:
+                if cf['filename'] == target_fname:
+                    custom_font_item = cf
+                    break
+        return {
+            'available_custom_fonts': custom_fonts,
+            'active_ui_accent': accent,
+            'active_bangla_font': font_choice,
+            'active_custom_font_item': custom_font_item,
+        }
+
     app.before_request(resolve_tenant_and_branch)
     app.context_processor(inject_tenant_context)
     app.context_processor(inject_module_context)
@@ -428,7 +471,7 @@ def create_app():
     except ImportError:
         pass
 
-    # New Modular Blueprints (M2A - M2E) & SaaS Showcase
+    # New Modular Blueprints (M2A - M2E), Question Builder & SaaS Showcase
     for mod_path, bp_attr in (
         ('app.website', 'website_bp'),
         ('app.hr_attendance', 'hr_bp'),
@@ -437,6 +480,7 @@ def create_app():
         ('app.portal', 'portal_bp'),
         ('app.superadmin', 'superadmin_bp'),
         ('app.saas', 'saas_bp'),
+        ('app.questions', 'questions_bp'),
     ):
         try:
             mod = __import__(mod_path, fromlist=[bp_attr])

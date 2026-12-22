@@ -221,6 +221,39 @@ def build_public_site_home_context():
     setting = get_tenant_setting()
     results_published = True if (not setting or setting.results_published is None) else bool(setting.results_published)
 
+    # Top Performers Showcase (safe lightweight preview of active students across classes)
+    top_performers = []
+    try:
+        from app.models import Mark
+        from sqlalchemy import func
+        top_rows = (
+            scope_model_query(Mark.query, Mark)
+            .with_entities(Mark.student_id, func.sum(Mark.total_marks).label('agg_total'))
+            .group_by(Mark.student_id)
+            .order_by(func.sum(Mark.total_marks).desc())
+            .limit(4)
+            .all()
+        )
+        if top_rows:
+            st_ids = [r[0] for r in top_rows if r[0]]
+            st_map = {
+                s.id: s
+                for s in scope_model_query(Student.query, Student).filter(Student.id.in_(st_ids)).all()
+            }
+            cls_map = {c.id: c.name for c in classes}
+            for idx, (sid, agg_total) in enumerate(top_rows, start=1):
+                st_obj = st_map.get(sid)
+                if st_obj:
+                    top_performers.append({
+                        'rank': idx,
+                        'name': st_obj.name,
+                        'class_name': cls_map.get(st_obj.class_id, ''),
+                        'roll': st_obj.roll,
+                        'total_marks': round(float(agg_total or 0), 1),
+                    })
+    except Exception:
+        top_performers = []
+
     return {
         'classes': classes,
         'exams': exams,
@@ -228,6 +261,7 @@ def build_public_site_home_context():
         'gallery_items': gallery_items,
         'pages': pages,
         'leadership_staff': staff_teachers[:4],
+        'top_performers': top_performers,
         'stats': {
             'students': students_count,
             'teachers': teachers_count,

@@ -1,14 +1,24 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang or 'en' }}" data-bs-theme="light">
+<html lang="{{ current_lang or 'en' }}" data-bs-theme="light" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f172a">
-    <title>{% block title %}{{ (site_setting.school_name if site_setting and site_setting.school_name else (system_settings.school_name if system_settings and system_settings.school_name else 'School Portal')) }}{% endblock %}</title>
+    <meta name="theme-color" content="#ffffff">
+    <title>{% block title %}{{ (site_setting.school_name if site_setting and site_setting.school_name else (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite')) }}{% endblock %}</title>
     <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    {% if active_custom_font_item %}
+    <style>
+        @font-face {
+            font-family: 'SBCustomBangla';
+            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
+            font-weight: 100 900;
+            font-display: swap;
+        }
+    </style>
+    {% endif %}
     <style>
         body {
             background-color: #f8fafc;
@@ -52,43 +62,47 @@
             color: #94a3b8 !important;
         }
         .sb-pub-topbar {
-            background: #0f172a;
-            color: #cbd5e1;
+            background: #f8fafc;
+            color: #475569;
+            border-bottom: 1px solid #e5e7eb;
             font-size: 0.79rem;
         }
         .sb-pub-navbar {
             background: rgba(255, 255, 255, 0.96);
             backdrop-filter: blur(10px);
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e5e7eb;
         }
         .sb-pub-logo {
             width: 44px;
             height: 44px;
             object-fit: contain;
             border-radius: 10px;
-            background: #f1f5f9;
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
             padding: 3px;
         }
         .sb-pub-hero {
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #065f46 100%);
-            color: #ffffff;
+            background: linear-gradient(180deg, var(--sb-accent-soft) 0%, #ffffff 100%);
+            border-bottom: 1px solid #e5e7eb;
+            color: #0f172a;
         }
         .sb-pub-nav-link {
-            font-weight: 600;
-            color: #334155 !important;
+            font-weight: 500;
+            color: #475569 !important;
             border-radius: 8px;
             padding: 7px 11px !important;
             transition: background 0.15s ease, color 0.15s ease;
         }
         .sb-pub-nav-link:hover,
         .sb-pub-nav-link.active {
-            background: #eff6ff;
-            color: #1d4ed8 !important;
+            background: var(--sb-accent-soft);
+            color: var(--sb-accent-text) !important;
+            font-weight: 600;
         }
         .sb-mobile-bottom-nav {
-            background: rgba(15, 23, 42, 0.98);
-            border-top: 1px solid rgba(148, 163, 184, 0.25);
-            box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.25);
+            background: rgba(255, 255, 255, 0.98);
+            border-top: 1px solid #e5e7eb;
+            box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
             z-index: 1030;
         }
         .sb-mobile-bottom-nav a {
@@ -97,7 +111,7 @@
             padding: 7px 4px;
             font-size: 0.72rem;
             font-weight: 600;
-            color: #cbd5e1;
+            color: #64748b;
             text-decoration: none;
             display: flex;
             flex-direction: column;
@@ -105,7 +119,7 @@
             gap: 2px;
         }
         .sb-mobile-bottom-nav a.active {
-            color: #38bdf8;
+            color: var(--sb-accent);
         }
         .sb-mobile-bottom-nav a i {
             font-size: 1rem;
@@ -129,68 +143,70 @@
     </script>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="d-flex flex-column min-vh-100">
+{% set _fc = active_bangla_font or 'hind_siliguri' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+<body class="d-flex flex-column min-vh-100 {{ _font_cls }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 
 {% set cfg = site_setting or system_settings %}
-{% set school_title = (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB School')) %}
+{% set school_title = (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB EduSuite')) %}
 {% set ep = request.endpoint or '' %}
 {% set in_demo_preview = session.get('preview_tenant_slug') or (cfg and cfg.is_demo_mode) %}
 {% set cms_on = module_enabled('website_cms') %}
 {% set pay_on = module_enabled('online_payment') %}
 
 {% if in_demo_preview %}
-<div class="bg-warning text-dark py-1 px-3 small fw-semibold d-print-none border-bottom">
+<div class="py-1 px-3 small fw-semibold d-print-none border-bottom" style="background: var(--sb-accent-soft); color: var(--sb-accent-text);">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span><i class="fas fa-flask me-1"></i> লাইভ ডেমো মোড (Sunrise Model School &amp; Madrasa Sandbox)</span>
+        <span><i class="fas fa-flask me-1"></i> লাইভ ডেমো মোড (Sunrise Model School &amp; Madrasa)</span>
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{{ url_for('main.index') }}" class="btn btn-dark btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Admin Dashboard</a>
-            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-dark btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Teacher</a>
-            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-dark btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Parent</a>
-            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Exit Demo</a>
+            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Admin Dashboard</a>
+            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Teacher</a>
+            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Parent</a>
+            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Exit Demo</a>
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Top Calendar, Contact, Theme & Language Bar -->
+<!-- Top Calendar, Contact, Theme & Language Bar (Soft Light) -->
 <div class="sb-pub-topbar py-1 d-print-none">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-3 flex-wrap">
             {% if calendar_dates %}
-            <span class="text-light">
-                <i class="fas fa-calendar-day text-warning me-1"></i>
+            <span>
+                <i class="fas fa-calendar-day text-primary me-1"></i>
                 {{ calendar_dates.bn_gregorian if current_lang == 'bn' else calendar_dates.en_gregorian }}
             </span>
-            <span class="text-info d-none d-sm-inline">
-                <i class="fas fa-sun me-1"></i>{{ calendar_dates.bn_bangabda }}
+            <span class="d-none d-sm-inline text-muted">
+                {{ calendar_dates.bn_bangabda }}
             </span>
-            <span class="text-light opacity-75 d-none d-md-inline">
-                <i class="fas fa-moon text-warning me-1"></i>{{ calendar_dates.bn_hijri if current_lang == 'bn' else calendar_dates.en_hijri }}
+            <span class="d-none d-md-inline text-muted">
+                <i class="fas fa-moon text-secondary me-1"></i>{{ calendar_dates.bn_hijri if current_lang == 'bn' else calendar_dates.en_hijri }}
             </span>
             {% endif %}
             {% if cfg and cfg.phone %}
-            <span class="d-none d-lg-inline"><i class="fas fa-phone-alt text-info me-1"></i> {{ cfg.phone }}</span>
+            <span class="d-none d-lg-inline"><i class="fas fa-phone-alt text-muted me-1"></i> {{ cfg.phone }}</span>
             {% endif %}
             {% if cfg and cfg.email %}
-            <span class="d-none d-xl-inline"><i class="fas fa-envelope text-info me-1"></i> {{ cfg.email }}</span>
+            <span class="d-none d-xl-inline"><i class="fas fa-envelope text-muted me-1"></i> {{ cfg.email }}</span>
             {% endif %}
         </div>
         <div class="d-flex align-items-center gap-2">
-            <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="btn btn-sm btn-outline-info py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
+            <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
                 <i class="fas fa-cubes me-1"></i>SaaS
             </a>
-            <button id="sbThemeToggle" type="button" class="btn btn-sm btn-outline-light py-0 px-2 rounded-pill" style="font-size: 0.74rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">
+            <button id="sbThemeToggle" type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 0.74rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">
                 <i class="fas fa-moon" id="sbThemeIcon"></i>
             </button>
-            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-warning text-dark fw-bold py-0 px-2 d-none" style="font-size: 0.75rem;">
+            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-primary py-0 px-2 d-none" style="font-size: 0.75rem;">
                 <i class="fas fa-download me-1"></i> {{ _('Install App') }}
             </button>
             <div class="btn-group btn-group-sm" role="group" aria-label="Language Switcher">
                 <a href="{{ safe_url_for('main.set_lang', fallback='/set-lang/en', lang='en') }}"
-                   class="btn py-0 px-2 {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-light' }}"
+                   class="btn py-0 px-2 {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-secondary' }}"
                    style="font-size: 0.74rem;">EN</a>
                 <a href="{{ safe_url_for('main.set_lang', fallback='/set-lang/bn', lang='bn') }}"
-                   class="btn py-0 px-2 {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-light' }}"
+                   class="btn py-0 px-2 {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-secondary' }}"
                    style="font-size: 0.74rem;">বাংলা</a>
             </div>
         </div>

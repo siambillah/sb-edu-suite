@@ -156,6 +156,89 @@
                         <small class="text-muted">এখানে সেট করা নিয়মাবলি সব এডমিট কার্ডে ডিফল্ট হিসেবে বসবে (এবং এডমিট পেজ থেকেও তাৎক্ষণিক বদলানো যাবে)।</small>
                     </div>
 
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-palette me-1"></i> মিনিমালিস্ট UI থিম ও বাংলা ফন্ট (UI Theme &amp; Typography)</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">অ্যাক্সেন্ট কালার প্রিসেট (Accent Color Preset)</label>
+                            <select name="ui_theme_preset" class="form-select form-select-sm">
+                                <option value="slate_blue" {% if (setting.ui_theme_preset or 'slate_blue') == 'slate_blue' %}selected{% endif %}>Slate Blue — শান্ত নীল (ডিফল্ট)</option>
+                                <option value="madrasa_emerald" {% if setting.ui_theme_preset == 'madrasa_emerald' %}selected{% endif %}>Madrasa Emerald — সফট পান্না সবুজ</option>
+                                <option value="warm_indigo" {% if setting.ui_theme_preset == 'warm_indigo' %}selected{% endif %}>Warm Indigo — আধুনিক ইন্ডিগো</option>
+                                <option value="minimal_charcoal" {% if setting.ui_theme_preset == 'minimal_charcoal' %}selected{% endif %}>Minimal Charcoal — একদম মিনিমাল গ্রে</option>
+                            </select>
+                            <small class="text-muted">পুরো ড্যাশবোর্ড, সাইডবার ও ওয়েবসাইটে সফট মিনিমালিস্ট রঙ প্রয়োগ হবে।</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">বাংলা ফন্ট নির্বাচন (Bangla Font)</label>
+                            <select name="bangla_font_choice" class="form-select form-select-sm">
+                                <option value="hind_siliguri" {% if (setting.bangla_font_choice or 'hind_siliguri') == 'hind_siliguri' %}selected{% endif %}>Hind Siliguri — আধুনিক ও পরিচ্ছন্ন (ডিফল্ট)</option>
+                                <option value="tiro_bangla" {% if setting.bangla_font_choice == 'tiro_bangla' %}selected{% endif %}>Tiro Bangla — ঐতিহ্যবাহী ছাপাখানার ফন্ট</option>
+                                <option value="noto_sans_bengali" {% if setting.bangla_font_choice == 'noto_sans_bengali' %}selected{% endif %}>Noto Sans Bengali — গুগল স্যান্স বাংলা</option>
+                                {% for cf in available_custom_fonts %}
+                                <option value="custom:{{ cf.filename }}" {% if setting.bangla_font_choice == 'custom:' ~ cf.filename %}selected{% endif %}>কাস্টম ফন্ট: {{ cf.label }} ({{ cf.filename }})</option>
+                                {% endfor %}
+                            </select>
+                            <small class="text-muted">লিপিঘর বা অন্য ব্যক্তিগত ফন্ট ব্যবহার করতে `.ttf`/`.woff2` ফাইল <code>app/static/fonts/custom/</code> ফোল্ডারে রাখলেই এখানে দেখাবে।</small>
+                        </div>
+                    </div>
+
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-file-image me-1"></i> প্রতিষ্ঠানের নিজস্ব লেটারহেড / প্যাড (Custom Letterhead / Pad)</h6>
+                    <div class="row g-3 mb-4 align-items-start">
+                        <div class="col-md-7">
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold small">লেটারহেড বা প্যাডের ছবি আপলোড (PNG / JPG — A4 প্রিন্ট কোয়ালিটি)</label>
+                                <input type="file" name="letterhead_image" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
+                                <small class="text-muted">নোটিশ, প্রশংসাপত্র, ছাড়পত্র ও প্রশ্নপত্র প্রিন্ট করার সময় এই লেটারহেড স্বয়ংক্রিয়ভাবে যুক্ত হবে।</small>
+                            </div>
+                            <div class="row g-2 mt-1">
+                                <div class="col-sm-7">
+                                    <label class="form-label fw-semibold small">লেটারহেড মোড</label>
+                                    <select name="letterhead_mode" class="form-select form-select-sm">
+                                        <option value="header_only" {% if (setting.letterhead_mode or 'header_only') == 'header_only' %}selected{% endif %}>শুধু উপরের হেডার ব্যানার (Header Only)</option>
+                                        <option value="full_page_bg" {% if setting.letterhead_mode == 'full_page_bg' %}selected{% endif %}>সম্পূর্ণ A4 প্যাড ব্যাকগ্রাউন্ড (Full Page Pad)</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-5">
+                                    <label class="form-label fw-semibold small">উপরের মার্জিন (mm)</label>
+                                    <input type="number" name="letterhead_top_margin_mm" min="10" max="120" class="form-control form-control-sm" value="{{ setting.letterhead_top_margin_mm or 38 }}">
+                                </div>
+                            </div>
+                            {% if setting.letterhead_image %}
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" id="removeLetterheadCheck" name="remove_letterhead" value="1">
+                                <label class="form-check-label small text-danger" for="removeLetterheadCheck">বর্তমান লেটারহেড মুছে ফেলুন</label>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-5">
+                            <div class="p-2 border rounded-3 bg-light text-center">
+                                <div class="small fw-semibold text-muted mb-2">লাইভ A4 প্রিভিউ</div>
+                                {% if setting.letterhead_image %}
+                                    <div class="bg-white border rounded-2 overflow-hidden mx-auto" style="width: 148px; height: 205px; position: relative;">
+                                        {% if setting.letterhead_mode == 'full_page_bg' %}
+                                            <img src="{{ url_for('static', filename=setting.letterhead_image) }}" alt="Letterhead" style="width:100%;height:100%;object-fit:cover;">
+                                            <div style="position:absolute;top:{{ ((setting.letterhead_top_margin_mm or 38) / 2.97)|round(1) }}%;left:10px;right:10px;text-align:left;font-size:7px;color:#334155;">
+                                                <div class="fw-bold">নোটিশ / সনদপত্র</div>
+                                                <div class="opacity-75">মূল লেখা এখান থেকে শুরু হবে...</div>
+                                            </div>
+                                        {% else %}
+                                            <img src="{{ url_for('static', filename=setting.letterhead_image) }}" alt="Letterhead Header" style="width:100%;max-height:46px;object-fit:contain;border-bottom:1px solid #e5e7eb;">
+                                            <div class="p-2 text-start" style="font-size:7px;color:#334155;">
+                                                <div class="fw-bold">নোটিশ / সনদপত্র</div>
+                                                <div class="opacity-75">হেডার ব্যানারের নিচে মূল লেখা...</div>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <div class="py-4 text-muted small">
+                                        <i class="fas fa-file-alt fa-2x mb-2 opacity-25 d-block"></i>
+                                        কোনো লেটারহেড আপলোড করা হয়নি
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
                     <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-shield-alt me-1"></i> Academic, Watermark &amp; Publish Lock</h6>
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">

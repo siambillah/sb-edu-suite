@@ -1,48 +1,107 @@
 {% extends 'public_site/base_public.html' %}
 
-{% block title %}{{ notice.title }} - {{ _('Notice Board') }}{% endblock %}
+{% set cfg = site_setting or system_settings %}
+{% set lh_img = cfg.letterhead_image if cfg and cfg.letterhead_image else '' %}
+{% set lh_mode = (cfg.letterhead_mode or 'header_only') if lh_img else 'default' %}
+{% set lh_top_mm = cfg.letterhead_top_margin_mm if (cfg and cfg.letterhead_top_margin_mm) else 38 %}
+
+{% block title %}{{ notice.title_bn if (current_lang == 'bn' and notice.title_bn) else notice.title }} - {{ _('Notice Board') }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">
-    <div class="mb-3 d-print-none d-flex justify-content-between align-items-center">
-        <a href="{{ url_for('website.notices') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
-            <i class="fas fa-arrow-left me-1"></i> {{ _('Back') }}
+    <!-- Action Bar (Hidden on Print) -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 d-print-none" style="max-width: 210mm; margin: 0 auto;">
+        <a href="{{ url_for('website.notices') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> {{ _('Notice Board') }}
         </a>
-        <button onclick="window.print()" class="btn btn-sm btn-dark rounded-pill">
-            <i class="fas fa-print me-1"></i> {{ _('Print') }}
-        </button>
+        <div class="d-flex align-items-center gap-2">
+            {% if lh_img %}
+            <span class="sb-badge-soft"><i class="fas fa-check-circle me-1"></i>কাস্টম লেটারহেড সক্রিয়</span>
+            {% endif %}
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-primary">
+                <i class="fas fa-print me-1"></i> নোটিশ প্রিন্ট করুন (A4)
+            </button>
+        </div>
     </div>
 
-    <div class="card border-0 shadow-sm">
-        <div class="card-body p-4 p-md-5">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    {% if notice.is_pinned %}
-                    <span class="badge bg-danger me-1"><i class="fas fa-thumbtack me-1"></i>Pinned</span>
-                    {% endif %}
-                    <span class="badge bg-primary bg-opacity-10 text-primary">{{ notice.category or 'General' }}</span>
-                </div>
-                <span class="text-muted small">
-                    <i class="far fa-calendar-alt me-1"></i> {{ _('Date') }}: {{ format_num(notice.published_at or '') }}
-                </span>
-            </div>
+    <!-- Printable Official Letterhead Sheet -->
+    <div class="sb-letterhead-sheet mode-{{ lh_mode }}"
+         style="{% if lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=lh_img) }}'); --lh-top-mm: {{ lh_top_mm }}mm;{% endif %}">
 
-            <h2 class="fw-bold mb-1">{{ notice.title_bn if (current_lang == 'bn' and notice.title_bn) else notice.title }}</h2>
-            {% if notice.title_bn and current_lang != 'bn' %}
-            <p class="text-muted mb-3">{{ notice.title_bn }}</p>
+        {% if lh_mode == 'header_only' %}
+            <img src="{{ url_for('static', filename=lh_img) }}" alt="Institutional Letterhead" class="sb-lh-header-img">
+        {% endif %}
+
+        <div class="sb-lh-body">
+            {% if lh_mode == 'default' %}
+            <!-- Clean Default Institutional Header when no custom letterhead is uploaded -->
+            <div class="d-flex align-items-center justify-content-center gap-3 border-bottom pb-3 mb-4 text-center">
+                {% if cfg and cfg.school_logo %}
+                <img src="{{ url_for('static', filename=cfg.school_logo) }}" alt="Logo" style="width: 58px; height: 58px; object-fit: contain;">
+                {% endif %}
+                <div>
+                    <h4 class="fw-bold mb-1">{{ cfg.school_name if cfg and cfg.school_name else 'SB EduSuite' }}</h4>
+                    {% if cfg and cfg.school_address %}
+                    <div class="small text-muted">{{ cfg.school_address }}</div>
+                    {% endif %}
+                    {% if cfg and (cfg.phone or cfg.email) %}
+                    <div class="small text-muted">
+                        {% if cfg.phone %}ফোন: {{ cfg.phone }}{% endif %}
+                        {% if cfg.phone and cfg.email %} &middot; {% endif %}
+                        {% if cfg.email %}{{ cfg.email }}{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
             {% endif %}
 
-            <hr class="my-4">
+            <!-- Official Memo & Date Row -->
+            <div class="d-flex justify-content-between align-items-center small text-secondary mb-3 pb-2 border-bottom">
+                <div><strong>স্মারক নং:</strong> {{ format_num(cfg.active_session if cfg and cfg.active_session else '2026') }}/নোটিশ/{{ format_num(notice.id) }}</div>
+                <div><strong>তারিখ:</strong> {{ format_num(notice.published_at or '') }}</div>
+            </div>
 
-            <div class="lh-lg" style="white-space: pre-line;">{{ notice.content or '' }}</div>
+            <!-- Notice Heading -->
+            <div class="text-center mb-4">
+                <span class="sb-badge-soft mb-2 d-inline-block">{{ notice.category or 'জরুরি বিজ্ঞপ্তি' }}</span>
+                <h3 class="h4 fw-bold text-dark mb-1">
+                    {{ notice.title_bn if (current_lang == 'bn' and notice.title_bn) else notice.title }}
+                </h3>
+                {% if notice.title_bn and current_lang != 'bn' %}
+                <p class="text-muted small mb-0">{{ notice.title_bn }}</p>
+                {% endif %}
+            </div>
 
-            {% if notice.attachment %}
-            <div class="mt-4 pt-3 border-top d-print-none">
-                <a href="{{ media_url(notice.attachment) }}" target="_blank" class="btn btn-outline-primary rounded-pill">
-                    <i class="fas fa-file-download me-2"></i> Download Attachment
+            <!-- Notice Body -->
+            <div class="text-dark lh-lg mb-4" style="white-space: pre-line; font-size: 1rem;">
+                {{ notice.body_bn if (current_lang == 'bn' and notice.body_bn) else (notice.body or '') }}
+            </div>
+
+            {% if notice.attachment_path %}
+            <div class="mt-3 pt-3 border-top d-print-none">
+                <a href="{{ media_url(notice.attachment_path) }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-paperclip me-1"></i> সংযুক্ত ফাইল দেখুন / ডাউনলোড
                 </a>
             </div>
             {% endif %}
+
+            <!-- Official Principal Signature Block -->
+            <div class="row mt-5 pt-4">
+                <div class="col-7"></div>
+                <div class="col-5 text-center">
+                    {% if cfg and cfg.principal_signature %}
+                    <img src="{{ url_for('static', filename=cfg.principal_signature) }}" alt="Signature" style="max-height: 48px; object-fit: contain;" class="mb-1">
+                    {% else %}
+                    <div style="height: 36px;"></div>
+                    {% endif %}
+                    <div class="border-top pt-1 fw-semibold small text-dark">
+                        {{ cfg.principal_name if cfg and cfg.principal_name else 'প্রধান শিক্ষক / অধ্যক্ষ' }}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.78rem;">
+                        {{ cfg.school_name if cfg and cfg.school_name else '' }}
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

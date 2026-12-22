@@ -275,6 +275,12 @@ class SystemSetting(db.Model):
     sslc_is_sandbox = db.Column(db.Boolean, default=True)
     sms_gateway_url = db.Column(db.String(300), nullable=True)
     sms_api_key = db.Column(db.String(150), nullable=True)
+    # Minimalist UI Theme, Typography & Custom Letterhead/Pad Settings
+    ui_theme_preset = db.Column(db.String(30), default='slate_blue')          # slate_blue, madrasa_emerald, warm_indigo, minimal_charcoal
+    bangla_font_choice = db.Column(db.String(120), default='hind_siliguri')   # hind_siliguri, tiro_bangla, noto_sans_bengali, custom:<filename>
+    letterhead_image = db.Column(db.String(255), nullable=True)
+    letterhead_mode = db.Column(db.String(20), default='header_only')         # header_only, full_page_bg
+    letterhead_top_margin_mm = db.Column(db.Integer, default=38)
 
 
 # ৯. User Table (অ্যাডমিন বা ইউজার লগইন এর জন্য)
@@ -862,3 +868,29 @@ def log_activity(action, entity_type='', entity_id='', details='', commit=True, 
             db.session.rollback()
         except Exception:
             pass
+
+
+# ২২. Question Paper Frame Builder (বাংলা, আরবি RTL ও ইংরেজি প্রশ্নপত্র)
+class QuestionPaper(db.Model):
+    __tablename__ = 'question_paper'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    exam_name = db.Column(db.String(150), nullable=True)
+    class_name = db.Column(db.String(100), nullable=True)
+    subject_name = db.Column(db.String(120), nullable=True)
+    language_mode = db.Column(db.String(20), default='bn')       # bn, ar, en, mixed
+    frame_type = db.Column(db.String(30), default='standard_bn') # standard_bn, mcq_2col, cq_bn, madrasa_ar, mixed_bn_ar
+    bismillah_text = db.Column(db.String(150), nullable=True)
+    duration_text = db.Column(db.String(60), default='২ ঘণ্টা ৩০ মিনিট')
+    full_marks = db.Column(db.Float, default=100.0)
+    pass_marks = db.Column(db.Float, default=33.0)
+    instructions = db.Column(db.Text, nullable=True)
+    paper_size = db.Column(db.String(20), default='A4')          # A4, Legal
+    columns_count = db.Column(db.Integer, default=1)             # 1 or 2
+    use_letterhead = db.Column(db.Boolean, default=True)
+    sections_json = db.Column(db.Text, nullable=False, default='[]')
+    created_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.String(30), default=lambda: datetime.now().strftime('%Y-%m-%d %H:%M'))
+    updated_at = db.Column(db.String(30), default=lambda: datetime.now().strftime('%Y-%m-%d %H:%M'))

@@ -87,15 +87,25 @@
 </div>
 
 {% if student %}
-<div class="cert-sheet sb-print-frame mx-auto p-5 shadow-lg mb-5" style="max-width: 900px;">
-    {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
+{% set cert_lh_img = system_settings.letterhead_image if (system_settings and system_settings.letterhead_image) else '' %}
+{% set cert_lh_mode = (system_settings.letterhead_mode or 'header_only') if cert_lh_img else 'default' %}
+{% set cert_lh_top_mm = system_settings.letterhead_top_margin_mm if (system_settings and system_settings.letterhead_top_margin_mm) else 38 %}
+<div class="cert-sheet sb-print-frame sb-letterhead-sheet mode-{{ cert_lh_mode }} mx-auto mb-5"
+     style="max-width: 900px; {% if cert_lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=cert_lh_img) }}'); --lh-top-mm: {{ cert_lh_top_mm }}mm;{% endif %}">
+    {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) and cert_lh_mode != 'full_page_bg' %}
         <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" style="width: 300px; height: 300px;" alt="">
     {% endif %}
     {% if license_info and license_info.is_trial %}
         <div class="sb-trial-watermark">TRIAL / DEMO VERSION</div>
     {% endif %}
 
+    {% if cert_lh_mode == 'header_only' %}
+        <img src="{{ url_for('static', filename=cert_lh_img) }}" alt="Institutional Letterhead" class="sb-lh-header-img">
+    {% endif %}
+
+    <div class="sb-lh-body">
     <!-- Institutional Header -->
+    {% if cert_lh_mode == 'default' %}
     <div class="row align-items-center border-bottom border-2 border-dark pb-3 mb-4">
         <div class="col-2 text-start">
             {% if system_settings and system_settings.school_logo %}
@@ -127,6 +137,28 @@
             {% endif %}
         </div>
     </div>
+    {% else %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div style="width: 72px;"></div>
+        <div class="text-center">
+            <div class="d-inline-block px-4 py-1 border border-2 border-dark rounded-pill fw-bold text-uppercase" style="background: #f8fafc; letter-spacing: 1px;">
+                {% if cert_type == 'tc' %}
+                    {{ 'ছাড়পত্র (TRANSFER CERTIFICATE)' if is_bn else 'TRANSFER CERTIFICATE (T.C.)' }}
+                {% elif cert_type == 'character' %}
+                    {{ 'চারিত্রিক সনদপত্র (CHARACTER CERTIFICATE)' if is_bn else 'CHARACTER CERTIFICATE' }}
+                {% else %}
+                    {{ 'প্রশংসাপত্র (TESTIMONIAL)' if is_bn else 'ACADEMIC TESTIMONIAL' }}
+                {% endif %}
+            </div>
+        </div>
+        <div class="text-end">
+            {% if student.student_uid %}
+            <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=student.student_uid, _external=True)) }}"
+                 class="border border-dark p-1 bg-white" style="width: 64px; height: 64px;" alt="QR">
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Ref & Date -->
     <div class="d-flex justify-content-between fw-semibold mb-4 small">
@@ -203,6 +235,7 @@
             <span class="fw-bold">{{ 'প্রধান শিক্ষক / অধ্যক্ষ' if is_bn else 'Headmaster / Principal' }}</span>
         </div>
     </div>
+    </div><!-- /.sb-lh-body -->
 </div>
 {% else %}
 <div class="alert alert-light border text-center text-muted py-5">
@@ -213,8 +246,8 @@
 
 <style>
 @media print {
-    @page { size: A4 portrait; margin: 12mm; }
-    .cert-sheet { max-width: 100% !important; padding: 28px !important; }
+    @page { size: A4 portrait; margin: 10mm; }
+    .cert-sheet { max-width: 100% !important; }
 }
 </style>
 {% endblock %}
