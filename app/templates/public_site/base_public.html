@@ -43,11 +43,11 @@
             padding: 3px;
         }
         .sb-pub-nav-link {
-            font-weight: 500;
-            font-size: 14.5px;
-            color: #475569 !important;
+            font-weight: 600;
+            font-size: 0.96rem;
+            color: #334155 !important;
             border-radius: 8px;
-            padding: 6px 10px !important;
+            padding: 7px 12px !important;
             white-space: nowrap;
             transition: background 0.15s ease, color 0.15s ease;
         }
@@ -55,24 +55,24 @@
         .sb-pub-nav-link.active {
             background: var(--sb-accent-soft);
             color: var(--sb-accent-text) !important;
-            font-weight: 600;
         }
         .sb-pub-navbar .btn {
             white-space: nowrap;
-            font-size: 13.5px;
+            font-size: 0.9rem;
+            font-weight: 600;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
-            padding: 5px 13px;
+            gap: 6px;
+            padding: 6px 15px;
         }
         .sb-pub-brand-title {
-            font-size: 15.5px;
+            font-size: 1.08rem;
             line-height: 1.25;
             white-space: nowrap;
         }
         .sb-pub-brand-sub {
-            font-size: 11.5px;
-            max-width: 240px;
+            font-size: 0.78rem;
+            max-width: 260px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -267,29 +267,25 @@
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}" href="{{ url_for('website.notices') }}">{{ _('Notices') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.teachers' else '' }}" href="{{ url_for('website.teachers') }}">{{ _('Teachers') }}</a>
-                </li>
-                <li class="nav-item">
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}" href="{{ url_for('website.admission') }}">{{ _('Admission') }}</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">{{ _('Results') }}</a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.downloads' else '' }}" href="{{ url_for('website.downloads') }}">{{ _('Downloads') }}</a>
-                </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.page_view', 'website.committee', 'website.events', 'website.donate', 'website.gallery'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ 'আরও' if is_bn else 'More' }}</a>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
-                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='about') }}">{{ inst_terms.about_title }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='principal') }}">{{ inst_terms.head_msg_title }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.committee') }}">{{ inst_terms.committee_title }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.events') }}">{{ _('Upcoming Events') }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.gallery') }}">{{ _('Gallery') }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.donate') }}">{{ _('Donate & Zakat') }}</a></li>
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.teachers', 'website.downloads', 'website.page_view', 'website.committee', 'website.events', 'website.donate', 'website.gallery'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ 'আরও' if is_bn else 'More' }}</a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-2">
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.teachers') }}">{{ inst_terms.teacher_label }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.downloads') }}">{{ _('Download Corner') }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.events') }}">{{ _('Upcoming Events') }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.gallery') }}">{{ _('Gallery') }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.donate') }}">{{ _('Donate & Zakat') }}</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='about') }}">{{ inst_terms.about_title }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='principal') }}">{{ inst_terms.head_msg_title }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.committee') }}">{{ inst_terms.committee_title }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
                     </ul>
                 </li>
                 {% endif %}
