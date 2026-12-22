@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang or 'en' }}">
+<html lang="{{ current_lang or 'en' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}" data-font="{{ 'custom' if (active_bangla_font or '').startswith('custom:') else 'standard' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,12 +8,25 @@
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    {% if active_custom_font_item %}
     <style>
-        body { background-color: #e9ecef; }
-        .search-box { max-width: 500px; margin: 50px auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-top: 5px solid #0d6efd; }
+        @font-face {
+            font-family: 'SBCustomBangla';
+            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+    </style>
+    {% endif %}
+    <style>
+        body { background-color: var(--sb-bg); }
+        .search-box { max-width: 500px; margin: 50px auto; background: #fff; padding: 30px; border-radius: 14px; border: 1px solid var(--sb-border); box-shadow: var(--sb-shadow-hover); border-top: 4px solid var(--sb-accent); }
     </style>
 </head>
-<body>
+{% set _fc = active_bangla_font or 'hind_siliguri' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+<body class="{{ _font_cls }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 
 <div class="container">
     <div class="search-box">

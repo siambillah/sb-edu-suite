@@ -383,6 +383,7 @@ def create_app():
     @app.context_processor
     def _inject_ui_theme_and_fonts():
         from app.services.tenant_service import get_tenant_setting
+        from app.models import SystemSetting
         try:
             st = get_tenant_setting()
         except Exception:
@@ -390,7 +391,24 @@ def create_app():
         accent = (getattr(st, 'ui_theme_preset', None) or 'slate_blue').strip()
         if accent not in ('slate_blue', 'madrasa_emerald', 'warm_indigo', 'minimal_charcoal'):
             accent = 'slate_blue'
-        font_choice = (getattr(st, 'bangla_font_choice', None) or 'hind_siliguri').strip()
+        font_choice = (getattr(st, 'bangla_font_choice', None) or '').strip()
+        # Global fallback: if this tenant/page has no custom font selected, inherit from main/any configured custom font
+        if not font_choice or font_choice == 'hind_siliguri':
+            try:
+                global_st = (
+                    SystemSetting.query
+                    .filter(SystemSetting.bangla_font_choice.isnot(None))
+                    .filter(SystemSetting.bangla_font_choice != '')
+                    .filter(SystemSetting.bangla_font_choice != 'hind_siliguri')
+                    .order_by(SystemSetting.id.asc())
+                    .first()
+                )
+                if global_st and getattr(global_st, 'bangla_font_choice', None):
+                    font_choice = global_st.bangla_font_choice.strip()
+            except Exception:
+                pass
+        if not font_choice:
+            font_choice = 'hind_siliguri'
         custom_fonts = _list_custom_fonts()
         custom_font_item = None
         if font_choice.startswith('custom:'):

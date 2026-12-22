@@ -74,8 +74,6 @@ body.font-bn-noto {
 }
 body.font-bn-custom {
     --sb-font-bn: 'SBCustomBangla', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
-    font-size: 1.12rem;
-    line-height: 1.72;
     font-synthesis: weight style;
 }
 body.font-bn-custom h1,
@@ -83,7 +81,7 @@ body.font-bn-custom .h1,
 body.font-bn-custom h2,
 body.font-bn-custom .h2 {
     font-weight: 700;
-    text-shadow: 0 0 0.55px currentColor;
+    text-shadow: 0 0 0.6px currentColor;
 }
 body.font-bn-custom h3,
 body.font-bn-custom .h3,
@@ -97,7 +95,7 @@ body.font-bn-custom .fw-bold,
 body.font-bn-custom strong,
 body.font-bn-custom b {
     font-weight: 700;
-    text-shadow: 0 0 0.35px currentColor;
+    text-shadow: 0 0 0.4px currentColor;
 }
 
 /* Arabic / RTL Typography Helper */
@@ -107,9 +105,14 @@ body.font-bn-custom b {
     line-height: 1.95;
 }
 
+/* Root Font Scale: Custom Lipighor fonts auto-boost 1.18x so ALL rem sizes (body, small, nav, buttons, headings) match comfortable 120% readability */
 html {
-    font-size: calc(16px * var(--sb-font-scale, 1));
+    --sb-font-boost: 1;
+    font-size: calc(16px * var(--sb-font-scale, 1) * var(--sb-font-boost, 1));
     scroll-behavior: smooth;
+}
+html[data-font="custom"] {
+    --sb-font-boost: 1.18;
 }
 
 html, body {
@@ -128,8 +131,8 @@ body {
 }
 
 html[lang="bn"] body {
-    font-size: 1.025rem;
-    line-height: 1.74;
+    font-size: 1.02rem;
+    line-height: 1.72;
 }
 
 h1, .h1 { font-size: clamp(1.85rem, 3.1vw, 2.5rem); line-height: 1.25; letter-spacing: -0.02em; font-weight: 700; }

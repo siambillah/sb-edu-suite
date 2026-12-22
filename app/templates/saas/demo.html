@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang or 'bn' }}">
+<html lang="{{ current_lang or 'bn' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}" data-font="{{ 'custom' if (active_bangla_font or '').startswith('custom:') else 'standard' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,6 +7,17 @@
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    {% if active_custom_font_item %}
+    <style>
+        @font-face {
+            font-family: 'SBCustomBangla';
+            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+    </style>
+    {% endif %}
     <style>
         body {
             background: #f8fafc;
@@ -23,7 +34,9 @@
         }
     </style>
 </head>
-<body>
+{% set _fc = active_bangla_font or 'hind_siliguri' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+<body class="{{ _font_cls }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 
 <nav class="navbar navbar-light bg-white border-bottom">
     <div class="container">
