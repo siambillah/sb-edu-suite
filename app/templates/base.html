@@ -20,6 +20,16 @@
         }
     </style>
     {% endif %}
+    <script>
+        (function () {
+            try {
+                var s = parseFloat(localStorage.getItem('sb_font_scale') || '1');
+                if (!isNaN(s) && s >= 0.85 && s <= 1.25) {
+                    document.documentElement.style.setProperty('--sb-font-scale', s);
+                }
+            } catch (e) {}
+        })();
+    </script>
     {% block extra_head %}{% endblock %}
 </head>
 {% set _fc = active_bangla_font or 'hind_siliguri' %}
@@ -377,6 +387,12 @@
                     </form>
                     {% endif %}
 
+                    <div class="sb-font-sizer" role="group" aria-label="ফন্ট সাইজ নিয়ন্ত্রণ" title="ফন্ট সাইজ ছোট-বড় করুন">
+                        <button type="button" onclick="sbAdjustFontSize(-0.05)" title="ফন্ট ছোট করুন">A-</button>
+                        <button type="button" onclick="sbResetFontSize()" class="sb-font-scale-label" id="sbAdminFontScaleLabel" title="ডিফল্ট ফন্ট সাইজ">100%</button>
+                        <button type="button" onclick="sbAdjustFontSize(0.05)" title="ফন্ট বড় করুন">A+</button>
+                    </div>
+
                     <div class="btn-group btn-group-sm" role="group" aria-label="Language Switcher">
                         <a href="{{ url_for('main.set_lang', lang='en') }}" class="btn {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-secondary' }}">EN</a>
                         <a href="{{ url_for('main.set_lang', lang='bn') }}" class="btn {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-secondary' }}">বাংলা</a>
@@ -501,6 +517,25 @@
 <!-- 100% Offline Local JS Bundles -->
 <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/html2pdf/html2pdf.bundle.min.js') }}"></script>
+<script>
+    function sbApplyFontScale(scale) {
+        var clamped = Math.round(Math.max(0.85, Math.min(1.25, scale)) * 100) / 100;
+        document.documentElement.style.setProperty('--sb-font-scale', clamped);
+        var lbl = document.getElementById('sbAdminFontScaleLabel');
+        if (lbl) lbl.textContent = Math.round(clamped * 100) + '%';
+        try { localStorage.setItem('sb_font_scale', String(clamped)); } catch (e) {}
+    }
+    function sbAdjustFontSize(delta) {
+        var cur = parseFloat(localStorage.getItem('sb_font_scale') || '1') || 1;
+        sbApplyFontScale(cur + delta);
+    }
+    function sbResetFontSize() {
+        sbApplyFontScale(1);
+    }
+    (function () {
+        try { sbApplyFontScale(parseFloat(localStorage.getItem('sb_font_scale') || '1') || 1); } catch (e) {}
+    })();
+</script>
 
 <script>
     (function () {

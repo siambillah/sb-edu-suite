@@ -20,77 +20,33 @@
     </style>
     {% endif %}
     <style>
-        body {
-            background-color: #f8fafc;
-            color: #0f172a;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-        [data-theme="dark"] body,
-        body[data-theme="dark"] {
-            background-color: #0b1120 !important;
-            color: #e2e8f0 !important;
-        }
-        [data-theme="dark"] .sb-pub-navbar {
-            background: rgba(15, 23, 42, 0.96) !important;
-            border-bottom-color: #1e293b !important;
-        }
-        [data-theme="dark"] .sb-pub-navbar .text-dark,
-        [data-theme="dark"] .sb-pub-nav-link {
-            color: #e2e8f0 !important;
-        }
-        [data-theme="dark"] .sb-pub-nav-link:hover,
-        [data-theme="dark"] .sb-pub-nav-link.active {
-            background: rgba(56, 189, 248, 0.14);
-            color: #38bdf8 !important;
-        }
-        [data-theme="dark"] .card,
-        [data-theme="dark"] .list-group-item,
-        [data-theme="dark"] .bg-white {
-            background-color: #111827 !important;
-            color: #e2e8f0 !important;
-            border-color: #1f2937 !important;
-        }
-        [data-theme="dark"] .bg-light {
-            background-color: #1e293b !important;
-            color: #e2e8f0 !important;
-        }
-        [data-theme="dark"] .text-dark {
-            color: #f1f5f9 !important;
-        }
-        [data-theme="dark"] .text-muted,
-        [data-theme="dark"] .text-secondary {
-            color: #94a3b8 !important;
-        }
         .sb-pub-topbar {
             background: #f8fafc;
             color: #475569;
             border-bottom: 1px solid #e5e7eb;
-            font-size: 0.79rem;
+            font-size: 0.78rem;
         }
         .sb-pub-navbar {
-            background: rgba(255, 255, 255, 0.96);
-            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
             border-bottom: 1px solid #e5e7eb;
+            padding: 0.6rem 0;
         }
         .sb-pub-logo {
-            width: 44px;
-            height: 44px;
+            width: 42px;
+            height: 42px;
             object-fit: contain;
             border-radius: 10px;
             background: #f8fafc;
             border: 1px solid #e5e7eb;
             padding: 3px;
         }
-        .sb-pub-hero {
-            background: linear-gradient(180deg, var(--sb-accent-soft) 0%, #ffffff 100%);
-            border-bottom: 1px solid #e5e7eb;
-            color: #0f172a;
-        }
         .sb-pub-nav-link {
             font-weight: 500;
+            font-size: 0.9rem;
             color: #475569 !important;
             border-radius: 8px;
-            padding: 7px 11px !important;
+            padding: 6px 12px !important;
             transition: background 0.15s ease, color 0.15s ease;
         }
         .sb-pub-nav-link:hover,
@@ -102,7 +58,7 @@
         .sb-mobile-bottom-nav {
             background: rgba(255, 255, 255, 0.98);
             border-top: 1px solid #e5e7eb;
-            box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.05);
             z-index: 1030;
         }
         .sb-mobile-bottom-nav a {
@@ -122,12 +78,48 @@
             color: var(--sb-accent);
         }
         .sb-mobile-bottom-nav a i {
-            font-size: 1rem;
+            font-size: 0.98rem;
+        }
+        /* Subtle Dark Mode Override */
+        [data-theme="dark"] body,
+        body[data-theme="dark"] {
+            background-color: #0b1120 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .sb-pub-topbar,
+        [data-theme="dark"] .sb-pub-navbar,
+        [data-theme="dark"] .pub-footer-light,
+        [data-theme="dark"] .sb-mobile-bottom-nav {
+            background: #111827 !important;
+            border-color: #1f2937 !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .pub-hero-wrap,
+        [data-theme="dark"] .pub-card,
+        [data-theme="dark"] .card,
+        [data-theme="dark"] .bg-white,
+        [data-theme="dark"] .list-group-item {
+            background: #111827 !important;
+            border-color: #1f2937 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .bg-light,
+        [data-theme="dark"] .sb-font-sizer {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .text-dark,
+        [data-theme="dark"] .sb-pub-nav-link,
+        [data-theme="dark"] .pub-notice-row {
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .text-muted,
+        [data-theme="dark"] .text-secondary {
+            color: #94a3b8 !important;
         }
         @media (max-width: 767.98px) {
-            body {
-                padding-bottom: 66px;
-            }
+            body { padding-bottom: 64px; }
         }
     </style>
     <script>
@@ -137,6 +129,10 @@
                 if (savedTheme === 'dark') {
                     document.documentElement.setAttribute('data-bs-theme', 'dark');
                     document.documentElement.setAttribute('data-theme', 'dark');
+                }
+                var savedScale = parseFloat(localStorage.getItem('sb_font_scale') || '1');
+                if (!isNaN(savedScale) && savedScale >= 0.85 && savedScale <= 1.25) {
+                    document.documentElement.style.setProperty('--sb-font-scale', savedScale);
                 }
             } catch (e) {}
         })();
@@ -155,147 +151,135 @@
 {% set pay_on = module_enabled('online_payment') %}
 
 {% if in_demo_preview %}
-<div class="py-1 px-3 small fw-semibold d-print-none border-bottom" style="background: var(--sb-accent-soft); color: var(--sb-accent-text);">
+<div class="py-1 px-3 small fw-medium d-print-none border-bottom" style="background: var(--sb-accent-soft); color: var(--sb-accent-text);">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span><i class="fas fa-flask me-1"></i> লাইভ ডেমো মোড (Sunrise Model School &amp; Madrasa)</span>
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Admin Dashboard</a>
-            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Teacher</a>
-            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Parent</a>
-            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Exit Demo</a>
+        <div class="d-flex gap-1 flex-wrap">
+            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Admin</a>
+            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Teacher</a>
+            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Parent</a>
+            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Exit Demo</a>
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Top Calendar, Contact, Theme & Language Bar (Soft Light) -->
+<!-- Minimalist Utility Top Bar (Dates, Font Size Control, Language & Theme) -->
 <div class="sb-pub-topbar py-1 d-print-none">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-3 flex-wrap">
             {% if calendar_dates %}
             <span>
-                <i class="fas fa-calendar-day text-primary me-1"></i>
+                <i class="far fa-calendar text-primary me-1"></i>
                 {{ calendar_dates.bn_gregorian if current_lang == 'bn' else calendar_dates.en_gregorian }}
             </span>
-            <span class="d-none d-sm-inline text-muted">
-                {{ calendar_dates.bn_bangabda }}
-            </span>
-            <span class="d-none d-md-inline text-muted">
-                <i class="fas fa-moon text-secondary me-1"></i>{{ calendar_dates.bn_hijri if current_lang == 'bn' else calendar_dates.en_hijri }}
+            <span class="d-none d-md-inline text-muted">{{ calendar_dates.bn_bangabda }}</span>
+            <span class="d-none d-lg-inline text-muted">
+                <i class="far fa-moon me-1"></i>{{ calendar_dates.bn_hijri if current_lang == 'bn' else calendar_dates.en_hijri }}
             </span>
             {% endif %}
             {% if cfg and cfg.phone %}
-            <span class="d-none d-lg-inline"><i class="fas fa-phone-alt text-muted me-1"></i> {{ cfg.phone }}</span>
-            {% endif %}
-            {% if cfg and cfg.email %}
-            <span class="d-none d-xl-inline"><i class="fas fa-envelope text-muted me-1"></i> {{ cfg.email }}</span>
+            <span class="d-none d-xl-inline text-muted"><i class="fas fa-phone-alt me-1"></i>{{ cfg.phone }}</span>
             {% endif %}
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
-                <i class="fas fa-cubes me-1"></i>SaaS
-            </a>
-            <button id="sbThemeToggle" type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 0.74rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <!-- Font Size Adjuster (A- / A / A+) -->
+            <div class="sb-font-sizer" role="group" aria-label="ফন্ট সাইজ নিয়ন্ত্রণ" title="ফন্ট সাইজ ছোট-বড় করুন">
+                <button type="button" onclick="sbAdjustFontSize(-0.05)" title="ফন্ট ছোট করুন" aria-label="Decrease font size">A-</button>
+                <button type="button" onclick="sbResetFontSize()" class="sb-font-scale-label" id="sbFontScaleLabel" title="ডিফল্ট ফন্ট সাইজ">100%</button>
+                <button type="button" onclick="sbAdjustFontSize(0.05)" title="ফন্ট বড় করুন" aria-label="Increase font size">A+</button>
+            </div>
+
+            <button id="sbThemeToggle" type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size: 0.72rem;" title="লাইট / ডার্ক মোড" aria-label="Toggle theme">
                 <i class="fas fa-moon" id="sbThemeIcon"></i>
             </button>
-            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-primary py-0 px-2 d-none" style="font-size: 0.75rem;">
-                <i class="fas fa-download me-1"></i> {{ _('Install App') }}
+
+            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-primary py-0 px-2 rounded-pill d-none" style="font-size: 0.72rem;">
+                <i class="fas fa-download me-1"></i>{{ _('Install App') }}
             </button>
+
             <div class="btn-group btn-group-sm" role="group" aria-label="Language Switcher">
                 <a href="{{ safe_url_for('main.set_lang', fallback='/set-lang/en', lang='en') }}"
                    class="btn py-0 px-2 {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-secondary' }}"
-                   style="font-size: 0.74rem;">EN</a>
+                   style="font-size: 0.72rem;">EN</a>
                 <a href="{{ safe_url_for('main.set_lang', fallback='/set-lang/bn', lang='bn') }}"
                    class="btn py-0 px-2 {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-secondary' }}"
-                   style="font-size: 0.74rem;">বাংলা</a>
+                   style="font-size: 0.72rem;">বাংলা</a>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Main Responsive Navbar -->
+<!-- Clean Editorial Navbar -->
 <nav class="navbar navbar-expand-lg sb-pub-navbar sticky-top d-print-none">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="{{ url_for('main.public_home') }}">
             {% if cfg and cfg.school_logo %}
-                <img src="{{ url_for('static', filename=cfg.school_logo) }}" alt="Logo" class="sb-pub-logo border">
+                <img src="{{ url_for('static', filename=cfg.school_logo) }}" alt="Logo" class="sb-pub-logo">
             {% else %}
-                <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white" style="width:42px;height:42px;">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-3" style="width:40px;height:40px;background:var(--sb-accent-soft);color:var(--sb-accent);">
                     <i class="fas fa-graduation-cap"></i>
                 </div>
             {% endif %}
             <div>
                 <div class="fw-bold text-dark lh-sm" style="font-size: 1rem;">{{ school_title }}</div>
                 {% if cfg and cfg.website_tagline %}
-                <div class="text-muted small lh-1 d-none d-sm-block" style="font-size: 0.73rem;">{{ cfg.website_tagline }}</div>
+                <div class="text-muted lh-1 d-none d-sm-block" style="font-size: 0.72rem;">{{ cfg.website_tagline[:60] }}</div>
                 {% endif %}
             </div>
         </a>
 
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#pubNavbar" aria-controls="pubNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#pubNavbar" aria-controls="pubNavbar" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
 
         <div class="collapse navbar-collapse" id="pubNavbar">
             <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-2 mt-lg-0">
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'main.public_home' else '' }}" href="{{ url_for('main.public_home') }}">
-                        {{ _('Home') }}
-                    </a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'main.public_home' else '' }}" href="{{ url_for('main.public_home') }}">{{ _('Home') }}</a>
                 </li>
                 {% if cms_on %}
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}" href="{{ url_for('website.notices') }}">
-                        {{ _('Notices') }}
-                    </a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}" href="{{ url_for('website.notices') }}">{{ _('Notices') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.teachers' else '' }}" href="{{ url_for('website.teachers') }}">
-                        {{ _('Teachers') }}
-                    </a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.teachers' else '' }}" href="{{ url_for('website.teachers') }}">{{ _('Teachers') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.gallery' else '' }}" href="{{ url_for('website.gallery') }}">
-                        {{ _('Gallery') }}
-                    </a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.gallery' else '' }}" href="{{ url_for('website.gallery') }}">{{ _('Gallery') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}" href="{{ url_for('website.admission') }}">
-                        {{ _('Admission') }}
-                    </a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}" href="{{ url_for('website.admission') }}">{{ _('Admission') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">
-                        {{ _('Results') }}
-                    </a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">{{ _('Results') }}</a>
                 </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep == 'website.page_view' else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        {{ _('About') }}
-                    </a>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
-                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='about') }}">{{ _('About') }}</a></li>
-                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='principal') }}">{{ _("Principal's Message") }}</a></li>
-                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
-                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep == 'website.page_view' else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _('About') }}</a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
+                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='about') }}">{{ _('About') }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='principal') }}">{{ _("Principal's Message") }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
                     </ul>
                 </li>
                 {% endif %}
                 {% if pay_on %}
                 <li class="nav-item ms-lg-1">
-                    <a class="btn btn-sm btn-outline-success fw-semibold rounded-pill px-3" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
-                        <i class="fas fa-credit-card me-1"></i> {{ _('Pay Online') }}
+                    <a class="btn btn-sm btn-outline-primary px-3" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
+                        <i class="fas fa-wallet me-1"></i>{{ _('Pay Online') }}
                     </a>
                 </li>
                 {% endif %}
                 <li class="nav-item ms-lg-1">
                     {% if current_user.is_authenticated %}
-                    <a class="btn btn-sm btn-primary fw-semibold rounded-pill px-3" href="{{ url_for('main.index') }}">
-                        <i class="fas fa-th-large me-1"></i> {{ _('Dashboard') }}
+                    <a class="btn btn-sm btn-primary px-3" href="{{ url_for('main.index') }}">
+                        <i class="fas fa-th-large me-1"></i>{{ _('Dashboard') }}
                     </a>
                     {% else %}
-                    <a class="btn btn-sm btn-dark fw-semibold rounded-pill px-3" href="{{ url_for('main.login') }}">
-                        <i class="fas fa-sign-in-alt me-1"></i> {{ _('Login') }}
+                    <a class="btn btn-sm btn-primary px-3" href="{{ url_for('main.login') }}">
+                        <i class="fas fa-sign-in-alt me-1"></i>{{ _('Login') }}
                     </a>
                     {% endif %}
                 </li>
@@ -309,7 +293,7 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             {% for category, message in messages %}
-                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+                <div class="alert alert-{{ category }} alert-dismissible fade show border" role="alert">
                     {{ message }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
@@ -323,72 +307,108 @@
     {% block content %}{% endblock %}
 </main>
 
-<!-- Footer -->
-<footer class="bg-dark text-light py-4 mt-5 d-print-none">
+<!-- Soft Minimalist Light Footer -->
+<footer class="pub-footer-light py-5 mt-5 d-print-none">
     <div class="container">
-        <div class="row g-4 align-items-center">
-            <div class="col-md-5">
-                <h6 class="fw-bold mb-1">{{ school_title }}</h6>
-                <p class="small text-secondary mb-1">{{ cfg.school_address if cfg and cfg.school_address else '' }}</p>
-                {% if cfg and (cfg.phone or cfg.email) %}
-                <p class="small text-secondary mb-0">
-                    {% if cfg.phone %}<i class="fas fa-phone me-1"></i>{{ cfg.phone }}{% endif %}
-                    {% if cfg.email %}<span class="ms-2"><i class="fas fa-envelope me-1"></i>{{ cfg.email }}</span>{% endif %}
-                </p>
-                {% endif %}
-            </div>
-            <div class="col-md-4">
-                {% if cms_on %}
-                <div class="d-flex flex-wrap gap-3 small">
-                    <a href="{{ url_for('website.notices') }}" class="text-decoration-none text-secondary">{{ _('Notices') }}</a>
-                    <a href="{{ url_for('website.admission') }}" class="text-decoration-none text-secondary">{{ _('Online Admission') }}</a>
-                    <a href="{{ url_for('website.admission_status') }}" class="text-decoration-none text-secondary">{{ _('Admission Status') }}</a>
-                    <a href="{{ url_for('website.results') }}" class="text-decoration-none text-secondary">{{ _('Results') }}</a>
-                    <a href="{{ url_for('website.page_view', slug='contact') }}" class="text-decoration-none text-secondary">{{ _('Contact') }}</a>
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    {% if cfg and cfg.school_logo %}
+                    <img src="{{ url_for('static', filename=cfg.school_logo) }}" alt="Logo" style="width:32px;height:32px;object-fit:contain;">
+                    {% endif %}
+                    <h6 class="fw-bold text-dark mb-0">{{ school_title }}</h6>
                 </div>
-                {% endif %}
+                <p class="small text-muted mb-2">{{ cfg.school_address if cfg and cfg.school_address else 'আধুনিক ও নৈতিক শিক্ষার সমন্বিত শিক্ষাপ্রতিষ্ঠান।' }}</p>
+                <div class="small text-muted">
+                    {% if cfg and cfg.phone %}<div><i class="fas fa-phone-alt me-2 text-primary"></i>{{ cfg.phone }}</div>{% endif %}
+                    {% if cfg and cfg.email %}<div><i class="fas fa-envelope me-2 text-primary"></i>{{ cfg.email }}</div>{% endif %}
+                </div>
             </div>
-            <div class="col-md-3 text-md-end small text-secondary">
-                <div>&copy; <span id="pubCurrentYear"></span> {{ school_title }}</div>
-                <div>Powered by <a href="https://github.com/siambillah" target="_blank" rel="noopener noreferrer" class="text-info text-decoration-none">Siam Billah</a></div>
+            <div class="col-6 col-lg-3">
+                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">গুরুত্বপূর্ণ লিংক</h6>
+                <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                    {% if cms_on %}
+                    <li><a href="{{ url_for('website.notices') }}" class="text-decoration-none text-muted">{{ _('Notice Board') }}</a></li>
+                    <li><a href="{{ url_for('website.admission') }}" class="text-decoration-none text-muted">{{ _('Online Admission') }}</a></li>
+                    <li><a href="{{ url_for('website.admission_status') }}" class="text-decoration-none text-muted">{{ _('Admission Status') }}</a></li>
+                    <li><a href="{{ url_for('website.results') }}" class="text-decoration-none text-muted">{{ _('Results') }}</a></li>
+                    {% endif %}
+                </ul>
             </div>
+            <div class="col-6 col-lg-2">
+                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">প্রতিষ্ঠান</h6>
+                <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                    {% if cms_on %}
+                    <li><a href="{{ url_for('website.page_view', slug='about') }}" class="text-decoration-none text-muted">{{ _('About') }}</a></li>
+                    <li><a href="{{ url_for('website.teachers') }}" class="text-decoration-none text-muted">{{ _('Teachers') }}</a></li>
+                    <li><a href="{{ url_for('website.gallery') }}" class="text-decoration-none text-muted">{{ _('Gallery') }}</a></li>
+                    <li><a href="{{ url_for('website.page_view', slug='contact') }}" class="text-decoration-none text-muted">{{ _('Contact') }}</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+            <div class="col-lg-3">
+                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">অফিস সময়</h6>
+                <p class="small text-muted mb-2">শনিবার – বৃহস্পতিবার<br>সকাল ৮:০০টা – দুপুর ২:৩০টা</p>
+                <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="small text-decoration-none text-primary">
+                    <i class="fas fa-cubes me-1"></i>SB EduSuite প্ল্যাটফর্ম
+                </a>
+            </div>
+        </div>
+        <div class="border-top mt-4 pt-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
+            <div>&copy; <span id="pubCurrentYear"></span> {{ school_title }}</div>
+            <div>Powered by <strong>SB EduSuite</strong></div>
         </div>
     </div>
 </footer>
 
-<!-- Mobile Bottom Navigation Bar (Dark-Mode Styled) -->
+<!-- Mobile Bottom Navigation Bar (Clean White) -->
 <nav class="d-md-none fixed-bottom sb-mobile-bottom-nav d-print-none d-flex align-items-center" aria-label="Mobile Navigation">
     <a href="{{ url_for('main.public_home') }}" class="{{ 'active' if ep == 'main.public_home' else '' }}">
-        <i class="fas fa-home"></i>
-        <span>{{ _('Home') }}</span>
+        <i class="fas fa-home"></i><span>{{ _('Home') }}</span>
     </a>
     {% if cms_on %}
     <a href="{{ url_for('website.notices') }}" class="{{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}">
-        <i class="fas fa-bullhorn"></i>
-        <span>{{ _('Notices') }}</span>
+        <i class="fas fa-bullhorn"></i><span>{{ _('Notices') }}</span>
     </a>
     <a href="{{ url_for('website.admission') }}" class="{{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}">
-        <i class="fas fa-user-graduate"></i>
-        <span>{{ _('Admission') }}</span>
+        <i class="fas fa-user-graduate"></i><span>{{ _('Admission') }}</span>
     </a>
     <a href="{{ url_for('website.results') }}" class="{{ 'active' if ep == 'website.results' else '' }}">
-        <i class="fas fa-award"></i>
-        <span>{{ _('Results') }}</span>
+        <i class="fas fa-award"></i><span>{{ _('Results') }}</span>
     </a>
     {% endif %}
     {% if pay_on %}
     <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}" class="{{ 'active' if ep.startswith('payments.') or ep.startswith('portal.') else '' }}">
-        <i class="fas fa-wallet"></i>
-        <span>{{ _('Pay Online') }}</span>
+        <i class="fas fa-wallet"></i><span>{{ _('Pay Online') }}</span>
     </a>
     {% endif %}
 </nav>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 <script>
+    function sbApplyFontScale(scale) {
+        var clamped = Math.round(Math.max(0.85, Math.min(1.25, scale)) * 100) / 100;
+        document.documentElement.style.setProperty('--sb-font-scale', clamped);
+        var lbl = document.getElementById('sbFontScaleLabel');
+        if (lbl) lbl.textContent = Math.round(clamped * 100) + '%';
+        try { localStorage.setItem('sb_font_scale', String(clamped)); } catch (e) {}
+    }
+    function sbAdjustFontSize(delta) {
+        var cur = parseFloat(localStorage.getItem('sb_font_scale') || '1') || 1;
+        sbApplyFontScale(cur + delta);
+    }
+    function sbResetFontSize() {
+        sbApplyFontScale(1);
+    }
+
     (function () {
         var yrEl = document.getElementById('pubCurrentYear');
         if (yrEl) yrEl.textContent = new Date().getFullYear();
+
+        try {
+            var initScale = parseFloat(localStorage.getItem('sb_font_scale') || '1') || 1;
+            sbApplyFontScale(initScale);
+        } catch (e) {}
 
         var themeBtn = document.getElementById('sbThemeToggle');
         var themeIcon = document.getElementById('sbThemeIcon');
@@ -397,18 +417,10 @@
             document.documentElement.setAttribute('data-bs-theme', isDark ? 'dark' : 'light');
             document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
             document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
-            if (themeIcon) {
-                themeIcon.className = isDark ? 'fas fa-sun text-warning' : 'fas fa-moon';
-            }
-            try {
-                localStorage.setItem('sb_public_theme', isDark ? 'dark' : 'light');
-            } catch (e) {}
+            if (themeIcon) themeIcon.className = isDark ? 'fas fa-sun text-warning' : 'fas fa-moon';
+            try { localStorage.setItem('sb_public_theme', isDark ? 'dark' : 'light'); } catch (e) {}
         }
-        try {
-            applyTheme(localStorage.getItem('sb_public_theme') || 'light');
-        } catch (e) {
-            applyTheme('light');
-        }
+        try { applyTheme(localStorage.getItem('sb_public_theme') || 'light'); } catch (e) { applyTheme('light'); }
         if (themeBtn) {
             themeBtn.addEventListener('click', function () {
                 var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
@@ -418,15 +430,11 @@
 
         var deferredPrompt = null;
         var installBtn = document.getElementById('sbInstallAppBtn');
-
         window.addEventListener('beforeinstallprompt', function (e) {
             e.preventDefault();
             deferredPrompt = e;
-            if (installBtn) {
-                installBtn.classList.remove('d-none');
-            }
+            if (installBtn) installBtn.classList.remove('d-none');
         });
-
         if (installBtn) {
             installBtn.addEventListener('click', function () {
                 if (!deferredPrompt) return;
@@ -437,7 +445,6 @@
                 });
             });
         }
-
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').catch(function () {});
         }
