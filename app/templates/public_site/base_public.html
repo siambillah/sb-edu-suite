@@ -14,7 +14,8 @@
         @font-face {
             font-family: 'SBCustomBangla';
             src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
-            font-weight: 100 900;
+            font-weight: 400;
+            font-style: normal;
             font-display: swap;
         }
     </style>
@@ -152,29 +153,29 @@
 
 {% set is_bn = (current_lang == 'bn') %}
 {% if in_demo_preview %}
-<div class="py-1 px-3 small fw-medium d-print-none border-bottom" style="background: var(--sb-accent-soft); color: var(--sb-accent-text);">
-    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span><i class="fas fa-flask me-1"></i> {{ _('Live Demo Mode') }} ({{ school_title }})</span>
-        <div class="d-flex gap-1 flex-wrap">
-            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Admin') }}</a>
-            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Teacher') }}</a>
-            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Parent') }}</a>
-            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Exit Demo') }}</a>
+<div class="py-1 px-2 small fw-medium d-print-none border-bottom" style="background: var(--sb-accent-soft); color: var(--sb-accent-text);">
+    <div class="container d-flex justify-content-between align-items-center gap-2">
+        <span class="text-truncate" style="font-size:0.76rem;"><i class="fas fa-flask me-1"></i>{{ _('Live Demo Mode') }}</span>
+        <div class="d-flex gap-1 flex-shrink-0">
+            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;">{{ _('Admin') }}</a>
+            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill d-none d-sm-inline-block" style="font-size:0.72rem;">{{ _('Teacher') }}</a>
+            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill d-none d-sm-inline-block" style="font-size:0.72rem;">{{ _('Parent') }}</a>
+            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;">{{ _('Exit Demo') }}</a>
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Minimalist Utility Top Bar (Dates, Font Size Control, Language & Theme) -->
+<!-- Minimalist Utility Top Bar (Compact on Mobile) -->
 <div class="sb-pub-topbar py-1 d-print-none">
-    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
+    <div class="container d-flex justify-content-between align-items-center gap-2">
+        <div class="d-none d-md-flex align-items-center gap-3 flex-wrap">
             {% if calendar_dates %}
             <span>
                 <i class="far fa-calendar text-primary me-1"></i>
                 {{ calendar_dates.bn_gregorian if current_lang == 'bn' else calendar_dates.en_gregorian }}
             </span>
-            <span class="d-none d-md-inline text-muted">{{ calendar_dates.bn_bangabda }}</span>
+            <span class="text-muted">{{ calendar_dates.bn_bangabda }}</span>
             <span class="d-none d-lg-inline text-muted">
                 <i class="far fa-moon me-1"></i>{{ calendar_dates.bn_hijri if current_lang == 'bn' else calendar_dates.en_hijri }}
             </span>

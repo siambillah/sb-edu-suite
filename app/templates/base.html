@@ -15,7 +15,8 @@
         @font-face {
             font-family: 'SBCustomBangla';
             src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
-            font-weight: 100 900;
+            font-weight: 400;
+            font-style: normal;
             font-display: swap;
         }
     </style>
@@ -381,8 +382,8 @@
                 </div>
             </div>
 
-            <!-- Sticky Clean Top Bar -->
-            <header class="sb-topbar d-print-none">
+            <!-- Sticky Clean Top Bar (Desktop Only — Mobile uses clean sb-mobile-header) -->
+            <header class="sb-topbar d-none d-md-flex align-items-center justify-content-between gap-2 d-print-none">
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
                     {% if is_admin %}
                     <form action="{{ url_for('students.students_list') }}" method="GET" class="sb-quick-search input-group input-group-sm">
