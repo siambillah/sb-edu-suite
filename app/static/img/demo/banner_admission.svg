@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" role="img" aria-label="Admission Open 2026">
+  <defs>
+    <linearGradient id="adm" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="50%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="340" rx="18" fill="url(#adm)"/>
+  <circle cx="880" cy="70" r="95" fill="#ffffff" opacity="0.08"/>
+  <circle cx="110" cy="280" r="85" fill="#fbbf24" opacity="0.12"/>
+  <rect x="60" y="52" width="210" height="36" rx="18" fill="#fbbf24"/>
+  <text x="165" y="76" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#1e293b" text-anchor="middle">ADMISSION OPEN 2026</text>
+  <text x="60" y="145" font-family="Segoe UI, Arial, sans-serif" font-size="38" font-weight="800" fill="#ffffff">Play to Class 5 &amp; Hifz / Noorani</text>
+  <text x="60" y="195" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#d1fae5">Apply Online &bull; Instant Tracking ID &bull; bKash / Nagad / SSLCommerz Fee Support</text>
+  <rect x="60" y="232" width="250" height="48" rx="24" fill="#ffffff"/>
+  <text x="185" y="262" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0f766e" text-anchor="middle">Online Admission Portal &rarr;</text>
+</svg>

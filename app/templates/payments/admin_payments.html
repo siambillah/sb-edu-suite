@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Payment Approvals') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4 border-bottom">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0">
+            <i class="fas fa-wallet me-2 text-primary"></i>{{ _('Online Payments') }} &amp; {{ _('Payment Approvals') }}
+        </h1>
+        <small class="text-muted">{{ _('Verify manual bKash/Nagad/Rocket transactions and track SSLCommerz payments.') }}</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('payments.pay_portal') }}" target="_blank" class="btn btn-outline-primary btn-sm fw-semibold">
+            <i class="fas fa-external-link-alt me-1"></i> {{ _('Pay Online') }}
+        </a>
+    </div>
+</div>
+
+<!-- Summary KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3 border-start border-4 border-warning">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Pending') }}</div>
+                <div class="h3 fw-bold text-warning mb-0">{{ format_num(pending_count) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3 border-start border-4 border-success">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Valid') }}</div>
+                <div class="h3 fw-bold text-success mb-0">{{ format_num(valid_count) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3 border-start border-4 border-primary">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Paid Amount') }} ({{ _('Total') }})</div>
+                <div class="h3 fw-bold text-primary mb-0">{{ format_currency(valid_total) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('payments.admin_payments') }}" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Status') }}</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    {% for st in ['PENDING', 'VALID', 'REJECTED', 'FAILED', 'CANCELLED'] %}
+                    <option value="{{ st }}" {{ 'selected' if status_filter == st else '' }}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Payment Method') }}</label>
+                <select name="gateway" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="sslcommerz" {{ 'selected' if gateway_filter == 'sslcommerz' else '' }}>SSLCommerz</option>
+                    <option value="bkash_manual" {{ 'selected' if gateway_filter == 'bkash_manual' else '' }}>bKash (Manual)</option>
+                    <option value="nagad_manual" {{ 'selected' if gateway_filter == 'nagad_manual' else '' }}>Nagad (Manual)</option>
+                    <option value="rocket_manual" {{ 'selected' if gateway_filter == 'rocket_manual' else '' }}>Rocket (Manual)</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">{{ _('Search') }}</label>
+                <input type="text" name="q" class="form-control form-control-sm" placeholder="Tran ID, TrxID, Phone, Name..." value="{{ q_text }}">
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">{{ _('Filter') }}</button>
+                <a href="{{ url_for('payments.admin_payments') }}" class="btn btn-outline-secondary btn-sm">{{ _('Reset') }}</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transactions Table -->
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Date') }}</th>
+                    <th>{{ _('Transaction ID') }}</th>
+                    <th>{{ _('Student') }} / {{ _('Admission') }}</th>
+                    <th>{{ _('Payment Method') }} &amp; TrxID</th>
+                    <th>{{ _('Fee Type') }}</th>
+                    <th class="text-end">{{ _('Amount') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in transactions %}
+                <tr>
+                    <td class="text-nowrap">
+                        {{ format_num(tx.created_at.strftime('%Y-%m-%d %H:%M')) if tx.created_at else '-' }}
+                    </td>
+                    <td>
+                        <div class="font-monospace fw-bold text-primary">{{ tx.tran_id }}</div>
+                        {% if tx.fee_payment %}
+                        <small class="text-success font-monospace">{{ tx.fee_payment.receipt_no }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if tx.student %}
+                            <div class="fw-bold">{{ tx.student.name_en }}</div>
+                            <small class="text-muted font-monospace">ID: {{ format_num(tx.student.student_uid) }}</small>
+                        {% elif tx.admission %}
+                            <div class="fw-bold">{{ tx.admission.applicant_name }}</div>
+                            <small class="text-muted font-monospace">ADM: {{ format_num(tx.admission.tracking_no) }}</small>
+                        {% else %}
+                            <div class="fw-bold">{{ tx.payer_name or '-' }}</div>
+                            <small class="text-muted">{{ format_num(tx.payer_phone) }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-secondary">{{ tx.gateway }}</span>
+                        {% if tx.manual_trx_id %}
+                        <div class="font-monospace fw-semibold mt-1">TrxID: {{ tx.manual_trx_id }}</div>
+                        {% endif %}
+                        {% if tx.manual_sender_phone %}
+                        <small class="text-muted d-block">{{ _('Sender Phone') }}: {{ format_num(tx.manual_sender_phone) }}</small>
+                        {% endif %}
+                        {% if tx.screenshot_path %}
+                        <a href="{{ media_url(tx.screenshot_path) }}" target="_blank" class="badge bg-info text-dark text-decoration-none mt-1">
+                            <i class="fas fa-image me-1"></i>{{ _('View') }} Screenshot
+                        </a>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>{{ tx.fee_type }}</div>
+                        {% if tx.month_name %}
+                        <small class="text-muted">{{ tx.month_name }} ({{ _(tx.purpose) }})</small>
+                        {% else %}
+                        <small class="text-muted">{{ _(tx.purpose) }}</small>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-bold">{{ format_currency(tx.amount) }}</td>
+                    <td>
+                        {% if tx.status == 'VALID' %}
+                            <span class="badge bg-success">{{ _('Valid') }}</span>
+                        {% elif tx.status == 'PENDING' %}
+                            <span class="badge bg-warning text-dark">{{ _('Pending') }}</span>
+                        {% elif tx.status == 'REJECTED' %}
+                            <span class="badge bg-danger">{{ _('Rejected') }}</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ tx.status }}</span>
+                        {% endif %}
+                        {% if tx.verified_by %}
+                        <div class="text-muted" style="font-size: 0.72rem;">{{ tx.verified_by }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        {% if tx.status == 'PENDING' %}
+                        <form method="POST" action="{{ url_for('payments.approve_payment', id=tx.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                                <i class="fas fa-check me-1"></i>{{ _('Approve') }}
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('payments.reject_payment', id=tx.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
+                                <i class="fas fa-times me-1"></i>{{ _('Reject') }}
+                            </button>
+                        </form>
+                        {% endif %}
+
+                        {% if tx.status == 'VALID' %}
+                        <a href="{{ url_for('payments.payment_receipt', tx_id=tx.id, tran_id=tx.tran_id) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-receipt me-1"></i>{{ _('Money Receipt') }}
+                        </a>
+                        {% if tx.voucher_id and safe_url_for('accounting.voucher_print', id=tx.voucher_id) != '#' %}
+                        <a href="{{ safe_url_for('accounting.voucher_print', id=tx.voucher_id) }}" target="_blank" class="btn btn-outline-dark btn-sm">
+                            <i class="fas fa-file-invoice me-1"></i>{{ _('Voucher No') }}
+                        </a>
+                        {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">
+                        <i class="fas fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                        {{ _('No payment transactions found.') }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

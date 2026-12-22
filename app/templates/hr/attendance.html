@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Staff Attendance') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom d-print-none">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0">
+            <i class="fas fa-user-clock me-2 text-success"></i>{{ _('Staff Attendance') }}
+        </h1>
+        <small class="text-muted">{{ _('Daily entry, biometric log import (.dat/.csv/.xlsx) & monthly register') }}</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('hr.staff_list') }}" class="btn btn-outline-primary btn-sm fw-semibold">
+            <i class="fas fa-users me-1"></i> {{ _('Staff Directory') }}
+        </a>
+        <a href="{{ url_for('hr.biometric_devices') }}" class="btn btn-outline-info btn-sm fw-semibold">
+            <i class="fas fa-fingerprint me-1"></i> {{ _('Biometric Devices') }}
+        </a>
+        <a href="{{ url_for('hr.payroll') }}" class="btn btn-outline-dark btn-sm fw-semibold">
+            <i class="fas fa-money-check-alt me-1"></i> {{ _('Payroll & Salary') }}
+        </a>
+    </div>
+</div>
+
+<!-- Offline Biometric Log Import Card -->
+<div class="card border-0 shadow-sm mb-4 d-print-none">
+    <div class="card-body py-3">
+        <form method="POST" action="{{ url_for('hr.import_biometric_logs') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-primary mb-1">
+                    <i class="fas fa-file-import me-1"></i>{{ _('Biometric Import') }} (.dat / .csv / .xlsx)
+                </label>
+                <input type="file" name="log_file" class="form-control form-control-sm" accept=".dat,.txt,.csv,.xlsx" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">{{ _('Biometric Devices') }} (Optional)</label>
+                <select name="device_sn" class="form-select form-select-sm">
+                    <option value="OFFLINE-IMPORT">Offline USB / File Import</option>
+                    {% for d in devices %}
+                        <option value="{{ d.serial_number }}">{{ d.name }} ({{ d.serial_number }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-info btn-sm text-dark fw-bold w-100">
+                    <i class="fas fa-upload me-1"></i> Import Logs
+                </button>
+            </div>
+            <div class="col-md-3 text-md-end">
+                <form method="POST" action="{{ url_for('hr.qr_checkin') }}" class="d-inline">
+                    <!-- Self check-in button kept separate below to avoid nested forms -->
+                </form>
+                <small class="text-muted">ZKTeco <code>PIN\tYYYY-MM-DD HH:MM:SS</code></small>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Navigation Tabs -->
+<ul class="nav nav-tabs fw-bold mb-4 d-print-none">
+    <li class="nav-item">
+        <a class="nav-link {{ 'active text-success' if active_tab == 'entry' else 'text-secondary' }}"
+           href="{{ url_for('hr.staff_attendance', tab='entry', att_date=att_date) }}">
+            <i class="fas fa-edit me-1"></i> Daily Entry
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ 'active text-primary' if active_tab in ['register', 'summary'] else 'text-secondary' }}"
+           href="{{ url_for('hr.staff_attendance', tab='register', month=month_str) }}">
+            <i class="fas fa-calendar-alt me-1"></i> Monthly Register
+        </a>
+    </li>
+</ul>
+
+{% if active_tab in ['register', 'summary'] %}
+    <!-- Month Filter & Export -->
+    <div class="card border-0 shadow-sm mb-4 d-print-none">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('hr.staff_attendance') }}" class="row g-2 align-items-end">
+                <input type="hidden" name="tab" value="register">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">{{ _('Month') }}</label>
+                    <input type="month" name="month" class="form-control form-control-sm" value="{{ month_str }}">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
+                        <i class="fas fa-search me-1"></i> {{ _('Filter') }}
+                    </button>
+                </div>
+                <div class="col-md-7 text-md-end">
+                    <a href="{{ url_for('hr.staff_attendance', tab='register', month=month_str, export='xlsx') }}" class="btn btn-success btn-sm fw-semibold">
+                        <i class="fas fa-file-excel me-1"></i> {{ _('Export Excel') }}
+                    </a>
+                    <button type="button" onclick="window.print()" class="btn btn-dark btn-sm fw-semibold">
+                        <i class="fas fa-print me-1"></i> {{ _('Print') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold"><i class="fas fa-table me-2 text-info"></i>Monthly Register ({{ format_num(month_str) }})</span>
+            <span class="badge bg-info text-dark">{{ format_num(register_rows|length) }} Staff</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm align-middle text-center mb-0" style="font-size: 0.78rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-start ps-2">Staff</th>
+                            <th class="text-success">P</th>
+                            <th class="text-warning">L</th>
+                            <th class="text-danger">A</th>
+                            <th class="text-info">LV</th>
+                            {% for d in range(1, days_in_month + 1) %}
+                                <th style="min-width: 24px;">{{ format_num(d) }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in register_rows %}
+                        <tr>
+                            <td class="text-start ps-2 text-nowrap">
+                                <strong>{{ r.staff.name }}</strong>
+                                <br><small class="text-muted">{{ format_num(r.staff.staff_code or '') }}</small>
+                            </td>
+                            <td class="fw-bold text-success">{{ format_num(r.present) }}</td>
+                            <td class="fw-bold text-warning">{{ format_num(r.late) }}</td>
+                            <td class="fw-bold text-danger">{{ format_num(r.absent) }}</td>
+                            <td class="fw-bold text-info">{{ format_num(r.leave) }}</td>
+                            {% for d in range(1, days_in_month + 1) %}
+                                {% set st = r.day_map.get(d) %}
+                                <td>
+                                    {% if st == 'Present' %}
+                                        <span class="text-success fw-bold">P</span>
+                                    {% elif st == 'Late' %}
+                                        <span class="text-warning fw-bold">L</span>
+                                    {% elif st == 'Absent' %}
+                                        <span class="text-danger fw-bold">A</span>
+                                    {% elif st == 'Leave' %}
+                                        <span class="text-info fw-bold">LV</span>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="{{ 5 + days_in_month }}" class="py-4 text-muted">No staff records found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+{% else %}
+    <!-- Date Picker -->
+    <div class="card border-0 shadow-sm mb-4 d-print-none">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('hr.staff_attendance') }}" class="row g-2 align-items-end">
+                <input type="hidden" name="tab" value="entry">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">{{ _('Date') }}</label>
+                    <input type="date" name="att_date" class="form-control form-control-sm border-success fw-bold" value="{{ att_date }}">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
+                        <i class="fas fa-search me-1"></i> Load Date
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bulk Daily Entry -->
+    {% if staff_members %}
+    <form method="POST" action="{{ url_for('hr.staff_attendance') }}">
+        <input type="hidden" name="att_date" value="{{ att_date }}">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <span class="fw-bold text-dark"><i class="fas fa-calendar-day me-2 text-success"></i>{{ _('Date') }}: {{ format_num(att_date) }}</span>
+                    <span class="badge bg-primary ms-2">{{ format_num(staff_members|length) }}</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-success fw-semibold" onclick="markAllStaff('Present')">All Present</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" onclick="markAllStaff('Absent')">All Absent</button>
+                    <button type="submit" class="btn btn-sm btn-success fw-bold px-3">
+                        <i class="fas fa-save me-1"></i> {{ _('Save') }}
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th class="ps-3">Code</th>
+                                <th>Staff Name</th>
+                                <th class="text-center">{{ _('Status') }}</th>
+                                <th>In Time</th>
+                                <th>Out Time</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in staff_members %}
+                            {% set rec = existing_map.get(s.id) %}
+                            {% set cur_st = rec.status if rec else 'Present' %}
+                            <tr>
+                                <td class="ps-3">
+                                    <span class="badge bg-secondary font-monospace">{{ format_num(s.staff_code or '-') }}</span>
+                                    <input type="hidden" name="staff_ids" value="{{ s.id }}">
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">{{ s.name }}</div>
+                                    <small class="text-muted">{{ s.designation or s.department }}</small>
+                                    {% if rec and rec.source %}
+                                        <span class="badge bg-light text-dark border ms-1">{{ rec.source }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        {% for st_opt, cls_opt in [('Present', 'success'), ('Late', 'warning'), ('Absent', 'danger'), ('Leave', 'info')] %}
+                                        <input type="radio" class="btn-check staff-att-radio" data-status="{{ st_opt }}"
+                                               name="status_{{ s.id }}" id="st_{{ st_opt }}_{{ s.id }}" value="{{ st_opt }}"
+                                               {% if cur_st == st_opt %}checked{% endif %}>
+                                        <label class="btn btn-outline-{{ cls_opt }} fw-semibold" for="st_{{ st_opt }}_{{ s.id }}">{{ _(st_opt) }}</label>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <input type="time" step="1" name="in_time_{{ s.id }}" class="form-control form-control-sm" value="{{ rec.in_time if rec and rec.in_time else '' }}">
+                                </td>
+                                <td>
+                                    <input type="time" step="1" name="out_time_{{ s.id }}" class="form-control form-control-sm" value="{{ rec.out_time if rec and rec.out_time else '' }}">
+                                </td>
+                                <td class="pe-3">
+                                    <input type="text" name="remarks_{{ s.id }}" class="form-control form-control-sm" value="{{ rec.remarks if rec and rec.remarks else '' }}" placeholder="Remarks...">
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-light text-end">
+                <button type="submit" class="btn btn-success fw-bold px-4">
+                    <i class="fas fa-save me-1"></i> {{ _('Save') }}
+                </button>
+            </div>
+        </div>
+    </form>
+    {% else %}
+    <div class="alert alert-light border text-center py-5 text-muted">
+        No active staff members found. <a href="{{ url_for('hr.staff_list') }}">Add Staff</a> first.
+    </div>
+    {% endif %}
+{% endif %}
+
+<script>
+function markAllStaff(targetStatus) {
+    document.querySelectorAll('.staff-att-radio[data-status="' + targetStatus + '"]').forEach(function (el) {
+        el.checked = true;
+    });
+}
+</script>
+{% endblock %}

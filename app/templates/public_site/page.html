@@ -1,0 +1,42 @@
+{% extends 'public_site/base_public.html' %}
+
+{% set cfg = site_setting or system_settings %}
+{% block title %}{{ page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                {% if page.image_path %}
+                <img src="{{ media_url(page.image_path) }}" alt="{{ page.title }}" class="card-img-top" style="max-height: 320px; object-fit: cover;">
+                {% endif %}
+                <div class="card-body p-4 p-md-5">
+                    <h2 class="fw-bold mb-3">{{ page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title }}</h2>
+                    <div class="lh-lg text-secondary" style="white-space: pre-line;">{{ page.content or '' }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-bold py-3">{{ _('Overview') }}</div>
+                <div class="list-group list-group-flush">
+                    <a href="{{ url_for('website.page_view', slug='about') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'about' else '' }}">{{ _('About') }}</a>
+                    <a href="{{ url_for('website.page_view', slug='principal') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'principal' else '' }}">{{ _("Principal's Message") }}</a>
+                    <a href="{{ url_for('website.page_view', slug='history') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'history' else '' }}">History</a>
+                    <a href="{{ url_for('website.page_view', slug='contact') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'contact' else '' }}">{{ _('Contact') }}</a>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-2"><i class="fas fa-map-marker-alt text-danger me-2"></i>{{ _('Contact') }}</h6>
+                    <p class="small text-muted mb-1">{{ cfg.school_address if cfg and cfg.school_address else '' }}</p>
+                    {% if cfg and cfg.phone %}<div class="small mb-1"><i class="fas fa-phone me-1 text-primary"></i> {{ cfg.phone }}</div>{% endif %}
+                    {% if cfg and cfg.email %}<div class="small mb-0"><i class="fas fa-envelope me-1 text-primary"></i> {{ cfg.email }}</div>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

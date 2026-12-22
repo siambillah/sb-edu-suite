@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Hifz and Islamic Studies">
+  <rect width="800" height="500" fill="#064e3b"/>
+  <circle cx="400" cy="180" r="110" fill="#34d399" opacity="0.14"/>
+  <path d="M385 110 A48 48 0 1 0 445 170 A38 38 0 1 1 385 110 Z" fill="#fbbf24"/>
+  <path d="M260 315 Q330 275 400 305 Q470 275 540 315 L540 345 Q470 308 400 338 Q330 308 260 345 Z" fill="#ecfdf5"/>
+  <text x="400" y="430" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#fde68a" text-anchor="middle">Hifz-ul-Quran &amp; Moral Education</text>
+</svg>

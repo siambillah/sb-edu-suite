@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Admit & Seat Plan') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom d-print-none">
+    <h1 class="h2 text-primary"><i class="fas fa-id-badge me-2"></i>{{ _('Admit Card') }} &amp; {{ _('Seat Plan') }}</h1>
+    {% if students %}
+    <div class="d-flex flex-wrap gap-2">
+        <button onclick="downloadElementAsPdf('#admitPrintArea', '{{ 'Admit_Cards' if card_type == 'admit' else 'Seat_Plan' }}_{{ class_obj.name if class_obj else 'Class' }}.pdf', 'portrait')" class="btn btn-primary fw-bold shadow-sm">
+            <i class="fas fa-file-pdf me-1"></i> {{ _('Download PDF') }}
+        </button>
+        <button onclick="window.print()" class="btn btn-dark fw-bold shadow-sm">
+            <i class="fas fa-print me-1"></i> {{ _('Print') }} ({{ format_num(students|length) }})
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- FILTER BAR -->
+<div class="card shadow-sm border-0 mb-4 d-print-none rounded-3">
+    <div class="card-body bg-light">
+        <form method="GET" action="{{ url_for('reports.admit_cards') }}" class="row g-3 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-secondary">Class *</label>
+                <select name="class_id" id="classSelect" class="form-select border-primary" onchange="filterDropdowns()" required>
+                    <option value="">Select Class...</option>
+                    {% for c in classes %}
+                        <option value="{{ c.id }}" {% if selected_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-secondary">Section</label>
+                <select name="section_id" id="sectionSelect" class="form-select border-primary">
+                    <option value="">All/None</option>
+                    {% for s in sections %}
+                        <option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-secondary">Exam *</label>
+                <select name="exam_id" class="form-select border-primary" required>
+                    {% for e in exams %}
+                        <option value="{{ e.id }}" {% if selected_exam|string == e.id|string %}selected{% endif %}>{{ e.name }} ({{ e.year }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-success">Generator Mode *</label>
+                <select name="card_type" class="form-select border-success fw-bold text-success">
+                    <option value="admit" {% if card_type == 'admit' %}selected{% endif %}>Admit Card (প্রবেশপত্র)</option>
+                    <option value="seat" {% if card_type == 'seat' %}selected{% endif %}>Seat Plan Slip (সিট প্ল্যান)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-secondary">Room / Hall No (Opt)</label>
+                <input type="text" name="room_no" class="form-control border-primary" placeholder="e.g. Room-102" value="{{ room_no }}">
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">
+                    <i class="fas fa-magic me-1"></i> Generate
+                </button>
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-bold text-secondary small mb-1"><i class="fas fa-list-ul me-1 text-primary"></i>Exam Rules / Instructions on Admit Card (প্রতি লাইনে একটি করে নিয়ম লিখুন)</label>
+                <textarea name="admit_rules" rows="2" class="form-control form-control-sm border-primary" placeholder="১। পরীক্ষার্থীদের ১৫ মিনিট পূর্বে আসন গ্রহণ করতে হবে।">{{ admit_rules }}</textarea>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if students %}
+<div id="admitPrintArea">
+    {% if card_type == 'admit' %}
+        <!-- ADMIT CARDS (2 per A4 Page, Strict Page-Break Protection) -->
+        {% for st in students %}
+        <div class="admit-card-box sb-print-frame p-3 mb-4 mx-auto shadow-sm" style="max-width: 850px;">
+            {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
+                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" style="width: 190px; height: 190px;" alt="">
+            {% endif %}
+            {% if license_info and license_info.is_trial %}
+                <div class="sb-trial-watermark">TRIAL / DEMO VERSION</div>
+            {% endif %}
+            <div class="row align-items-center border-bottom border-2 border-dark pb-2 mb-2">
+                <div class="col-2 text-start">
+                    {% if system_settings and system_settings.school_logo %}
+                        <img src="{{ url_for('static', filename=system_settings.school_logo) }}" style="max-height: 60px; max-width: 60px; object-fit: contain;">
+                    {% else %}
+                        <i class="fas fa-graduation-cap fa-2x text-dark"></i>
+                    {% endif %}
+                </div>
+                <div class="col-8 text-center">
+                    <h4 class="fw-bolder text-uppercase mb-0 text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}</h4>
+                    <small class="fw-bold text-muted d-block">{{ system_settings.school_address if system_settings and system_settings.school_address else '' }}</small>
+                    <span class="badge bg-dark fs-6 mt-1 px-3">{{ _('Admit Card') }} - {{ exam_obj.name if exam_obj else '' }} ({{ format_num(exam_obj.year if exam_obj else st.session_year) }})</span>
+                </div>
+                <div class="col-2 text-end">
+                    <img src="{{ student_avatar_url(st) }}"
+                         class="border border-dark" style="width: 70px; height: 82px; object-fit: cover;">
+                </div>
+            </div>
+
+            <div class="row g-2 fw-bold text-dark mb-2" style="font-size: 0.95rem;">
+                <div class="col-4">{{ _('Student ID') }}: <span class="font-monospace text-success fs-6">{{ format_num(st.student_uid or 'N/A') }}</span></div>
+                <div class="col-4">{{ _('Roll Number') }}: <span class="text-primary fs-5">{{ format_num(st.roll_number) }}</span></div>
+                <div class="col-4">{{ _('Class') }}: {{ class_obj.name if class_obj else '' }} {% if st.section %}({{ st.section.name }}){% endif %}</div>
+                <div class="col-6">{{ _('Student Name') }}: <span class="text-uppercase">{{ st.name_bn if (current_lang == 'bn' and st.name_bn) else st.name_en }}</span></div>
+                <div class="col-6">{{ _('Session') }}: {{ format_num(st.session_year or '2025') }} {% if room_no %}| Room: <span class="text-danger">{{ format_num(room_no) }}</span>{% endif %}</div>
+            </div>
+
+            <div class="border border-dark p-2 mb-3 bg-light">
+                <small class="fw-bold text-secondary d-block mb-1">Registered Subjects ({{ format_num(subjects|length) }}):</small>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for sub in subjects %}
+                        <span class="badge bg-white text-dark border border-secondary">{{ format_num(loop.index) }}. {{ sub.name }} ({{ format_num(sub.full_marks) }})</span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="row pt-2 text-center align-items-end" style="font-size: 0.82rem;">
+                <div class="col-6 text-start ps-3 text-dark">
+                    {% if admit_rules_lines %}
+                        <div class="fw-bold small text-decoration-underline mb-1">নির্দেশাবলী / Rules:</div>
+                        {% for rule_line in admit_rules_lines %}
+                            <div class="small text-muted" style="line-height: 1.35;">{{ rule_line }}</div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+                <div class="col-3">
+                    <hr class="border-dark border-2 w-75 mx-auto mb-1 opacity-100">
+                    <span class="fw-bold">Class Teacher</span>
+                </div>
+                <div class="col-3">
+                    {% if system_settings and system_settings.principal_signature %}
+                        <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" style="max-height: 32px; object-fit: contain;" class="d-block mx-auto mb-1">
+                    {% endif %}
+                    <hr class="border-dark border-2 w-75 mx-auto mb-1 opacity-100">
+                    <span class="fw-bold">Headmaster</span>
+                </div>
+            </div>
+        </div>
+        {% if loop.index is divisibleby(2) and not loop.last %}
+        <div class="html2pdf__page-break" style="page-break-after: always; break-after: page; height: 0;"></div>
+        {% endif %}
+        {% endfor %}
+    {% else %}
+        <!-- SEAT PLAN SLIPS (Desk Stickers - 3 Columns Grid) -->
+        <div class="row g-3">
+            {% for st in students %}
+            <div class="col-md-4 col-sm-6 seat-slip-col">
+                <div class="border border-2 border-dark bg-white p-3 text-center h-100 shadow-sm" style="border-radius: 6px;">
+                    <div class="fw-bold text-uppercase small border-bottom border-dark pb-1 mb-2">
+                        {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ exam_obj.name if exam_obj else '' }} - {{ exam_obj.year if exam_obj else st.session_year }}</div>
+                    </div>
+                    <div class="badge bg-dark font-monospace fs-6 mb-1">{{ _('Student ID') }}: {{ format_num(st.student_uid or 'N/A') }}</div>
+                    <div class="display-6 fw-bolder text-primary my-1">{{ _('Roll Number') }}: {{ format_num(st.roll_number) }}</div>
+                    <div class="fw-bold text-dark text-truncate">{{ st.name_bn if (current_lang == 'bn' and st.name_bn) else st.name_en }}</div>
+                    <div class="small fw-semibold text-secondary mt-1">
+                        {{ _('Class') }}: {{ class_obj.name if class_obj else '' }} {% if st.section %}({{ st.section.name }}){% endif %}
+                        {% if room_no %}| <span class="text-danger">{{ format_num(room_no) }}</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<script>
+    function filterDropdowns() {
+        const classId = document.getElementById('classSelect').value;
+        const sectionSelect = document.getElementById('sectionSelect');
+        Array.from(sectionSelect.options).forEach(opt => {
+            if(opt.value === "") return;
+            opt.style.display = (opt.getAttribute('data-class') === classId || !classId) ? 'block' : 'none';
+        });
+        if(!classId) sectionSelect.value = "";
+    }
+    window.onload = function() { filterDropdowns(); };
+</script>
+
+<style>
+    @media print {
+        .navbar, .sidebar, .d-print-none { display: none !important; }
+        body { background: white; padding: 0; margin: 0; }
+        .admit-card-box {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            border: 2px solid #000 !important;
+            box-shadow: none !important;
+            margin-bottom: 18px !important;
+        }
+        .seat-slip-col {
+            width: 33.333% !important;
+            float: left;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+    }
+</style>
+{% endblock %}

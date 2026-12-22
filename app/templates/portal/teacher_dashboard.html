@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Teacher Portal') }} - {{ system_settings.school_name if system_settings else 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">
+            <i class="fas fa-chalkboard-teacher text-primary me-2"></i>{{ _('Teacher Portal') }}
+        </h3>
+        <p class="text-muted mb-0">
+            {{ _('Welcome') }}, <strong>{{ current_user.name }}</strong>
+            {% if staff_profile and staff_profile.designation %}
+                &mdash; <span class="badge bg-primary bg-opacity-10 text-primary">{{ staff_profile.designation }}</span>
+            {% endif %}
+        </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('marks.marks_entry') }}" class="btn btn-primary btn-sm rounded-pill px-3">
+            <i class="fas fa-edit me-1"></i>{{ _('Marks Entry') }}
+        </a>
+        <a href="{{ url_for('operations.attendance_entry') }}" class="btn btn-success btn-sm rounded-pill px-3">
+            <i class="fas fa-clipboard-check me-1"></i>{{ _('Attendance') }}
+        </a>
+        <a href="{{ url_for('portal.homework_list') }}" class="btn btn-info text-white btn-sm rounded-pill px-3">
+            <i class="fas fa-book-open me-1"></i>{{ _('Homework') }}
+        </a>
+        <a href="{{ url_for('portal.routines') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fas fa-calendar-alt me-1"></i>{{ _('Routines') }}
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Staff QR Self Check-in Card -->
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h6 class="text-muted text-uppercase small fw-bold mb-1">{{ _('QR Self Check-in') }}</h6>
+                        <h5 class="fw-bold mb-0">{{ format_num(today_str) }}</h5>
+                    </div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary p-2 rounded-3">
+                        <i class="fas fa-qrcode fa-lg"></i>
+                    </span>
+                </div>
+
+                {% if staff_profile %}
+                    <div class="mb-3">
+                        <div class="small text-muted">{{ _('Staff Code') }}: <strong>{{ staff_profile.staff_code or '-' }}</strong></div>
+                        {% if today_checkin %}
+                            <div class="mt-2 p-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25">
+                                <span class="badge bg-success me-1">{{ _(today_checkin.status) }}</span>
+                                <span class="small">
+                                    {{ _('In') }}: <strong>{{ today_checkin.in_time or '-' }}</strong>
+                                    {% if today_checkin.out_time %}
+                                        | {{ _('Out') }}: <strong>{{ today_checkin.out_time }}</strong>
+                                    {% endif %}
+                                </span>
+                            </div>
+                        {% else %}
+                            <div class="mt-2 p-2 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 small text-dark">
+                                <i class="fas fa-clock me-1 text-warning"></i>{{ _('Not checked in yet today.') }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <form action="{{ safe_url('hr.qr_checkin', '/hr/qr-checkin') }}" method="POST" class="d-grid">
+                        <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                            <i class="fas fa-fingerprint me-1"></i>
+                            {% if today_checkin and not today_checkin.out_time %}
+                                {{ _('Record Check-Out') }}
+                            {% else %}
+                                {{ _('Self Check-In Now') }}
+                            {% endif %}
+                        </button>
+                    </form>
+                {% else %}
+                    <p class="text-muted small mb-0">
+                        {{ _('No Staff Profile is linked to your account yet. Contact admin to link HR profile.') }}
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Leave Summary Card -->
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h6 class="text-muted text-uppercase small fw-bold mb-1">{{ _('Leave Management') }}</h6>
+                        <h5 class="fw-bold mb-0">{{ format_num(leave_summary.total) }} {{ _('Requests') }}</h5>
+                    </div>
+                    <span class="badge bg-warning bg-opacity-10 text-warning p-2 rounded-3">
+                        <i class="fas fa-calendar-minus fa-lg"></i>
+                    </span>
+                </div>
+                <div class="d-flex gap-2 mb-3 flex-wrap">
+                    <span class="badge bg-warning text-dark">{{ _('Pending') }}: {{ format_num(leave_summary.pending) }}</span>
+                    <span class="badge bg-success">{{ _('Approved') }}: {{ format_num(leave_summary.approved) }}</span>
+                    <span class="badge bg-danger">{{ _('Rejected') }}: {{ format_num(leave_summary.rejected) }}</span>
+                </div>
+                {% if recent_leaves %}
+                    <ul class="list-group list-group-flush small mb-2">
+                        {% for lv in recent_leaves[:3] %}
+                        <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
+                            <span>{{ lv.leave_type }} ({{ format_num(lv.start_date) }})</span>
+                            <span class="badge {{ 'bg-success' if lv.status == 'Approved' else ('bg-danger' if lv.status == 'Rejected' else 'bg-warning text-dark') }}">{{ _(lv.status) }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                <a href="{{ safe_url('hr.leaves', '/hr/leaves') }}" class="btn btn-outline-secondary btn-sm w-100">
+                    <i class="fas fa-paper-plane me-1"></i>{{ _('Apply / View Leaves') }}
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assigned Subjects Count -->
+    <div class="col-md-12 col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h6 class="text-muted text-uppercase small fw-bold mb-1">{{ _('Assigned Subjects') }}</h6>
+                        <h5 class="fw-bold mb-0">{{ format_num(assignments|length) }} {{ _('Assignments') }}</h5>
+                    </div>
+                    <span class="badge bg-info bg-opacity-10 text-info p-2 rounded-3">
+                        <i class="fas fa-book fa-lg"></i>
+                    </span>
+                </div>
+                {% if assignments %}
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        {% for a in assignments[:8] %}
+                            <span class="badge bg-light text-dark border">
+                                {{ a.class_info.name if a.class_info else '' }} &bull; {{ a.subject_info.name if a.subject_info else '' }}
+                            </span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted small">{{ _('All classes accessible or no subject restriction assigned yet.') }}</p>
+                {% endif %}
+                <a href="{{ url_for('portal.homework_list') }}" class="btn btn-outline-info btn-sm w-100">
+                    <i class="fas fa-plus me-1"></i>{{ _('Post Homework') }}
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Assigned Classes & Subjects Table -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-layer-group text-primary me-2"></i>{{ _('My Assigned Classes & Subjects') }}</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Class') }}</th>
+                            <th>{{ _('Subject') }}</th>
+                            <th class="text-end">{{ _('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in assignments %}
+                        <tr>
+                            <td class="fw-semibold">{{ a.class_info.name if a.class_info else '-' }}</td>
+                            <td>{{ a.subject_info.name if a.subject_info else '-' }}</td>
+                            <td class="text-end">
+                                <a href="{{ url_for('marks.marks_entry', class_id=a.class_id, subject_id=a.subject_id) }}" class="btn btn-sm btn-outline-primary">
+                                    {{ _('Marks Entry') }}
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted py-4">{{ _('No specific subject assignments found.') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Homework -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-book-open text-info me-2"></i>{{ _('Recent Homework') }}</h6>
+                <a href="{{ url_for('portal.homework_list') }}" class="btn btn-sm btn-link text-decoration-none">{{ _('View All') }}</a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for hw in recent_homework %}
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="fw-semibold mb-1">{{ hw.title }}</h6>
+                            <div class="small text-muted">
+                                <span class="badge bg-light text-dark border me-1">{{ hw.class_info.name if hw.class_info else '-' }}</span>
+                                {% if hw.subject %}<span class="badge bg-primary bg-opacity-10 text-primary me-1">{{ hw.subject.name }}</span>{% endif %}
+                                {% if hw.due_date %}<span>{{ _('Due') }}: {{ format_num(hw.due_date) }}</span>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-muted">{{ _('No homework posted yet.') }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

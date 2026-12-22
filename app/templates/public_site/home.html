@@ -1,0 +1,322 @@
+{% extends 'public_site/base_public.html' %}
+
+{% set cfg = site_setting or system_settings %}
+{% set school_title = (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB School')) %}
+{% set cms_on = module_enabled('website_cms') %}
+{% set pay_on = module_enabled('online_payment') %}
+
+{% block title %}{{ school_title }} - {{ _('Public Website') }}{% endblock %}
+
+{% block content %}
+<!-- Urgent Notice Scrolling Ticker -->
+{% if notices %}
+<section class="bg-warning bg-opacity-15 border-bottom py-2">
+    <div class="container d-flex align-items-center gap-3 overflow-hidden">
+        <span class="badge bg-danger text-white flex-shrink-0 px-3 py-2 rounded-pill">
+            <i class="fas fa-bullhorn me-1"></i> {{ _('Notice Board') }}
+        </span>
+        <marquee behavior="scroll" direction="left" scrollamount="5" class="small fw-semibold">
+            {% for n in notices[:6] %}
+            <a href="{{ url_for('website.notice_detail', id=n.id) if cms_on else '#' }}" class="text-dark text-decoration-none me-4">
+                {% if n.is_pinned %}<span class="badge bg-danger me-1">URGENT</span>{% endif %}
+                {{ n.title_bn if (current_lang == 'bn' and n.title_bn) else n.title }}
+                {% if n.published_at %}<span class="text-muted">({{ format_num(n.published_at) }})</span>{% endif %}
+            </a>
+            {% endfor %}
+        </marquee>
+    </div>
+</section>
+{% endif %}
+
+<!-- Hero 3-Slide Carousel + Inline Quick Result Lookup -->
+<section class="sb-pub-hero py-4 py-lg-5">
+    <div class="container py-2">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7">
+                <div id="sbHeroCarousel" class="carousel slide rounded-4 overflow-hidden shadow-lg border border-light border-opacity-25" data-bs-ride="carousel">
+                    <div class="carousel-indicators">
+                        <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
+                        <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="1" aria-label="Slide 2"></button>
+                        <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="2" aria-label="Slide 3"></button>
+                    </div>
+                    <div class="carousel-inner">
+                        <div class="carousel-item active">
+                            <img src="{{ url_for('static', filename='img/demo/hero_campus.svg') }}" class="d-block w-100" alt="{{ school_title }}" style="max-height: 360px; object-fit: cover;">
+                            <div class="carousel-caption text-start bg-dark bg-opacity-50 rounded-3 p-3">
+                                <span class="badge bg-info text-dark mb-1">{{ _('Session') }} {{ format_num(cfg.active_session if cfg and cfg.active_session else '2026') }}</span>
+                                <h2 class="h4 fw-bold mb-1">{{ school_title }}</h2>
+                                <p class="small mb-0">{{ cfg.website_tagline if cfg and cfg.website_tagline else _('Empowering students with quality education, discipline, and modern digital learning.') }}</p>
+                            </div>
+                        </div>
+                        <div class="carousel-item">
+                            <img src="{{ url_for('static', filename='img/demo/hero_classroom.svg') }}" class="d-block w-100" alt="Smart Classroom" style="max-height: 360px; object-fit: cover;">
+                            <div class="carousel-caption text-start bg-dark bg-opacity-50 rounded-3 p-3">
+                                <h2 class="h4 fw-bold mb-1">আধুনিক ও ডিজিটাল ক্লাসরুম</h2>
+                                <p class="small mb-0">Interactive learning, instant marksheets, attendance &amp; parent portal updates.</p>
+                            </div>
+                        </div>
+                        <div class="carousel-item">
+                            <img src="{{ url_for('static', filename='img/demo/hero_madrasa.svg') }}" class="d-block w-100" alt="Islamic & General Curriculum" style="max-height: 360px; object-fit: cover;">
+                            <div class="carousel-caption text-start bg-dark bg-opacity-50 rounded-3 p-3">
+                                <h2 class="h4 fw-bold mb-1">নৈতিকতা, হিফজ ও সাধারণ শিক্ষার সমন্বয়</h2>
+                                <p class="small mb-0">Balanced moral values, Arabic/Hifz, and national academic excellence.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#sbHeroCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#sbHeroCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next</span>
+                    </button>
+                </div>
+
+                {% if cms_on %}
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a href="{{ url_for('website.admission') }}" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow-sm">
+                        <i class="fas fa-user-plus me-1"></i> {{ _('Online Admission') }}
+                    </a>
+                    <a href="{{ url_for('website.results') }}" class="btn btn-outline-light fw-semibold px-4 py-2 rounded-pill">
+                        <i class="fas fa-search me-1"></i> {{ _('Results') }}
+                    </a>
+                    <a href="{{ url_for('website.admission_status') }}" class="btn btn-outline-info fw-semibold px-3 py-2 rounded-pill">
+                        <i class="fas fa-clipboard-check me-1"></i> {{ _('Admission Status') }}
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-lg-5">
+                <!-- Quick Result Lookup Card -->
+                <div class="card border-0 shadow-lg text-dark">
+                    <div class="card-header bg-white border-bottom py-3">
+                        <h6 class="fw-bold mb-0 text-primary">
+                            <i class="fas fa-award me-2"></i> Quick Result Lookup &mdash; {{ _('Results') }}
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        {% if results_published is defined and not results_published %}
+                        <div class="alert alert-warning small py-2 mb-3">
+                            <i class="fas fa-lock me-1"></i> {{ _('Results are currently locked by school administration.') }}
+                        </div>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('main.public_home') }}">
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold mb-1">{{ _('Class') }}</label>
+                                <select name="class_id" class="form-select form-select-sm bg-light">
+                                    <option value="">{{ _('Auto-detect by Student ID') }}...</option>
+                                    {% for c in classes %}
+                                    <option value="{{ c.id }}">{{ c.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold mb-1">{{ _('Exam') }} <span class="text-danger">*</span></label>
+                                <select name="exam_id" class="form-select form-select-sm bg-light" required>
+                                    {% for e in exams %}
+                                    <option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>
+                                    {% endfor %}
+                                    <option value="annual" class="fw-bold text-success">★ Final / Annual Result (25% + 25% + 50%)</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold mb-1">{{ _('Student ID') }} / {{ _('Roll Number') }} <span class="text-danger">*</span></label>
+                                <input type="text" name="roll_number" class="form-control form-control-sm bg-light fw-bold" placeholder="e.g. 20261001 or 01" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold mb-1">{{ _('Phone') }}</label>
+                                <input type="text" name="phone" class="form-control form-control-sm bg-light" placeholder="{{ _('Registered phone (if set)') }}">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100 fw-bold">
+                                <i class="fas fa-search me-1"></i> {{ _('View') }} {{ _('Result') }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Live Stats Strip -->
+<section class="py-4 bg-white border-bottom">
+    <div class="container">
+        <div class="row g-3 text-center">
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded-3 bg-primary bg-opacity-10">
+                    <div class="fs-3 fw-bold text-primary">{{ format_num(stats.students if stats else 0) }}</div>
+                    <div class="small fw-semibold text-muted">{{ _('Total Students') }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded-3 bg-success bg-opacity-10">
+                    <div class="fs-3 fw-bold text-success">{{ format_num(stats.teachers if stats else 0) }}</div>
+                    <div class="small fw-semibold text-muted">{{ _('Teachers') }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded-3 bg-info bg-opacity-10">
+                    <div class="fs-3 fw-bold text-info">{{ format_num(stats.classes if stats else 0) }}</div>
+                    <div class="small fw-semibold text-muted">{{ _('Total Classes') }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded-3 bg-warning bg-opacity-10">
+                    <div class="fs-3 fw-bold text-warning">{{ format_num(stats.branches if stats else 1) }}</div>
+                    <div class="small fw-semibold text-muted">{{ _('Branches') }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Admission Promotional Banner -->
+{% if cms_on or pay_on %}
+<section class="py-4">
+    <div class="container">
+        <div class="card border-0 shadow-sm overflow-hidden rounded-4">
+            <div class="row g-0 align-items-center bg-white">
+                <div class="col-md-7">
+                    <img src="{{ url_for('static', filename='img/demo/banner_admission.svg') }}" alt="Admission Open" class="img-fluid w-100" style="max-height: 220px; object-fit: cover;">
+                </div>
+                <div class="col-md-5 p-4">
+                    <h4 class="fw-bold mb-2">{{ _('Online Admission') }} {{ format_num(cfg.active_session if cfg and cfg.active_session else '2026') }}</h4>
+                    <p class="small text-muted mb-3">{{ _('Apply online in minutes and track your admission status with your tracking number.') }}</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% if cms_on %}
+                        <a href="{{ url_for('website.admission') }}" class="btn btn-warning text-dark fw-bold btn-sm rounded-pill px-3">
+                            <i class="fas fa-edit me-1"></i> {{ _('Online Admission') }}
+                        </a>
+                        {% endif %}
+                        {% if pay_on %}
+                        <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}" class="btn btn-success fw-semibold btn-sm rounded-pill px-3">
+                            <i class="fas fa-credit-card me-1"></i> {{ _('Pay Online') }}
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- Principal's Message, Leadership & Notice Board -->
+<section class="py-4">
+    <div class="container">
+        <div class="row g-4">
+            <!-- Principal Message + Portrait -->
+            <div class="col-lg-6">
+                <div class="card h-100 border-0 shadow-sm rounded-4">
+                    <div class="card-body p-4">
+                        {% set principal_page = pages.get('principal') if pages else None %}
+                        {% set principal_img = media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.svg') %}
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <img src="{{ principal_img }}" alt="Principal" class="rounded-3 border shadow-sm flex-shrink-0" style="width: 72px; height: 72px; object-fit: cover;">
+                            <div>
+                                <h5 class="fw-bold mb-0">{{ _("Principal's Message") }}</h5>
+                                <div class="small text-primary fw-semibold">{{ cfg.principal_name if cfg and cfg.principal_name else _('Head of Institution') }}</div>
+                            </div>
+                        </div>
+                        <p class="text-secondary lh-lg mb-3">
+                            {{ (cfg.principal_message if cfg and cfg.principal_message else (principal_page.content if principal_page and principal_page.content else _('Welcome to our institution. We are dedicated to academic excellence, character building, and digital transformation.')))[:360] }}
+                        </p>
+                        {% if cms_on %}
+                        <a href="{{ url_for('website.page_view', slug='principal') }}" class="btn btn-sm btn-outline-primary rounded-pill">
+                            {{ _('View') }} <i class="fas fa-arrow-right ms-1"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Latest Notices -->
+            <div class="col-lg-6">
+                <div class="card h-100 border-0 shadow-sm rounded-4">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                        <h5 class="fw-bold mb-0"><i class="fas fa-bullhorn text-danger me-2"></i>{{ _('Notice Board') }}</h5>
+                        {% if cms_on %}
+                        <a href="{{ url_for('website.notices') }}" class="btn btn-sm btn-outline-secondary rounded-pill">{{ _('View') }}</a>
+                        {% endif %}
+                    </div>
+                    <div class="list-group list-group-flush">
+                        {% for n in notices[:5] %}
+                        <a href="{{ url_for('website.notice_detail', id=n.id) if cms_on else '#' }}" class="list-group-item list-group-item-action py-3">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    {% if n.is_pinned %}
+                                    <span class="badge bg-danger me-1"><i class="fas fa-thumbtack"></i></span>
+                                    {% endif %}
+                                    <span class="badge bg-light text-primary border me-1">{{ n.category or 'General' }}</span>
+                                    <strong class="text-dark">{{ n.title_bn if (current_lang == 'bn' and n.title_bn) else n.title }}</strong>
+                                </div>
+                                <small class="text-muted text-nowrap">{{ format_num(n.published_at or '') }}</small>
+                            </div>
+                        </a>
+                        {% else %}
+                        <div class="p-4 text-center text-muted small">
+                            <i class="fas fa-info-circle me-1"></i> {{ _('No notices published yet.') }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Leadership & Faculty Preview -->
+{% if leadership_staff %}
+<section class="py-4 bg-white border-top">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold mb-0"><i class="fas fa-user-tie text-primary me-2"></i>{{ _('Leadership & Faculty') }}</h4>
+            {% if cms_on %}
+            <a href="{{ url_for('website.teachers') }}" class="btn btn-sm btn-outline-primary rounded-pill">{{ _('View') }}</a>
+            {% endif %}
+        </div>
+        <div class="row g-3">
+            {% for st in leadership_staff[:4] %}
+            {% set avatar_file = 'img/demo/principal_portrait.svg' if ('principal' in (st.designation or '').lower() and 'vice' not in (st.designation or '').lower()) else ('img/demo/teacher_2.svg' if loop.index is even else 'img/demo/teacher_1.svg') %}
+            <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm h-100 text-center p-3 rounded-4">
+                    <img src="{{ url_for('static', filename=avatar_file) }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-2 border" style="width: 72px; height: 72px; object-fit: cover;">
+                    <div class="fw-bold small">{{ st.name_bn if (current_lang == 'bn' and st.name_bn) else st.name }}</div>
+                    <div class="text-primary small">{{ st.designation or st.department or 'Faculty' }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- Gallery Preview -->
+{% if gallery_items %}
+<section class="py-4 bg-white border-top border-bottom">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold mb-0"><i class="fas fa-images text-primary me-2"></i>{{ _('Gallery') }}</h4>
+            {% if cms_on %}
+            <a href="{{ url_for('website.gallery') }}" class="btn btn-sm btn-outline-primary rounded-pill">{{ _('View') }}</a>
+            {% endif %}
+        </div>
+        <div class="row g-3">
+            {% for item in gallery_items[:4] %}
+            <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm h-100 overflow-hidden rounded-4">
+                    <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="card-img-top" style="height: 165px; object-fit: cover;">
+                    <div class="card-body p-2">
+                        <div class="fw-semibold small text-truncate">{{ item.title }}</div>
+                        <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">{{ item.category }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

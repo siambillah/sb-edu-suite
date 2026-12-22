@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Profit & Loss') }} - {{ _('Accounting') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-4 border-bottom d-print-none">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0">
+            <i class="fas fa-chart-pie me-2 text-primary"></i>{{ _('Profit & Loss') }}
+        </h1>
+        <small class="text-muted">Branch-Wise Financial Summary</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-outline-primary btn-sm fw-semibold">{{ _('Vouchers') }}</a>
+        <a href="{{ url_for('accounting.heads') }}" class="btn btn-outline-secondary btn-sm fw-semibold">{{ _('Account Heads') }}</a>
+        <a href="{{ url_for('accounting.cashbook') }}" class="btn btn-outline-info btn-sm fw-semibold">{{ _('Cashbook') }}</a>
+        <a href="{{ url_for('accounting.ledger') }}" class="btn btn-outline-success btn-sm fw-semibold">{{ _('Ledger') }}</a>
+        <a href="{{ url_for('accounting.profit_loss') }}" class="btn btn-dark btn-sm fw-semibold">{{ _('Profit & Loss') }}</a>
+    </div>
+</div>
+
+<!-- Filter & Export Bar -->
+<div class="card shadow-sm mb-4 d-print-none">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('accounting.profit_loss') }}" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">{{ _('Month') }}</label>
+                <input type="month" name="month" class="form-control form-control-sm" value="{{ selected_month }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">From {{ _('Date') }}</label>
+                <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">To {{ _('Date') }}</label>
+                <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}">
+            </div>
+            <div class="col-md-6 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                    <i class="fas fa-filter me-1"></i>{{ _('Filter') }}
+                </button>
+                <a href="{{ url_for('accounting.profit_loss') }}" class="btn btn-sm btn-outline-secondary">{{ _('Reset') }}</a>
+                <a href="{{ url_for('accounting.profit_loss', month=selected_month, date_from=date_from, date_to=date_to, export='xlsx') }}" class="btn btn-sm btn-success fw-semibold ms-auto">
+                    <i class="fas fa-file-excel me-1"></i>{{ _('Export Excel') }}
+                </a>
+                <a href="{{ url_for('accounting.profit_loss', month=selected_month, date_from=date_from, date_to=date_to, export='csv') }}" class="btn btn-sm btn-outline-dark fw-semibold">
+                    <i class="fas fa-file-csv me-1"></i>{{ _('Export CSV') }}
+                </a>
+                <button type="button" onclick="window.print()" class="btn btn-sm btn-dark fw-semibold">
+                    <i class="fas fa-print me-1"></i>{{ _('Print') }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Overall KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card sb-stat-card border-start border-4 border-success">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ _('Total') }} {{ _('Income') }}</div>
+                <div class="h4 fw-bold text-success mb-0">{{ format_currency(total_income) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sb-stat-card border-start border-4 border-danger">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ _('Total') }} {{ _('Expense') }}</div>
+                <div class="h4 fw-bold text-danger mb-0">{{ format_currency(total_expense) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sb-stat-card border-start border-4 border-primary">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ _('Net Surplus') }}</div>
+                <div class="h4 fw-bold {{ 'text-primary' if total_net >= 0 else 'text-danger' }} mb-0">{{ format_currency(total_net) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Branch-wise P&L Table -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-bold py-3">
+        <i class="fas fa-code-branch me-2 text-primary"></i>{{ _('Branch') }} &mdash; {{ _('Profit & Loss') }}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Branch') }}</th>
+                    <th>Code</th>
+                    <th class="text-center">Credit</th>
+                    <th class="text-end">{{ _('Income') }}</th>
+                    <th class="text-center">Debit</th>
+                    <th class="text-end">{{ _('Expense') }}</th>
+                    <th class="text-end">{{ _('Net Surplus') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in branch_rows %}
+                <tr>
+                    <td class="fw-bold">{{ r.branch_name }}</td>
+                    <td class="font-monospace text-muted">{{ r.branch_code or '-' }}</td>
+                    <td class="text-center">{{ format_num(r.credit_count) }}</td>
+                    <td class="text-end text-success fw-semibold">{{ format_currency(r.income) }}</td>
+                    <td class="text-center">{{ format_num(r.debit_count) }}</td>
+                    <td class="text-end text-danger fw-semibold">{{ format_currency(r.expense) }}</td>
+                    <td class="text-end fw-bold {{ 'text-primary' if r.net >= 0 else 'text-danger' }}">{{ format_currency(r.net) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-3">No branch data available.</td></tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td colspan="3" class="text-end">{{ _('Total') }}</td>
+                    <td class="text-end text-success">{{ format_currency(total_income) }}</td>
+                    <td></td>
+                    <td class="text-end text-danger">{{ format_currency(total_expense) }}</td>
+                    <td class="text-end fs-6 {{ 'text-primary' if total_net >= 0 else 'text-danger' }}">{{ format_currency(total_net) }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<!-- Head-wise Breakdown -->
+{% if head_rows %}
+<div class="card shadow-sm">
+    <div class="card-header bg-white fw-bold py-3">
+        <i class="fas fa-layer-group me-2 text-secondary"></i>{{ _('Account Heads') }} Breakdown
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Account Heads') }}</th>
+                    <th>Type</th>
+                    <th class="text-center">{{ _('Vouchers') }}</th>
+                    <th class="text-end">{{ _('Amount') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hr in head_rows %}
+                <tr>
+                    <td class="fw-semibold">{{ hr.name_bn if (current_lang == 'bn' and hr.name_bn) else hr.name }}</td>
+                    <td>
+                        {% if hr.type == 'income' %}
+                            <span class="badge bg-success bg-opacity-10 text-success">{{ _('Income') }}</span>
+                        {% else %}
+                            <span class="badge bg-danger bg-opacity-10 text-danger">{{ _('Expense') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">{{ format_num(hr.count) }}</td>
+                    <td class="text-end fw-bold {{ 'text-success' if hr.type == 'income' else 'text-danger' }}">{{ format_currency(hr.amount) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

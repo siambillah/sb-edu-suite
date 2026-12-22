@@ -1,0 +1,49 @@
+{% extends 'public_site/base_public.html' %}
+
+{% block title %}{{ notice.title }} - {{ _('Notice Board') }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-3 d-print-none d-flex justify-content-between align-items-center">
+        <a href="{{ url_for('website.notices') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+            <i class="fas fa-arrow-left me-1"></i> {{ _('Back') }}
+        </a>
+        <button onclick="window.print()" class="btn btn-sm btn-dark rounded-pill">
+            <i class="fas fa-print me-1"></i> {{ _('Print') }}
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    {% if notice.is_pinned %}
+                    <span class="badge bg-danger me-1"><i class="fas fa-thumbtack me-1"></i>Pinned</span>
+                    {% endif %}
+                    <span class="badge bg-primary bg-opacity-10 text-primary">{{ notice.category or 'General' }}</span>
+                </div>
+                <span class="text-muted small">
+                    <i class="far fa-calendar-alt me-1"></i> {{ _('Date') }}: {{ format_num(notice.published_at or '') }}
+                </span>
+            </div>
+
+            <h2 class="fw-bold mb-1">{{ notice.title_bn if (current_lang == 'bn' and notice.title_bn) else notice.title }}</h2>
+            {% if notice.title_bn and current_lang != 'bn' %}
+            <p class="text-muted mb-3">{{ notice.title_bn }}</p>
+            {% endif %}
+
+            <hr class="my-4">
+
+            <div class="lh-lg" style="white-space: pre-line;">{{ notice.content or '' }}</div>
+
+            {% if notice.attachment %}
+            <div class="mt-4 pt-3 border-top d-print-none">
+                <a href="{{ media_url(notice.attachment) }}" target="_blank" class="btn btn-outline-primary rounded-pill">
+                    <i class="fas fa-file-download me-2"></i> Download Attachment
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

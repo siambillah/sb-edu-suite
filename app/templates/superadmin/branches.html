@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Branches') }} - {{ system_settings.school_name if system_settings else 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-code-branch text-primary me-2"></i>{{ _('Branches') }}</h3>
+        <p class="text-muted mb-0">
+            {{ _('Manage campus branches for') }} <strong>{{ current_tenant.name if current_tenant else 'School' }}</strong>
+            &mdash; {{ _('Current Branch') }}:
+            <span class="badge bg-primary">{{ current_branch.name if current_branch else _('All Branches') }}</span>
+        </p>
+    </div>
+    <form method="POST" action="{{ url_for('superadmin.switch_branch') }}" class="d-flex gap-2 align-items-center">
+        <select name="branch_id" class="form-select form-select-sm" style="min-width: 190px;">
+            <option value="all" {{ 'selected' if not current_branch else '' }}>{{ _('All Branches') }}</option>
+            {% for b in available_branches %}
+            <option value="{{ b.id }}" {{ 'selected' if current_branch and current_branch.id == b.id else '' }}>{{ b.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+            <i class="fas fa-exchange-alt me-1"></i>{{ _('Switch') }}
+        </button>
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>{{ _('Add Branch') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('superadmin.branches') }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Branch Name') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g. Uttara Campus">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Code') }}</label>
+                            <input type="text" name="code" class="form-control form-control-sm" placeholder="e.g. UTT">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                            <input type="text" name="phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ _('Address') }}</label>
+                        <input type="text" name="address" class="form-control form-control-sm">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_main" value="1" id="isMainBranch">
+                        <label class="form-check-label small" for="isMainBranch">{{ _('Set as Main Campus') }}</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <i class="fas fa-save me-1"></i>{{ _('Save') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-sitemap text-primary me-2"></i>{{ _('Campus List') }}</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Branch') }}</th>
+                            <th>{{ _('Code') }}</th>
+                            <th>{{ _('Phone') }}</th>
+                            <th>{{ _('Status') }}</th>
+                            <th class="text-end">{{ _('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in branches %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">
+                                    {{ b.name }}
+                                    {% if b.is_main %}<span class="badge bg-primary bg-opacity-10 text-primary ms-1">{{ _('Main Campus') }}</span>{% endif %}
+                                </div>
+                                {% if b.address %}<small class="text-muted">{{ b.address }}</small>{% endif %}
+                            </td>
+                            <td><code>{{ b.code or '-' }}</code></td>
+                            <td>{{ b.phone or '-' }}</td>
+                            <td>
+                                {% if b.is_active is false %}
+                                    <span class="badge bg-secondary">{{ _('Inactive') }}</span>
+                                {% else %}
+                                    <span class="badge bg-success">{{ _('Active') }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('superadmin.toggle_branch', id=b.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-sm {{ 'btn-outline-success' if b.is_active is false else 'btn-outline-warning' }}">
+                                        {{ _('Activate') if b.is_active is false else _('Deactivate') }}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No branches found.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

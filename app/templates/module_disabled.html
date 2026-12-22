@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang if current_lang else 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Module Not Enabled') }} &mdash; {{ tenant.name if tenant else 'SB EduSuite' }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', 'Segoe UI', 'Nirmala UI', sans-serif;
+        }
+        .module-locked-card {
+            max-width: 580px;
+            width: 100%;
+            border-radius: 1.15rem;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.12);
+        }
+        .module-badge {
+            font-size: 0.78rem;
+            letter-spacing: 0.04em;
+        }
+    </style>
+</head>
+<body>
+    <div class="card module-locked-card p-4 p-md-5 text-center bg-white">
+        <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle bg-warning bg-opacity-15 text-warning" style="width: 78px; height: 78px;">
+            <i class="fas fa-lock fa-2x"></i>
+        </div>
+
+        <div class="mb-2">
+            <span class="badge bg-danger bg-opacity-10 text-danger module-badge px-3 py-1 rounded-pill">
+                HTTP 403 &bull; MODULE LOCKED
+            </span>
+        </div>
+
+        <h3 class="fw-bold text-dark mb-1">মডিউলটি সক্রিয় নয়</h3>
+        <h5 class="fw-semibold text-secondary mb-3">Module Not Enabled for This Institution</h5>
+
+        {% if tenant %}
+            <p class="fw-semibold text-primary mb-3">
+                <i class="fas fa-school me-1"></i>{{ tenant.name }}
+                {% if tenant.plan %}
+                    <span class="badge bg-light text-dark border ms-1">{{ tenant.plan }}</span>
+                {% endif %}
+            </p>
+        {% endif %}
+
+        {% if module_info %}
+        <div class="card bg-light border-0 rounded-3 p-3 mb-4 text-start">
+            <div class="d-flex align-items-start gap-3">
+                <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 46px; height: 46px;">
+                    <i class="{{ module_info.icon }} fa-lg"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="fw-bold text-dark">{{ module_info.name_bn }}</div>
+                    <div class="small fw-semibold text-primary mb-1">{{ module_info.name_en }}</div>
+                    <div class="small text-muted mb-1">{{ module_info.description_bn }}</div>
+                    <div class="small text-muted">{{ module_info.description_en }}</div>
+                    <div class="mt-2">
+                        <span class="badge bg-white text-dark border">
+                            <i class="fas fa-tag me-1 text-success"></i>৳{{ format_num(module_info.default_rate_bdt) }} / মাস (BDT/mo)
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-light border mb-4">
+            <code>{{ module_key }}</code>
+        </div>
+        {% endif %}
+
+        <p class="text-muted small mb-4">
+            আপনার প্রতিষ্ঠানের বর্তমান প্যাকেজে এই ফিচার মডিউলটি চালু নেই। মডিউলটি সক্রিয় করতে অ্যাডমিনিস্ট্রেটর বা সফটওয়্যার প্রোভাইডারের সাথে যোগাযোগ করুন।<br>
+            Please contact your institution administrator or SaaS provider to upgrade your plan and enable this module.
+        </p>
+
+        {% if tenant and tenant.contact_phone %}
+            <div class="alert alert-light border py-2 mb-4 small">
+                <i class="fas fa-phone-alt text-success me-2"></i>
+                <strong>{{ _('Phone') }}:</strong> {{ tenant.contact_phone }}
+            </div>
+        {% endif %}
+
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            {% if current_user and current_user.is_authenticated %}
+                <a href="{{ url_for('main.index') }}" class="btn btn-primary rounded-pill px-4">
+                    <i class="fas fa-tachometer-alt me-1"></i> ড্যাশবোর্ড / Dashboard
+                </a>
+            {% else %}
+                <a href="{{ url_for('main.public_home') }}" class="btn btn-primary rounded-pill px-4">
+                    <i class="fas fa-home me-1"></i> হোম পেজ / Home
+                </a>
+                <a href="{{ url_for('main.login') }}" class="btn btn-outline-secondary rounded-pill px-4">
+                    <i class="fas fa-sign-in-alt me-1"></i> লগইন / Login
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

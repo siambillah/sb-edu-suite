@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <title>{% block title %}{{ (site_setting.school_name if site_setting and site_setting.school_name else (system_settings.school_name if system_settings and system_settings.school_name else 'School Portal')) }}{% endblock %}</title>
+    <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}">
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        [data-theme="dark"] body,
+        body[data-theme="dark"] {
+            background-color: #0b1120 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .sb-pub-navbar {
+            background: rgba(15, 23, 42, 0.96) !important;
+            border-bottom-color: #1e293b !important;
+        }
+        [data-theme="dark"] .sb-pub-navbar .text-dark,
+        [data-theme="dark"] .sb-pub-nav-link {
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .sb-pub-nav-link:hover,
+        [data-theme="dark"] .sb-pub-nav-link.active {
+            background: rgba(56, 189, 248, 0.14);
+            color: #38bdf8 !important;
+        }
+        [data-theme="dark"] .card,
+        [data-theme="dark"] .list-group-item,
+        [data-theme="dark"] .bg-white {
+            background-color: #111827 !important;
+            color: #e2e8f0 !important;
+            border-color: #1f2937 !important;
+        }
+        [data-theme="dark"] .bg-light {
+            background-color: #1e293b !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .text-dark {
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .text-muted,
+        [data-theme="dark"] .text-secondary {
+            color: #94a3b8 !important;
+        }
+        .sb-pub-topbar {
+            background: #0f172a;
+            color: #cbd5e1;
+            font-size: 0.79rem;
+        }
+        .sb-pub-navbar {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .sb-pub-logo {
+            width: 44px;
+            height: 44px;
+            object-fit: contain;
+            border-radius: 10px;
+            background: #f1f5f9;
+            padding: 3px;
+        }
+        .sb-pub-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #065f46 100%);
+            color: #ffffff;
+        }
+        .sb-pub-nav-link {
+            font-weight: 600;
+            color: #334155 !important;
+            border-radius: 8px;
+            padding: 7px 11px !important;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .sb-pub-nav-link:hover,
+        .sb-pub-nav-link.active {
+            background: #eff6ff;
+            color: #1d4ed8 !important;
+        }
+        .sb-mobile-bottom-nav {
+            background: rgba(15, 23, 42, 0.98);
+            border-top: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.25);
+            z-index: 1030;
+        }
+        .sb-mobile-bottom-nav a {
+            flex: 1;
+            text-align: center;
+            padding: 7px 4px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+        .sb-mobile-bottom-nav a.active {
+            color: #38bdf8;
+        }
+        .sb-mobile-bottom-nav a i {
+            font-size: 1rem;
+        }
+        @media (max-width: 767.98px) {
+            body {
+                padding-bottom: 66px;
+            }
+        }
+    </style>
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('sb_public_theme') || 'light';
+                if (savedTheme === 'dark') {
+                    document.documentElement.setAttribute('data-bs-theme', 'dark');
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+{% set cfg = site_setting or system_settings %}
+{% set school_title = (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB School')) %}
+{% set ep = request.endpoint or '' %}
+{% set in_demo_preview = session.get('preview_tenant_slug') or (cfg and cfg.is_demo_mode) %}
+{% set cms_on = module_enabled('website_cms') %}
+{% set pay_on = module_enabled('online_payment') %}
+
+{% if in_demo_preview %}
+<div class="bg-warning text-dark py-1 px-3 small fw-semibold d-print-none border-bottom">
+    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fas fa-flask me-1"></i> লাইভ ডেমো মোড (Sunrise Model School &amp; Madrasa Sandbox)</span>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('main.index') }}" class="btn btn-dark btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Admin Dashboard</a>
+            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-dark btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Teacher</a>
+            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-dark btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Parent</a>
+            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.74rem;">Exit Demo</a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Top Calendar, Contact, Theme & Language Bar -->
+<div class="sb-pub-topbar py-1 d-print-none">
+    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            {% if calendar_dates %}
+            <span class="text-light">
+                <i class="fas fa-calendar-day text-warning me-1"></i>
+                {{ calendar_dates.bn_gregorian if current_lang == 'bn' else calendar_dates.en_gregorian }}
+            </span>
+            <span class="text-info d-none d-sm-inline">
+                <i class="fas fa-sun me-1"></i>{{ calendar_dates.bn_bangabda }}
+            </span>
+            <span class="text-light opacity-75 d-none d-md-inline">
+                <i class="fas fa-moon text-warning me-1"></i>{{ calendar_dates.bn_hijri if current_lang == 'bn' else calendar_dates.en_hijri }}
+            </span>
+            {% endif %}
+            {% if cfg and cfg.phone %}
+            <span class="d-none d-lg-inline"><i class="fas fa-phone-alt text-info me-1"></i> {{ cfg.phone }}</span>
+            {% endif %}
+            {% if cfg and cfg.email %}
+            <span class="d-none d-xl-inline"><i class="fas fa-envelope text-info me-1"></i> {{ cfg.email }}</span>
+            {% endif %}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="btn btn-sm btn-outline-info py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
+                <i class="fas fa-cubes me-1"></i>SaaS
+            </a>
+            <button id="sbThemeToggle" type="button" class="btn btn-sm btn-outline-light py-0 px-2 rounded-pill" style="font-size: 0.74rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">
+                <i class="fas fa-moon" id="sbThemeIcon"></i>
+            </button>
+            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-warning text-dark fw-bold py-0 px-2 d-none" style="font-size: 0.75rem;">
+                <i class="fas fa-download me-1"></i> {{ _('Install App') }}
+            </button>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Language Switcher">
+                <a href="{{ safe_url_for('main.set_lang', fallback='/set-lang/en', lang='en') }}"
+                   class="btn py-0 px-2 {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-light' }}"
+                   style="font-size: 0.74rem;">EN</a>
+                <a href="{{ safe_url_for('main.set_lang', fallback='/set-lang/bn', lang='bn') }}"
+                   class="btn py-0 px-2 {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-light' }}"
+                   style="font-size: 0.74rem;">বাংলা</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Responsive Navbar -->
+<nav class="navbar navbar-expand-lg sb-pub-navbar sticky-top d-print-none">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="{{ url_for('main.public_home') }}">
+            {% if cfg and cfg.school_logo %}
+                <img src="{{ url_for('static', filename=cfg.school_logo) }}" alt="Logo" class="sb-pub-logo border">
+            {% else %}
+                <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white" style="width:42px;height:42px;">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+            {% endif %}
+            <div>
+                <div class="fw-bold text-dark lh-sm" style="font-size: 1rem;">{{ school_title }}</div>
+                {% if cfg and cfg.website_tagline %}
+                <div class="text-muted small lh-1 d-none d-sm-block" style="font-size: 0.73rem;">{{ cfg.website_tagline }}</div>
+                {% endif %}
+            </div>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#pubNavbar" aria-controls="pubNavbar" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="pubNavbar">
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-2 mt-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'main.public_home' else '' }}" href="{{ url_for('main.public_home') }}">
+                        {{ _('Home') }}
+                    </a>
+                </li>
+                {% if cms_on %}
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}" href="{{ url_for('website.notices') }}">
+                        {{ _('Notices') }}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.teachers' else '' }}" href="{{ url_for('website.teachers') }}">
+                        {{ _('Teachers') }}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.gallery' else '' }}" href="{{ url_for('website.gallery') }}">
+                        {{ _('Gallery') }}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}" href="{{ url_for('website.admission') }}">
+                        {{ _('Admission') }}
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">
+                        {{ _('Results') }}
+                    </a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep == 'website.page_view' else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        {{ _('About') }}
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='about') }}">{{ _('About') }}</a></li>
+                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='principal') }}">{{ _("Principal's Message") }}</a></li>
+                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
+                        <li><a class="dropdown-item" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
+                    </ul>
+                </li>
+                {% endif %}
+                {% if pay_on %}
+                <li class="nav-item ms-lg-1">
+                    <a class="btn btn-sm btn-outline-success fw-semibold rounded-pill px-3" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
+                        <i class="fas fa-credit-card me-1"></i> {{ _('Pay Online') }}
+                    </a>
+                </li>
+                {% endif %}
+                <li class="nav-item ms-lg-1">
+                    {% if current_user.is_authenticated %}
+                    <a class="btn btn-sm btn-primary fw-semibold rounded-pill px-3" href="{{ url_for('main.index') }}">
+                        <i class="fas fa-th-large me-1"></i> {{ _('Dashboard') }}
+                    </a>
+                    {% else %}
+                    <a class="btn btn-sm btn-dark fw-semibold rounded-pill px-3" href="{{ url_for('main.login') }}">
+                        <i class="fas fa-sign-in-alt me-1"></i> {{ _('Login') }}
+                    </a>
+                    {% endif %}
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<!-- Flash Messages -->
+<div class="container mt-3 d-print-none">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</div>
+
+<!-- Main Page Content -->
+<main class="flex-grow-1">
+    {% block content %}{% endblock %}
+</main>
+
+<!-- Footer -->
+<footer class="bg-dark text-light py-4 mt-5 d-print-none">
+    <div class="container">
+        <div class="row g-4 align-items-center">
+            <div class="col-md-5">
+                <h6 class="fw-bold mb-1">{{ school_title }}</h6>
+                <p class="small text-secondary mb-1">{{ cfg.school_address if cfg and cfg.school_address else '' }}</p>
+                {% if cfg and (cfg.phone or cfg.email) %}
+                <p class="small text-secondary mb-0">
+                    {% if cfg.phone %}<i class="fas fa-phone me-1"></i>{{ cfg.phone }}{% endif %}
+                    {% if cfg.email %}<span class="ms-2"><i class="fas fa-envelope me-1"></i>{{ cfg.email }}</span>{% endif %}
+                </p>
+                {% endif %}
+            </div>
+            <div class="col-md-4">
+                {% if cms_on %}
+                <div class="d-flex flex-wrap gap-3 small">
+                    <a href="{{ url_for('website.notices') }}" class="text-decoration-none text-secondary">{{ _('Notices') }}</a>
+                    <a href="{{ url_for('website.admission') }}" class="text-decoration-none text-secondary">{{ _('Online Admission') }}</a>
+                    <a href="{{ url_for('website.admission_status') }}" class="text-decoration-none text-secondary">{{ _('Admission Status') }}</a>
+                    <a href="{{ url_for('website.results') }}" class="text-decoration-none text-secondary">{{ _('Results') }}</a>
+                    <a href="{{ url_for('website.page_view', slug='contact') }}" class="text-decoration-none text-secondary">{{ _('Contact') }}</a>
+                </div>
+                {% endif %}
+            </div>
+            <div class="col-md-3 text-md-end small text-secondary">
+                <div>&copy; <span id="pubCurrentYear"></span> {{ school_title }}</div>
+                <div>Powered by <a href="https://github.com/siambillah" target="_blank" rel="noopener noreferrer" class="text-info text-decoration-none">Siam Billah</a></div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<!-- Mobile Bottom Navigation Bar (Dark-Mode Styled) -->
+<nav class="d-md-none fixed-bottom sb-mobile-bottom-nav d-print-none d-flex align-items-center" aria-label="Mobile Navigation">
+    <a href="{{ url_for('main.public_home') }}" class="{{ 'active' if ep == 'main.public_home' else '' }}">
+        <i class="fas fa-home"></i>
+        <span>{{ _('Home') }}</span>
+    </a>
+    {% if cms_on %}
+    <a href="{{ url_for('website.notices') }}" class="{{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}">
+        <i class="fas fa-bullhorn"></i>
+        <span>{{ _('Notices') }}</span>
+    </a>
+    <a href="{{ url_for('website.admission') }}" class="{{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}">
+        <i class="fas fa-user-graduate"></i>
+        <span>{{ _('Admission') }}</span>
+    </a>
+    <a href="{{ url_for('website.results') }}" class="{{ 'active' if ep == 'website.results' else '' }}">
+        <i class="fas fa-award"></i>
+        <span>{{ _('Results') }}</span>
+    </a>
+    {% endif %}
+    {% if pay_on %}
+    <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}" class="{{ 'active' if ep.startswith('payments.') or ep.startswith('portal.') else '' }}">
+        <i class="fas fa-wallet"></i>
+        <span>{{ _('Pay Online') }}</span>
+    </a>
+    {% endif %}
+</nav>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script>
+    (function () {
+        var yrEl = document.getElementById('pubCurrentYear');
+        if (yrEl) yrEl.textContent = new Date().getFullYear();
+
+        var themeBtn = document.getElementById('sbThemeToggle');
+        var themeIcon = document.getElementById('sbThemeIcon');
+        function applyTheme(mode) {
+            var isDark = (mode === 'dark');
+            document.documentElement.setAttribute('data-bs-theme', isDark ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            if (themeIcon) {
+                themeIcon.className = isDark ? 'fas fa-sun text-warning' : 'fas fa-moon';
+            }
+            try {
+                localStorage.setItem('sb_public_theme', isDark ? 'dark' : 'light');
+            } catch (e) {}
+        }
+        try {
+            applyTheme(localStorage.getItem('sb_public_theme') || 'light');
+        } catch (e) {
+            applyTheme('light');
+        }
+        if (themeBtn) {
+            themeBtn.addEventListener('click', function () {
+                var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+                applyTheme(cur === 'dark' ? 'light' : 'dark');
+            });
+        }
+
+        var deferredPrompt = null;
+        var installBtn = document.getElementById('sbInstallAppBtn');
+
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (installBtn) {
+                installBtn.classList.remove('d-none');
+            }
+        });
+
+        if (installBtn) {
+            installBtn.addEventListener('click', function () {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.finally(function () {
+                    deferredPrompt = null;
+                    installBtn.classList.add('d-none');
+                });
+            });
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(function () {});
+        }
+    })();
+</script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

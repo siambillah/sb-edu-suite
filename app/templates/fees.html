@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Fees & Receipts') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-coins me-2 text-warning"></i>{{ _('Fees & Receipts') }}</h1>
+        <small class="text-muted">ভর্তি ফি, মাসিক বেতন ও পরীক্ষার ফি সংগ্রহ এবং প্রিন্টেবল মানি রসিদ</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-outline-primary fw-semibold">
+            <i class="fas fa-file-invoice-dollar me-1"></i> {{ _('Vouchers') }}
+        </a>
+        <a href="{{ url_for('operations.fees_dashboard', filter_class=filter_class, filter_type=filter_type, filter_month=filter_month, q=filter_q, export='excel') }}" class="btn btn-success fw-semibold">
+            <i class="fas fa-file-excel me-1"></i> {{ _('Export Excel') }}
+        </a>
+    </div>
+</div>
+
+<!-- Summary KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card sb-stat-card bg-white h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Filtered Collection {{ _('Total') }}</div>
+                    <h2 class="fw-bold text-success mb-0 mt-1">{{ format_currency(total_collected) }}</h2>
+                </div>
+                <div class="sb-stat-icon bg-success bg-opacity-10 text-success"><i class="fas fa-wallet"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sb-stat-card bg-white h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Today's Collection ({{ format_num(today_str) }})</div>
+                    <h2 class="fw-bold text-primary mb-0 mt-1">{{ format_currency(today_collected) }}</h2>
+                </div>
+                <div class="sb-stat-icon bg-primary bg-opacity-10 text-primary"><i class="fas fa-calendar-day"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sb-stat-card bg-white h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Total Receipts Shown</div>
+                    <h2 class="fw-bold text-dark mb-0 mt-1">{{ format_num(payments|length) }}</h2>
+                </div>
+                <div class="sb-stat-icon bg-warning bg-opacity-15 text-warning"><i class="fas fa-receipt"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Collect Fee Form -->
+    <div class="col-lg-4">
+        <div class="card border-0">
+            <div class="card-header bg-dark text-white fw-bold py-3">
+                <i class="fas fa-plus-circle me-2 text-warning"></i>Collect New Fee
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('operations.fees_dashboard') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Class (Optional if entering Student ID)</label>
+                        <select name="class_id" class="form-select form-select-sm">
+                            <option value="">Auto-detect by Student ID</option>
+                            {% for c in classes %}
+                                <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Student ID or Roll *</label>
+                        <input type="text" name="student_query" class="form-control form-control-sm border-primary fw-bold" placeholder="e.g. 20251001 or 01" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label class="form-label fw-semibold small">Fee Type *</label>
+                            <select name="fee_type" class="form-select form-select-sm" required>
+                                <option value="Monthly Tuition">Monthly Tuition (মাসিক বেতন)</option>
+                                <option value="Admission Fee">Admission Fee (ভর্তি ফি)</option>
+                                <option value="Exam Fee">Exam Fee (পরীক্ষার ফি)</option>
+                                <option value="Session Fee">Session Fee (সেশন চার্জ)</option>
+                                <option value="ID Card Fee">ID Card / Tie / Diary Fee</option>
+                                <option value="Other">Other (অন্যান্য)</option>
+                            </select>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label fw-semibold small">Month (Opt)</label>
+                            <select name="month_name" class="form-select form-select-sm">
+                                <option value="">N/A</option>
+                                {% for m in ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
+                                    <option value="{{ m }}">{{ m }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small">Fee Amount *</label>
+                            <input type="number" step="0.01" min="0" name="amount" id="feeAmount" class="form-control form-control-sm" oninput="calcPaid()" required placeholder="500">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small">Discount</label>
+                            <input type="number" step="0.01" min="0" name="discount" id="feeDiscount" class="form-control form-control-sm" oninput="calcPaid()" value="0">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small text-success">Paid (৳) *</label>
+                            <input type="number" step="0.01" min="0" name="paid_amount" id="feePaid" class="form-control form-control-sm border-success fw-bold text-success" required>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Payment Method</label>
+                            <select name="payment_method" class="form-select form-select-sm">
+                                <option value="Cash">Cash</option>
+                                <option value="bKash">bKash</option>
+                                <option value="Nagad">Nagad</option>
+                                <option value="Bank">Bank Transfer</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Date *</label>
+                            <input type="date" name="payment_date" class="form-control form-control-sm" value="{{ today_str }}" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Remarks (Optional)</label>
+                        <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Txn ID or note...">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 shadow-sm">
+                        <i class="fas fa-check-circle me-1"></i> Collect &amp; Generate Receipt
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- History & Filter Table -->
+    <div class="col-lg-8">
+        <div class="card border-0">
+            <div class="card-header bg-white py-3">
+                <form method="GET" action="{{ url_for('operations.fees_dashboard') }}" class="row g-2 align-items-center">
+                    <div class="col-md-3">
+                        <input type="text" name="q" class="form-control form-control-sm" placeholder="Receipt / ID / Name..." value="{{ filter_q }}">
+                    </div>
+                    <div class="col-md-3">
+                        <select name="filter_class" class="form-select form-select-sm">
+                            <option value="">All Classes</option>
+                            {% for c in classes %}
+                                <option value="{{ c.id }}" {% if filter_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="filter_type" class="form-select form-select-sm">
+                            <option value="">All Fee Types</option>
+                            {% for ft in ['Monthly Tuition', 'Admission Fee', 'Exam Fee', 'Session Fee', 'ID Card Fee', 'Other'] %}
+                                <option value="{{ ft }}" {% if filter_type == ft %}selected{% endif %}>{{ ft }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex gap-1">
+                        <input type="month" name="filter_month" class="form-control form-control-sm" value="{{ filter_month }}">
+                        <button type="submit" class="btn btn-sm btn-primary fw-semibold"><i class="fas fa-filter"></i></button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Receipt</th>
+                                <th>Date</th>
+                                <th>Student</th>
+                                <th>Fee Type</th>
+                                <th class="text-end">Paid (৳)</th>
+                                <th class="text-end pe-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in payments %}
+                            <tr>
+                                <td class="ps-3"><span class="badge bg-dark font-monospace">{{ p.receipt_no }}</span></td>
+                                <td>{{ p.payment_date }}</td>
+                                <td>
+                                    <div class="fw-bold">{{ p.student.name_en if p.student else 'N/A' }}</div>
+                                    <small class="text-muted">ID: {{ p.student.student_uid if p.student else '' }} &middot; {{ p.student.class_info.name if p.student and p.student.class_info else '' }}</small>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold">{{ p.fee_type }}</span>
+                                    {% if p.month_name %}<br><small class="text-muted">{{ p.month_name }}</small>{% endif %}
+                                </td>
+                                <td class="text-end fw-bold text-success">
+                                    ৳ {{ "%.2f"|format(p.paid_amount) }}
+                                    <br><span class="badge bg-light text-dark border">{{ p.payment_method }}</span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a href="{{ url_for('operations.fee_receipt', payment_id=p.id) }}" class="btn btn-sm btn-outline-primary" title="Print Receipt">
+                                        <i class="fas fa-print"></i>
+                                    </a>
+                                    <form action="{{ url_for('operations.delete_fee_payment', payment_id=p.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete receipt {{ p.receipt_no }}?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-5">এখনো কোনো ফি রসিদ রেকর্ড করা হয়নি।</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function calcPaid() {
+    var amt = parseFloat(document.getElementById('feeAmount').value || '0');
+    var disc = parseFloat(document.getElementById('feeDiscount').value || '0');
+    var net = Math.max(0, amt - disc);
+    document.getElementById('feePaid').value = net.toFixed(2);
+}
+</script>
+{% endblock %}

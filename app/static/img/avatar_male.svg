@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">
+  <defs>
+    <linearGradient id="bgM" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="240" fill="url(#bgM)"/>
+  <!-- Shoulders & School Shirt -->
+  <path d="M24 240 C28 186, 56 168, 100 168 C144 168, 172 186, 176 240 Z" fill="#ffffff" stroke="#334155" stroke-width="3"/>
+  <!-- Collar -->
+  <path d="M78 168 L100 194 L122 168" fill="none" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M78 168 L68 184 L92 192" fill="#f8fafc" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M122 168 L132 184 L108 192" fill="#f8fafc" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- School Tie -->
+  <polygon points="95,188 105,188 108,232 100,240 92,232" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2"/>
+  <!-- Neck -->
+  <rect x="87" y="142" width="26" height="30" rx="10" fill="#fde2c8" stroke="#334155" stroke-width="2.5"/>
+  <!-- Ears -->
+  <ellipse cx="56" cy="106" rx="8" ry="12" fill="#fde2c8" stroke="#334155" stroke-width="2.5"/>
+  <ellipse cx="144" cy="106" rx="8" ry="12" fill="#fde2c8" stroke="#334155" stroke-width="2.5"/>
+  <!-- Face -->
+  <path d="M60 95 C60 60, 140 60, 140 95 C140 132, 122 150, 100 150 C78 150, 60 132, 60 95 Z" fill="#fee9d6" stroke="#334155" stroke-width="3"/>
+  <!-- Hair (Boy Student Sketch) -->
+  <path d="M56 96 C54 52, 82 36, 106 38 C134 40, 148 58, 144 96 C138 76, 125 68, 100 68 C78 68, 65 76, 56 96 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M72 56 C86 48, 110 48, 124 58" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+  <!-- Facial Sketch Features -->
+  <circle cx="84" cy="104" r="3.5" fill="#1e293b"/>
+  <circle cx="116" cy="104" r="3.5" fill="#1e293b"/>
+  <path d="M76 95 Q84 91 92 95" fill="none" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M108 95 Q116 91 124 95" fill="none" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M100 108 L98 118 L103 119" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M89 129 Q100 137 111 129" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

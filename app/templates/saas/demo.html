@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'bn' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>১-ক্লিকে লাইভ ডেমো &mdash; SB EduSuite SaaS</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <style>
+        body {
+            font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', 'Segoe UI', 'Nirmala UI', sans-serif;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            min-height: 100vh;
+        }
+        .demo-card {
+            border-radius: 1.1rem;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .demo-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="{{ url_for('saas.platform') }}">
+            <i class="fas fa-graduation-cap text-warning me-2"></i>SB EduSuite &mdash; লাইভ ডেমো হাব
+        </a>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('saas.platform') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+                <i class="fas fa-arrow-left me-1"></i> প্ল্যাটফর্ম হোম
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-5">
+    <div class="text-center mb-5">
+        <span class="badge bg-success bg-opacity-15 text-success px-3 py-2 rounded-pill mb-2 fw-bold">
+            কোনো ফোন নম্বর বা রেজিস্ট্রেশন ছাড়াই ইনস্ট্যান্ট স্যান্ডবক্স
+        </span>
+        <h1 class="fw-bold mb-2">১-ক্লিকে লাইভ ডেমো শুরু করুন</h1>
+        <p class="text-muted mx-auto" style="max-width: 680px;">
+            নিচের যেকোনো প্যানেল বা রোলে ক্লিক করলেই একটি সম্পূর্ণ প্রস্তুত <strong>Sunrise Model School &amp; Madrasa</strong> স্যান্ডবক্স ডাটাবেজে অটো-লগইন হয়ে যাবেন।
+        </p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+            <div class="card demo-card h-100 bg-white p-4">
+                <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center mb-3" style="width: 52px; height: 52px;">
+                    <i class="fas fa-tachometer-alt fa-lg"></i>
+                </div>
+                <h5 class="fw-bold">অ্যাডমিন / প্রিন্সিপাল ড্যাশবোর্ড</h5>
+                <p class="text-muted small flex-grow-1">৩৫ জন শিক্ষার্থী, ৩ সেমিস্টার রেজাল্ট, মার্কস, আইডি কার্ড, বায়োমেট্রিক হাজিরা ও সম্পূর্ণ স্কুল নিয়ন্ত্রণ।</p>
+                <form method="POST" action="{{ url_for('saas.demo_start') }}">
+                    <input type="hidden" name="role" value="admin">
+                    <input type="hidden" name="target" value="dashboard">
+                    <button type="submit" class="btn btn-primary w-100 rounded-pill fw-bold">
+                        <i class="fas fa-rocket me-1"></i> Admin Dashboard খুলুন
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="card demo-card h-100 bg-white p-4">
+                <div class="rounded-3 bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center mb-3" style="width: 52px; height: 52px;">
+                    <i class="fas fa-globe fa-lg"></i>
+                </div>
+                <h5 class="fw-bold">পাবলিক স্কুল ওয়েবসাইট ও ভর্তি</h5>
+                <p class="text-muted small flex-grow-1">ক্যারোসেল ব্যানার, জরুরি নোটিশ টিকার, গ্যালারি, শিক্ষক তালিকা, অনলাইন ভর্তি ও সরাসরি রেজাল্ট সার্চ।</p>
+                <form method="POST" action="{{ url_for('saas.demo_start') }}">
+                    <input type="hidden" name="role" value="admin">
+                    <input type="hidden" name="target" value="public">
+                    <button type="submit" class="btn btn-success w-100 rounded-pill fw-bold">
+                        <i class="fas fa-external-link-alt me-1"></i> Public Website দেখুন
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="card demo-card h-100 bg-white p-4">
+                <div class="rounded-3 bg-info bg-opacity-10 text-info d-inline-flex align-items-center justify-content-center mb-3" style="width: 52px; height: 52px;">
+                    <i class="fas fa-chalkboard-teacher fa-lg"></i>
+                </div>
+                <h5 class="fw-bold">শিক্ষক পোর্টাল (Teacher Portal)</h5>
+                <p class="text-muted small flex-grow-1">নির্ধারিত বিষয়, ক্লাস ও পরীক্ষার রুটিন, হোমওয়ার্ক পোস্ট, QR চেক-ইন এবং ছুটির আবেদন।</p>
+                <form method="POST" action="{{ url_for('saas.demo_start') }}">
+                    <input type="hidden" name="role" value="teacher">
+                    <input type="hidden" name="target" value="teacher">
+                    <button type="submit" class="btn btn-info text-white w-100 rounded-pill fw-bold">
+                        <i class="fas fa-user-tie me-1"></i> Teacher Portal দেখুন
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-6">
+            <div class="card demo-card h-100 bg-white p-4">
+                <div class="rounded-3 bg-warning bg-opacity-15 text-warning d-inline-flex align-items-center justify-content-center mb-3" style="width: 52px; height: 52px;">
+                    <i class="fas fa-user-friends fa-lg"></i>
+                </div>
+                <h5 class="fw-bold">অভিভাবক পোর্টাল (Parent Portal)</h5>
+                <p class="text-muted small flex-grow-1">সন্তানের মার্কশিট, দৈনিক হাজিরার হার, ফি রসিদ, ক্লাস রুটিন, হোমওয়ার্ক এবং অনলাইন পেমেন্ট।</p>
+                <form method="POST" action="{{ url_for('saas.demo_start') }}">
+                    <input type="hidden" name="role" value="parent">
+                    <input type="hidden" name="target" value="parent">
+                    <button type="submit" class="btn btn-warning text-dark w-100 rounded-pill fw-bold">
+                        <i class="fas fa-child me-1"></i> Parent Portal দেখুন
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-6">
+            <div class="card demo-card h-100 bg-white p-4">
+                <div class="rounded-3 bg-danger bg-opacity-10 text-danger d-inline-flex align-items-center justify-content-center mb-3" style="width: 52px; height: 52px;">
+                    <i class="fas fa-calculator fa-lg"></i>
+                </div>
+                <h5 class="fw-bold">হিসাবরক্ষণ, যাকাত ও মাদ্রাসা ফান্ড</h5>
+                <p class="text-muted small flex-grow-1">ফি আদায় ভাউচার, দান/সাদাকাহ, যাকাত-ফিতরা, লিল্লাহ বোর্ডিং খোরাকি, দৈনিক ক্যাশবুক ও লাভ-ক্ষতি।</p>
+                <form method="POST" action="{{ url_for('saas.demo_start') }}">
+                    <input type="hidden" name="role" value="accountant">
+                    <input type="hidden" name="target" value="accounting">
+                    <button type="submit" class="btn btn-danger w-100 rounded-pill fw-bold">
+                        <i class="fas fa-file-invoice-dollar me-1"></i> Accounting &amp; Madrasa Heads দেখুন
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center mt-5">
+        <form method="POST" action="{{ url_for('saas.demo_start') }}" class="d-inline">
+            <input type="hidden" name="role" value="admin">
+            <input type="hidden" name="target" value="dashboard">
+            <input type="hidden" name="reset" value="1">
+            <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-4">
+                <i class="fas fa-sync-alt me-1"></i> ডেমো ডাটা রিসেট করে নতুন করে শুরু করুন (Reset Demo Sandbox)
+            </button>
+        </form>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,463 @@
+from contextvars import ContextVar
+import gzip
+import os
+import sqlite3
+from datetime import timedelta
+
+from flask import Flask, g, has_app_context, request, send_from_directory
+from flask_login import LoginManager
+from flask_migrate import Migrate
+from flask_sqlalchemy import SQLAlchemy
+from flask_sqlalchemy.session import Session as FSASession
+from sqlalchemy import event, inspect, text
+from sqlalchemy.engine import Engine
+from werkzeug.exceptions import NotFound
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from app.paths import get_bundle_root, get_db_path, get_uploads_dir, ensure_default_uploads
+
+_tenant_engine_ctxvar: ContextVar = ContextVar('tenant_engine_ctxvar', default=None)
+
+
+def _get_active_tenant_engine():
+    try:
+        if has_app_context():
+            eng = getattr(g, '_tenant_db_engine', None)
+            if eng is not None:
+                return eng
+    except Exception:
+        pass
+    return _tenant_engine_ctxvar.get()
+
+
+def _targets_master_only(mapper=None, clause=None) -> bool:
+    if mapper is not None:
+        tbl = getattr(mapper, 'local_table', None)
+        if tbl is None:
+            tbl = getattr(mapper, 'persist_selectable', None)
+        if tbl is not None and getattr(tbl, 'name', None) == 'school_tenant':
+            return True
+        cls = getattr(mapper, 'class_', None)
+        if cls is not None and getattr(cls, '__tablename__', None) == 'school_tenant':
+            return True
+
+    if clause is not None:
+        tbl = getattr(clause, 'table', None)
+        if tbl is not None and getattr(tbl, 'name', None) == 'school_tenant':
+            return True
+
+        col_descs = getattr(clause, 'column_descriptions', None)
+        if col_descs:
+            entities = [d.get('entity') for d in col_descs if d.get('entity') is not None]
+            if entities and all(getattr(e, '__tablename__', None) == 'school_tenant' for e in entities):
+                if hasattr(clause, 'get_final_froms'):
+                    from_names = {
+                        getattr(f, 'name', None)
+                        for f in clause.get_final_froms()
+                        if getattr(f, 'name', None)
+                    }
+                    if not from_names or from_names == {'school_tenant'}:
+                        return True
+                else:
+                    return True
+
+        if hasattr(clause, 'get_final_froms'):
+            froms = clause.get_final_froms()
+            names = {getattr(f, 'name', None) for f in froms if getattr(f, 'name', None)}
+            if names == {'school_tenant'}:
+                return True
+
+    return False
+
+
+class TenantAwareSession(FSASession):
+    def get_bind(self, mapper=None, clause=None, bind=None, **kwargs):
+        if bind is not None:
+            return bind
+        if _targets_master_only(mapper, clause):
+            return super().get_bind(mapper=mapper, clause=clause, bind=bind, **kwargs)
+        active_engine = _get_active_tenant_engine()
+        if active_engine is not None:
+            return active_engine
+        return super().get_bind(mapper=mapper, clause=clause, bind=bind, **kwargs)
+
+
+db = SQLAlchemy(session_options={"class_": TenantAwareSession})
+migrate = Migrate()
+login_manager = LoginManager()
+
+# লগইন ছাড়া কেউ অ্যাডমিন পেজে যেতে চাইলে তাকে এই 'login' পেজে পাঠিয়ে দেবে
+login_manager.login_view = 'main.login'
+login_manager.login_message_category = 'warning'
+
+
+@event.listens_for(Engine, 'connect')
+def _configure_sqlite_pragmas(dbapi_connection, connection_record):
+    """Enables SQLite WAL mode and performance PRAGMAs on every connection."""
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        cursor = dbapi_connection.cursor()
+        try:
+            # busy_timeout MUST run before journal_mode=WAL
+            cursor.execute("PRAGMA busy_timeout=5000;")
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            cursor.execute("PRAGMA synchronous=NORMAL;")
+            cursor.execute("PRAGMA foreign_keys=ON;")
+            cursor.execute("PRAGMA temp_store=MEMORY;")
+            cursor.execute("PRAGMA cache_size=-16000;")
+        finally:
+            cursor.close()
+
+
+def ensure_database_schema_for_engine(engine):
+    """নতুন টেবিল, কলাম এবং ইনডেক্স নিরাপদে নির্দিষ্ট SQLAlchemy engine-এ যুক্ত করে।"""
+    import app.models  # noqa: F401
+    db.metadata.create_all(bind=engine)
+
+    dialect = engine.dialect.name
+    preparer = engine.dialect.identifier_preparer
+    inspector = inspect(engine)
+
+    bool_true = "BOOLEAN DEFAULT TRUE" if dialect == "postgresql" else "BOOLEAN DEFAULT 1"
+    bool_false = "BOOLEAN DEFAULT FALSE" if dialect == "postgresql" else "BOOLEAN DEFAULT 0"
+
+    table_columns = {
+        "school_tenant": [
+            ("enabled_modules", "TEXT"),
+            ("monthly_rate", "FLOAT"),
+            ("rate_override", bool_false),
+            ("module_rates", "TEXT"),
+        ],
+        "system_setting": [
+            ("active_session", "VARCHAR(10) DEFAULT '2026'"),
+            ("id_card_color", "VARCHAR(20) DEFAULT '#0d3b66'"),
+            ("id_card_orientation", "VARCHAR(20) DEFAULT 'portrait'"),
+            ("id_card_language", "VARCHAR(10) DEFAULT 'en'"),
+            ("id_card_template", "VARCHAR(30) DEFAULT 'classic'"),
+            ("id_card_custom_label_1", "VARCHAR(40)"),
+            ("id_card_custom_value_1", "VARCHAR(80)"),
+            ("id_card_custom_label_2", "VARCHAR(40)"),
+            ("id_card_custom_value_2", "VARCHAR(80)"),
+            ("admit_rules", "TEXT"),
+            ("show_watermark", bool_true),
+            ("results_published", bool_true),
+            ("setup_completed", bool_true),
+            ("license_key", "TEXT"),
+            ("trial_started_at", "VARCHAR(30)"),
+            ("is_demo_mode", bool_false),
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+            ("language", "VARCHAR(10) DEFAULT 'en'"),
+            ("phone", "VARCHAR(30)"),
+            ("email", "VARCHAR(120)"),
+            ("website_tagline", "VARCHAR(200)"),
+            ("principal_name", "VARCHAR(100)"),
+            ("principal_message", "TEXT"),
+            ("bkash_number", "VARCHAR(30)"),
+            ("nagad_number", "VARCHAR(30)"),
+            ("rocket_number", "VARCHAR(30)"),
+            ("payment_instructions", "TEXT"),
+            ("sslc_store_id", "VARCHAR(100)"),
+            ("sslc_store_pass", "VARCHAR(150)"),
+            ("sslc_is_sandbox", bool_true),
+            ("sms_gateway_url", "VARCHAR(300)"),
+            ("sms_api_key", "VARCHAR(150)"),
+        ],
+        "branch": [
+            ("tenant_id", "INTEGER"),
+            ("code", "VARCHAR(20)"),
+            ("address", "VARCHAR(250)"),
+            ("phone", "VARCHAR(30)"),
+            ("is_main", bool_true),
+            ("is_active", bool_true),
+        ],
+        "class_level": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+        ],
+        "student": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+        ],
+        "exam": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+        ],
+        "user": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+            ("preferred_lang", "VARCHAR(10) DEFAULT 'en'"),
+            ("phone", "VARCHAR(30)"),
+        ],
+        "teacher_subject": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+        ],
+        "attendance": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+        ],
+        "audit_log": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+        ],
+        "fee_payment": [
+            ("tenant_id", "INTEGER"),
+            ("branch_id", "INTEGER"),
+            ("voucher_id", "INTEGER"),
+        ],
+    }
+
+    index_specs = [
+        ("idx_student_uid", "student", ["student_uid"]),
+        ("idx_student_class_sess", "student", ["class_id", "session_year"]),
+        ("idx_student_branch_sess", "student", ["branch_id", "session_year"]),
+        ("idx_mark_student_exam", "mark", ["student_id", "exam_id"]),
+        ("idx_mark_sub_exam", "mark", ["subject_id", "exam_id"]),
+        ("idx_att_class_date", "attendance", ["class_id", "date"]),
+        ("idx_att_student_date", "attendance", ["student_id", "date"]),
+        ("idx_fee_date", "fee_payment", ["payment_date"]),
+        ("idx_fee_student", "fee_payment", ["student_id"]),
+    ]
+
+    with engine.begin() as conn:
+        for table_name, columns in table_columns.items():
+            if not inspector.has_table(table_name):
+                continue
+            existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+            quoted_table = preparer.quote(table_name)
+            for col_name, col_def in columns:
+                if col_name not in existing_cols:
+                    quoted_col = preparer.quote(col_name)
+                    conn.execute(text(f"ALTER TABLE {quoted_table} ADD COLUMN {quoted_col} {col_def}"))
+
+        existing_indexes_cache = {}
+        for idx_name, table_name, cols in index_specs:
+            if not inspector.has_table(table_name):
+                continue
+            quoted_table = preparer.quote(table_name)
+            quoted_idx = preparer.quote(idx_name)
+            cols_sql = ", ".join(preparer.quote(c) for c in cols)
+            if dialect == "mysql":
+                if table_name not in existing_indexes_cache:
+                    existing_indexes_cache[table_name] = {
+                        ix["name"] for ix in inspector.get_indexes(table_name)
+                    }
+                if idx_name not in existing_indexes_cache[table_name]:
+                    conn.execute(text(f"CREATE INDEX {quoted_idx} ON {quoted_table} ({cols_sql})"))
+                    existing_indexes_cache[table_name].add(idx_name)
+            else:
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {quoted_idx} ON {quoted_table} ({cols_sql})"))
+
+
+def ensure_database_schema(app):
+    """নতুন টেবিল, কলাম এবং ইনডেক্স নিরাপদে প্রাইমারি ডাটাবেজে যুক্ত করে (বিদ্যমান ডাটা অক্ষুণ্ণ রেখে)।"""
+    with app.app_context():
+        ensure_database_schema_for_engine(db.engine)
+        from app.services.tenant_service import ensure_default_tenant_and_branch
+        ensure_default_tenant_and_branch()
+
+
+def _load_root_dotenv(bundle_root: str):
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+
+    candidates = [
+        os.path.join(bundle_root, '.env'),
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.env'),
+    ]
+    seen = set()
+    for path in candidates:
+        norm = os.path.abspath(path)
+        if norm in seen:
+            continue
+        seen.add(norm)
+        if os.path.isfile(norm):
+            load_dotenv(norm, override=False)
+
+
+def create_app():
+    bundle_root = get_bundle_root()
+    _load_root_dotenv(bundle_root)
+
+    template_folder = os.path.join(bundle_root, 'app', 'templates')
+    static_folder = os.path.join(bundle_root, 'app', 'static')
+    app = Flask(__name__, template_folder=template_folder, static_folder=static_folder)
+
+    ensure_default_uploads()
+
+    # Configuration
+    env_secret = (os.environ.get('SB_SECRET_KEY') or os.environ.get('SECRET_KEY') or '').strip()
+    if not env_secret:
+        import secrets as _secrets
+        from app.paths import get_data_dir
+        secret_file = os.path.join(get_data_dir(), '.secret_key')
+        try:
+            if os.path.isfile(secret_file):
+                with open(secret_file, 'r', encoding='utf-8') as sf:
+                    env_secret = sf.read().strip()
+            if not env_secret:
+                env_secret = _secrets.token_hex(32)
+                os.makedirs(os.path.dirname(secret_file), exist_ok=True)
+                with open(secret_file, 'w', encoding='utf-8') as sf:
+                    sf.write(env_secret)
+        except OSError:
+            env_secret = _secrets.token_hex(32)
+    app.config['SECRET_KEY'] = env_secret
+
+    raw_db_url = os.environ.get('DATABASE_URL', '').strip()
+    if raw_db_url:
+        if raw_db_url.startswith('postgres://'):
+            raw_db_url = 'postgresql://' + raw_db_url[len('postgres://'):]
+        app.config['SQLALCHEMY_DATABASE_URI'] = raw_db_url
+        is_sqlite_uri = raw_db_url.startswith('sqlite:')
+    else:
+        db_path = get_db_path()
+        app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + db_path
+        is_sqlite_uri = True
+
+    if is_sqlite_uri:
+        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'connect_args': {'timeout': 15}}
+    else:
+        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True, 'pool_recycle': 280}
+
+    app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+    app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(minutes=60)
+    app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 2592000
+
+    # Always serve uploads from active tenant/writable uploads dir, falling back to bundled static uploads
+    @app.route('/static/uploads/<path:filename>')
+    def serve_writable_uploads(filename):
+        active_uploads = get_uploads_dir()
+        try:
+            return send_from_directory(active_uploads, filename)
+        except NotFound:
+            bundled_uploads = os.path.join(bundle_root, 'app', 'static', 'uploads')
+            if os.path.abspath(active_uploads) != os.path.abspath(bundled_uploads):
+                return send_from_directory(bundled_uploads, filename)
+            raise
+
+    # Initialize extensions
+    app.extensions['tenant_engines'] = {}
+    app.extensions['tenant_schema_ready'] = set()
+    db.init_app(app)
+    migrate.init_app(app, db)
+    login_manager.init_app(app)
+
+    @app.teardown_appcontext
+    def _cleanup_tenant_db_context(exception=None):
+        try:
+            db.session.remove()
+        except Exception:
+            pass
+        if has_app_context():
+            g._tenant_db_engine = None
+            g._tenant_uploads_dir = None
+
+    # --- Tenant & i18n Middleware / Jinja Registration ---
+    from app.services.tenant_service import resolve_tenant_and_branch, inject_tenant_context
+    from app.services.module_service import inject_module_context
+    from app.services.i18n import (
+        translate, to_bn_digits, format_num, format_currency, inject_i18n_context
+    )
+
+    app.before_request(resolve_tenant_and_branch)
+    app.context_processor(inject_tenant_context)
+    app.context_processor(inject_module_context)
+    app.context_processor(inject_i18n_context)
+    app.jinja_env.globals.update(
+        _=translate,
+        t=translate,
+        to_bn_digits=to_bn_digits,
+        format_num=format_num,
+        format_currency=format_currency,
+    )
+
+    # --- Static Caching & Built-in Pure-Python Gzip Compression ---
+    @app.after_request
+    def _apply_caching_and_gzip(response):
+        path = request.path or ''
+        if path == '/sw.js':
+            response.headers['Cache-Control'] = 'no-cache'
+        elif path.startswith('/static/uploads/'):
+            response.headers['Cache-Control'] = 'public, max-age=86400'
+        elif path.startswith('/static/'):
+            response.headers['Cache-Control'] = 'public, max-age=2592000'
+
+        if (
+            'Content-Encoding' not in response.headers
+            and response.status_code == 200
+            and not response.direct_passthrough
+            and 'gzip' in request.headers.get('Accept-Encoding', '').lower()
+        ):
+            mimetype = (response.mimetype or '').lower()
+            if mimetype.startswith('text/') or mimetype in (
+                'application/json',
+                'application/javascript',
+                'application/xml',
+                'image/svg+xml',
+            ):
+                data = response.get_data()
+                if len(data) >= 512:
+                    compressed = gzip.compress(data, compresslevel=6)
+                    response.set_data(compressed)
+                    response.headers['Content-Encoding'] = 'gzip'
+                    response.headers['Content-Length'] = str(len(compressed))
+                    response.vary.add('Accept-Encoding')
+
+        return response
+
+    # --- Blueprint Registration ---
+    from app.routes import main
+    from app.academic import academic_bp
+    from app.students import students_bp
+    from app.marks import marks_bp
+    from app.reports import reports_bp
+
+    app.register_blueprint(main)
+    app.register_blueprint(academic_bp)
+    app.register_blueprint(students_bp)
+    app.register_blueprint(marks_bp)
+    app.register_blueprint(reports_bp)
+
+    # Operations Blueprint (Attendance, Certificates, Fees, Backup, Audit Logs)
+    try:
+        from app.operations import operations_bp
+        app.register_blueprint(operations_bp)
+    except ImportError:
+        pass
+
+    # New Modular Blueprints (M2A - M2E) & SaaS Showcase
+    for mod_path, bp_attr in (
+        ('app.website', 'website_bp'),
+        ('app.hr_attendance', 'hr_bp'),
+        ('app.accounting', 'accounting_bp'),
+        ('app.payments', 'payments_bp'),
+        ('app.portal', 'portal_bp'),
+        ('app.superadmin', 'superadmin_bp'),
+        ('app.saas', 'saas_bp'),
+    ):
+        try:
+            mod = __import__(mod_path, fromlist=[bp_attr])
+            bp = getattr(mod, bp_attr)
+            app.register_blueprint(bp)
+        except ImportError:
+            pass
+
+    ensure_database_schema(app)
+
+    # Support reverse proxies / Cloudflare Tunnel (https X-Forwarded-Proto & Host)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+    return app
+
+
+# User Loader for Flask-Login
+@login_manager.user_loader
+def load_user(user_id):
+    from app.models import User
+    try:
+        uid = int(user_id)
+    except (ValueError, TypeError):
+        return None
+    return User.query.get(uid)

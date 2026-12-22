@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Add/Edit Student{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">{{ 'Edit Student: ' ~ student.name_en if student else 'Student Registration Form' }}</h1>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('students.edit_student', id=student.id) if student else url_for('students.add_student') }}" enctype="multipart/form-data">
+            <div class="row">
+                <!-- Photo Upload -->
+                <div class="col-md-3 text-center mb-4">
+                    <label class="form-label fw-bold">Student Photo</label>
+                    <div class="photo-preview mx-auto shadow-sm mb-2" style="width:150px; height:200px; background:#f8f9fa; border:2px dashed #adb5bd; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative;">
+                        {% if student and student.photo and student.photo != 'default.png' %}
+                            <img id="preview-img" src="{{ url_for('static', filename='uploads/' + student.photo) }}" style="width:100%; height:100%; object-fit:cover; display:block;">
+                            <span id="photo-placeholder" class="text-muted" style="display:none;"><i class="fas fa-camera fa-2x d-block"></i>3:4 Ratio</span>
+                        {% else %}
+                            <img id="preview-img" src="" alt="Preview" style="width:100%; height:100%; object-fit:cover; display:none;">
+                            <span id="photo-placeholder" class="text-muted"><i class="fas fa-camera fa-2x d-block"></i>3:4 Ratio</span>
+                        {% endif %}
+                    </div>
+                    <input type="file" class="form-control form-control-sm" name="photo" id="photoInput" accept="image/jpeg, image/png" onchange="previewImage(event)">
+                    <small class="text-danger d-block mt-1" id="photoError"></small>
+                </div>
+
+                <!-- Academic Info -->
+                <div class="col-md-9">
+                    <h6 class="text-muted border-bottom pb-2 mb-3">Academic Info & Auto Unique Student ID</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Session Year <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control border-primary fw-bold" name="session_year" id="sessionInput"
+                                   value="{{ student.session_year if student and student.session_year else '2026' }}"
+                                   oninput="updateAutoStudentId()" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Class <span class="text-danger">*</span></label>
+                            <select class="form-select border-primary" name="class_id" id="classSelect" onchange="filterSections(); updateAutoStudentId(true);" required>
+                                <option value="">Select Class...</option>
+                                {% for c in classes %}
+                                <option value="{{ c.id }}" data-code="{{ c.class_code or (c.id * 10) }}" {% if student and student.class_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Section (Optional)</label>
+                            <select class="form-select" name="section_id" id="sectionSelect">
+                                <option value="">Select Class First</option>
+                                {% for s in sections %}
+                                <option value="{{ s.id }}" data-class="{{ s.class_id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Class Roll (2-Digit) <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control border-primary fw-bold text-primary" name="roll_number" id="rollInput"
+                                   placeholder="e.g. 01, 02" value="{{ student.roll_number if student else '' }}"
+                                   oninput="updateAutoStudentId(false)" required>
+                            <small class="text-muted">যেমন: 01, 02, 10</small>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold text-success"><i class="fas fa-id-badge me-1"></i>Unique Student ID (Auto)</label>
+                            <input type="text" class="form-control bg-light border-success fw-bold font-monospace text-success fs-5" id="studentUidPreview"
+                                   value="{{ student.student_uid if student and student.student_uid else 'Auto-Generated' }}" readonly>
+                            <small class="text-muted">Format: Session + ClassCode + Roll</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Name (English) <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="name_en" value="{{ student.name_en if student else '' }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Name (Bengali)</label>
+                            <input type="text" class="form-control" name="name_bn" value="{{ student.name_bn if student else '' }}">
+                        </div>
+                    </div>
+
+                    <h6 class="text-muted border-bottom pb-2 mb-3">Personal & Guardian Info</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4"><label class="form-label">DOB</label><input type="date" class="form-control" name="dob" value="{{ student.dob if student else '' }}"></div>
+                        <div class="col-md-4">
+                            <label class="form-label">Gender</label>
+                            <select class="form-select" name="gender">
+                                <option value="">Select...</option>
+                                <option value="Male" {% if student and student.gender == 'Male' %}selected{% endif %}>Male</option>
+                                <option value="Female" {% if student and student.gender == 'Female' %}selected{% endif %}>Female</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Religion</label>
+                            <select class="form-select" name="religion">
+                                <option value="">Select...</option>
+                                <option value="Islam" {% if student and student.religion == 'Islam' %}selected{% endif %}>Islam</option>
+                                <option value="Hinduism" {% if student and student.religion == 'Hinduism' %}selected{% endif %}>Hinduism</option>
+                                <option value="Buddhism" {% if student and student.religion == 'Buddhism' %}selected{% endif %}>Buddhism</option>
+                                <option value="Christianity" {% if student and student.religion == 'Christianity' %}selected{% endif %}>Christianity</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6"><label class="form-label">Father's Name</label><input type="text" class="form-control" name="father_name" value="{{ student.father_name if student else '' }}"></div>
+                        <div class="col-md-6"><label class="form-label">Mother's Name</label><input type="text" class="form-control" name="mother_name" value="{{ student.mother_name if student else '' }}"></div>
+                        <div class="col-md-6"><label class="form-label">Phone</label><input type="text" class="form-control" name="phone" value="{{ student.phone if student else '' }}"></div>
+                        <div class="col-md-6"><label class="form-label">Blood Group</label><input type="text" class="form-control" name="blood_group" value="{{ student.blood_group if student else '' }}"></div>
+                        <div class="col-12"><label class="form-label">Address</label><textarea class="form-control" name="address" rows="2">{{ student.address if student else '' }}</textarea></div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('students.students_list') }}" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-bold" id="submitBtn"><i class="fas fa-save me-1"></i> Save Student</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const isEditing = {{ 'true' if student else 'false' }};
+    const currentStudentId = "{{ student.id if student else '' }}";
+
+    function previewImage(event) {
+        const file = event.target.files[0];
+        const errorEl = document.getElementById('photoError');
+        const submitBtn = document.getElementById('submitBtn');
+        if (file) {
+            if (file.size > 200 * 1024) {
+                errorEl.innerText = "Error: File exceeds 200KB!";
+                event.target.value = "";
+                document.getElementById('preview-img').style.display = 'none';
+                document.getElementById('photo-placeholder').style.display = 'block';
+                submitBtn.disabled = true; return;
+            } else { errorEl.innerText = ""; submitBtn.disabled = false; }
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('preview-img').src = e.target.result;
+                document.getElementById('preview-img').style.display = 'block';
+                document.getElementById('photo-placeholder').style.display = 'none';
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function updateAutoStudentId(autoFillRoll = false) {
+        const classId = document.getElementById('classSelect').value;
+        const sessionYear = document.getElementById('sessionInput').value.trim() || '2026';
+        const rollInput = document.getElementById('rollInput');
+        if (!classId) {
+            document.getElementById('studentUidPreview').value = 'Select Class...';
+            return;
+        }
+        const rollParam = (!isEditing && autoFillRoll) ? '' : rollInput.value.trim();
+        fetch(`/api/next-student-id?class_id=${encodeURIComponent(classId)}&session_year=${encodeURIComponent(sessionYear)}&roll_number=${encodeURIComponent(rollParam)}&student_id=${encodeURIComponent(currentStudentId)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (!isEditing && autoFillRoll && data.roll_number) {
+                    rollInput.value = data.roll_number;
+                }
+                if (data.student_uid) {
+                    document.getElementById('studentUidPreview').value = data.student_uid;
+                }
+            })
+            .catch(() => {});
+    }
+
+    function filterSections(selectedId = null) {
+        const classId = document.getElementById('classSelect').value;
+        const sectionSelect = document.getElementById('sectionSelect');
+        const options = sectionSelect.querySelectorAll('option[data-class]');
+        sectionSelect.value = "";
+        if(classId) {
+            sectionSelect.disabled = false;
+            options.forEach(opt => {
+                opt.style.display = (opt.getAttribute('data-class') === classId) ? 'block' : 'none';
+            });
+            sectionSelect.options[0].text = "Select Section (Optional)";
+        } else {
+            sectionSelect.disabled = true;
+            sectionSelect.options[0].text = "Select Class First";
+            options.forEach(opt => opt.style.display = 'none');
+        }
+        if (selectedId) sectionSelect.value = selectedId;
+    }
+
+    window.onload = function() {
+        {% if student and student.class_id %}
+            filterSections("{{ student.section_id or '' }}");
+        {% else %}
+            document.querySelectorAll('#sectionSelect option[data-class]').forEach(opt => opt.style.display = 'none');
+        {% endif %}
+    };
+</script>
+{% endblock %}

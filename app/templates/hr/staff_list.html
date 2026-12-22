@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Staff Directory') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom d-print-none">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0">
+            <i class="fas fa-users-cog me-2 text-primary"></i>{{ _('Staff Directory') }}
+        </h1>
+        <small class="text-muted">{{ _('HR & Biometric') }} &mdash; {{ _('Manage teachers, staff profiles, biometric PINs & salary structures') }}</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('hr.staff_attendance') }}" class="btn btn-outline-success btn-sm fw-semibold">
+            <i class="fas fa-clipboard-check me-1"></i> {{ _('Staff Attendance') }}
+        </a>
+        <a href="{{ url_for('hr.biometric_devices') }}" class="btn btn-outline-info btn-sm fw-semibold">
+            <i class="fas fa-fingerprint me-1"></i> {{ _('Biometric Devices') }}
+        </a>
+        <a href="{{ url_for('hr.leaves') }}" class="btn btn-outline-warning btn-sm fw-semibold">
+            <i class="fas fa-calendar-minus me-1"></i> {{ _('Leave Management') }}
+        </a>
+        <a href="{{ url_for('hr.payroll') }}" class="btn btn-outline-dark btn-sm fw-semibold">
+            <i class="fas fa-money-check-alt me-1"></i> {{ _('Payroll & Salary') }}
+        </a>
+        <button type="button" class="btn btn-primary btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#addStaffModal">
+            <i class="fas fa-plus me-1"></i> {{ _('Add') }} {{ _('Staff') }}
+        </button>
+    </div>
+</div>
+
+<!-- Search / Filter -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('hr.staff_list') }}" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-secondary">{{ _('Search') }}</label>
+                <input type="text" name="q" class="form-control form-control-sm" value="{{ search_q }}" placeholder="Name, Code, Biometric PIN, Phone...">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold text-secondary">{{ _('Department') }}</label>
+                <select name="department" class="form-select form-select-sm">
+                    <option value="">{{ _('All') }}</option>
+                    {% for dept in ['Teaching', 'Administration', 'Accounts', 'Support'] %}
+                        <option value="{{ dept }}" {% if dept_filter == dept %}selected{% endif %}>{{ dept }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                    <i class="fas fa-search me-1"></i> {{ _('Filter') }}
+                </button>
+            </div>
+            <div class="col-md-2">
+                <a href="{{ url_for('hr.staff_list') }}" class="btn btn-outline-secondary btn-sm w-100">
+                    <i class="fas fa-undo me-1"></i> {{ _('Reset') }}
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Staff Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <span class="fw-bold"><i class="fas fa-id-card me-2 text-info"></i>{{ _('Staff Directory') }}</span>
+        <span class="badge bg-info text-dark">{{ format_num(staff_members|length) }}</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">{{ _('Code') }}</th>
+                        <th>{{ _('Name') }}</th>
+                        <th>{{ _('Designation') }} / {{ _('Department') }}</th>
+                        <th>{{ _('Biometric PIN') }}</th>
+                        <th>{{ _('Shift') }}</th>
+                        <th class="text-end">{{ _('Gross Salary') }}</th>
+                        <th class="text-center">{{ _('Status') }}</th>
+                        <th class="text-end pe-3">{{ _('Actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in staff_members %}
+                    {% set gross = (s.basic_salary or 0) + (s.house_allowance or 0) + (s.medical_allowance or 0) %}
+                    <tr>
+                        <td class="ps-3"><span class="badge bg-secondary font-monospace">{{ format_num(s.staff_code or '-') }}</span></td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ s.name }}</div>
+                            {% if s.name_bn %}<small class="text-muted d-block">{{ s.name_bn }}</small>{% endif %}
+                            {% if s.phone %}<small class="text-muted"><i class="fas fa-phone-alt me-1"></i>{{ format_num(s.phone) }}</small>{% endif %}
+                        </td>
+                        <td>
+                            <span class="fw-semibold">{{ s.designation or '-' }}</span>
+                            <br><span class="badge bg-primary bg-opacity-10 text-primary">{{ s.department or 'Teaching' }}</span>
+                        </td>
+                        <td>
+                            {% if s.biometric_user_id %}
+                                <span class="badge bg-info text-dark font-monospace">{{ format_num(s.biometric_user_id) }}</span>
+                            {% else %}
+                                <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="small">
+                            {{ format_num(s.shift_start or '08:00') }} - {{ format_num(s.shift_end or '14:00') }}
+                            <br><span class="text-muted">Grace: {{ format_num(s.late_grace_minutes or 15) }}m</span>
+                        </td>
+                        <td class="text-end fw-bold text-success">{{ format_currency(gross) }}</td>
+                        <td class="text-center">
+                            {% if s.is_active %}
+                                <span class="badge bg-success">{{ _('Active') }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ _('Inactive') }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3">
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editStaffModal{{ s.id }}" title="{{ _('Edit') }}">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <form method="POST" action="{{ url_for('hr.staff_list') }}" class="d-inline">
+                                    <input type="hidden" name="action" value="toggle_active">
+                                    <input type="hidden" name="staff_id" value="{{ s.id }}">
+                                    <button type="submit" class="btn btn-outline-warning" title="Toggle Active">
+                                        <i class="fas fa-power-off"></i>
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('hr.staff_list') }}" class="d-inline" onsubmit="return confirm('Delete staff {{ s.name }}?');">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="staff_id" value="{{ s.id }}">
+                                    <button type="submit" class="btn btn-outline-danger" title="{{ _('Delete') }}">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="fas fa-users fa-2x mb-2 opacity-50 d-block"></i>
+                            {{ _('No staff members registered yet.') }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modals -->
+{% for s in staff_members %}
+<div class="modal fade" id="editStaffModal{{ s.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{{ url_for('hr.staff_list') }}" class="modal-content">
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="staff_id" value="{{ s.id }}">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-user-edit me-2"></i>{{ _('Edit') }}: {{ s.name }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Code') }}</label>
+                    <input type="text" name="staff_code" class="form-control form-control-sm" value="{{ s.staff_code or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Name') }} (EN) *</label>
+                    <input type="text" name="name" class="form-control form-control-sm" value="{{ s.name }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Name') }} (BN)</label>
+                    <input type="text" name="name_bn" class="form-control form-control-sm" value="{{ s.name_bn or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Designation') }}</label>
+                    <input type="text" name="designation" class="form-control form-control-sm" value="{{ s.designation or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Department') }}</label>
+                    <select name="department" class="form-select form-select-sm">
+                        {% for dept in ['Teaching', 'Administration', 'Accounts', 'Support'] %}
+                            <option value="{{ dept }}" {% if s.department == dept %}selected{% endif %}>{{ dept }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                    <input type="text" name="phone" class="form-control form-control-sm" value="{{ s.phone or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Biometric PIN') }}</label>
+                    <input type="text" name="biometric_user_id" class="form-control form-control-sm" value="{{ s.biometric_user_id or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Linked User') }}</label>
+                    <select name="user_id" class="form-select form-select-sm">
+                        <option value="">-- None --</option>
+                        {% for u in users %}
+                            <option value="{{ u.id }}" {% if s.user_id == u.id %}selected{% endif %}>{{ u.name }} ({{ u.username }} - {{ u.role }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Joining Date') }}</label>
+                    <input type="date" name="joining_date" class="form-control form-control-sm" value="{{ s.joining_date or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Basic Salary') }}</label>
+                    <input type="number" step="0.01" name="basic_salary" class="form-control form-control-sm" value="{{ s.basic_salary or 0 }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('House Allowance') }}</label>
+                    <input type="number" step="0.01" name="house_allowance" class="form-control form-control-sm" value="{{ s.house_allowance or 0 }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Medical Allowance') }}</label>
+                    <input type="number" step="0.01" name="medical_allowance" class="form-control form-control-sm" value="{{ s.medical_allowance or 0 }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Shift Start') }}</label>
+                    <input type="time" name="shift_start" class="form-control form-control-sm" value="{{ s.shift_start or '08:00' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Shift End') }}</label>
+                    <input type="time" name="shift_end" class="form-control form-control-sm" value="{{ s.shift_end or '14:00' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Late Grace (min)') }}</label>
+                    <input type="number" name="late_grace_minutes" class="form-control form-control-sm" value="{{ s.late_grace_minutes if s.late_grace_minutes is not none else 15 }}">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fas fa-save me-1"></i> {{ _('Update') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Add Staff Modal -->
+<div class="modal fade" id="addStaffModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{{ url_for('hr.staff_list') }}" class="modal-content">
+            <input type="hidden" name="action" value="create">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2 text-info"></i>{{ _('Add') }} {{ _('Staff') }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Code') }} (Auto if blank)</label>
+                    <input type="text" name="staff_code" class="form-control form-control-sm" placeholder="STF-001">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Name') }} (EN) *</label>
+                    <input type="text" name="name" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Name') }} (BN)</label>
+                    <input type="text" name="name_bn" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Designation') }}</label>
+                    <input type="text" name="designation" class="form-control form-control-sm" placeholder="Assistant Teacher">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Department') }}</label>
+                    <select name="department" class="form-select form-select-sm">
+                        <option value="Teaching">Teaching</option>
+                        <option value="Administration">Administration</option>
+                        <option value="Accounts">Accounts</option>
+                        <option value="Support">Support</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                    <input type="text" name="phone" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Biometric PIN') }}</label>
+                    <input type="text" name="biometric_user_id" class="form-control form-control-sm" placeholder="101">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Linked User') }}</label>
+                    <select name="user_id" class="form-select form-select-sm">
+                        <option value="">-- None --</option>
+                        {% for u in users %}
+                            <option value="{{ u.id }}">{{ u.name }} ({{ u.username }} - {{ u.role }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Joining Date') }}</label>
+                    <input type="date" name="joining_date" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Basic Salary') }}</label>
+                    <input type="number" step="0.01" name="basic_salary" class="form-control form-control-sm" value="15000">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('House Allowance') }}</label>
+                    <input type="number" step="0.01" name="house_allowance" class="form-control form-control-sm" value="3000">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Medical Allowance') }}</label>
+                    <input type="number" step="0.01" name="medical_allowance" class="form-control form-control-sm" value="1000">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Shift Start') }}</label>
+                    <input type="time" name="shift_start" class="form-control form-control-sm" value="08:00">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Shift End') }}</label>
+                    <input type="time" name="shift_end" class="form-control form-control-sm" value="14:00">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Late Grace (min)') }}</label>
+                    <input type="number" name="late_grace_minutes" class="form-control form-control-sm" value="15">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fas fa-save me-1"></i> {{ _('Save') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

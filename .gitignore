@@ -1,0 +1,46 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual Environments
+venv/
+.venv/
+env/
+
+# Databases & Runtime Data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+tenants/
+instance/
+.secret_key
+
+# Secrets & Credentials (NEVER COMMIT)
+.env
+.env.*
+client_secret.json
+token.json
+license_private_key.json
+
+# User Uploads (keep default avatar only)
+app/static/uploads/*
+!app/static/uploads/default.png
+
+# Build & Packaging
+build/
+dist/
+*.spec
+*.egg-info/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

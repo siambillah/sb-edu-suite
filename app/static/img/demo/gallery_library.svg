@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Library and Reading Room">
+  <rect width="800" height="500" fill="#fef3c7"/>
+  <rect x="110" y="85" width="580" height="295" rx="12" fill="#78350f"/>
+  <rect x="130" y="105" width="540" height="255" rx="6" fill="#92400e"/>
+  <g>
+    <rect x="155" y="130" width="32" height="90" rx="3" fill="#ef4444"/>
+    <rect x="195" y="120" width="32" height="100" rx="3" fill="#3b82f6"/>
+    <rect x="235" y="135" width="32" height="85" rx="3" fill="#10b981"/>
+    <rect x="275" y="125" width="32" height="95" rx="3" fill="#f59e0b"/>
+    <rect x="490" y="130" width="32" height="90" rx="3" fill="#8b5cf6"/>
+    <rect x="530" y="120" width="32" height="100" rx="3" fill="#06b6d4"/>
+    <rect x="570" y="135" width="32" height="85" rx="3" fill="#ec4899"/>
+  </g>
+  <rect x="130" y="220" width="540" height="14" fill="#451a03"/>
+  <text x="400" y="445" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#78350f" text-anchor="middle">Central Library &amp; Study Hall</text>
+</svg>

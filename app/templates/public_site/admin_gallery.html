@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ _('Gallery') }} - {{ _('Website CMS') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="fas fa-images text-primary me-2"></i>{{ _('Gallery') }}</h4>
+        <p class="text-muted small mb-0">{{ _('Upload and organize campus & event photos.') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }}</a>
+        <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Gallery') }}</a>
+        <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold">{{ _('Online Admission') }}</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold py-3"><i class="fas fa-upload text-primary me-1"></i> {{ _('Add') }} Photo</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('website.admin_gallery') }}" enctype="multipart/form-data">
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Title <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control" required>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label fw-semibold">Category</label>
+                            <select name="category" class="form-select">
+                                <option value="Campus">Campus</option>
+                                <option value="Events">Events</option>
+                                <option value="Sports">Sports</option>
+                                <option value="Academic">Academic</option>
+                            </select>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label fw-semibold">Sort Order</label>
+                            <input type="number" name="sort_order" class="form-control" value="0">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Caption</label>
+                        <input type="text" name="caption" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Image File <span class="text-danger">*</span></label>
+                        <input type="file" name="image" class="form-control" accept=".png,.jpg,.jpeg,.webp" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        <i class="fas fa-save me-1"></i> {{ _('Save') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="row g-3">
+            {% for item in gallery_items %}
+            <div class="col-6 col-md-4">
+                <div class="card h-100 border-0 shadow-sm overflow-hidden">
+                    <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="card-img-top" style="height: 145px; object-fit: cover;">
+                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                        <div class="text-truncate me-2">
+                            <div class="fw-semibold small text-truncate">{{ item.title }}</div>
+                            <span class="badge bg-light text-secondary border" style="font-size: 0.65rem;">{{ item.category }}</span>
+                        </div>
+                        <form method="POST" action="{{ url_for('website.delete_gallery', id=item.id) }}" onsubmit="return confirm('Delete this photo?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="col-12">
+                <div class="card border-0 shadow-sm p-5 text-center text-muted">No gallery photos uploaded yet.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

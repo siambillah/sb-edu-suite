@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Testimonial & Transfer Certificate (TC){% endblock %}
+
+{% block content %}
+{% set is_bn = (lang == 'bn') %}
+
+<div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom d-print-none">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-certificate me-2 text-primary"></i>Testimonial, TC &amp; Character Certificate</h1>
+        <small class="text-muted">অটো-ফিল্ড ও অফলাইন QR ভেরিফায়েড প্রশংসাপত্র এবং ছাড়পত্র (Transfer Certificate)</small>
+    </div>
+    {% if student %}
+    <div class="d-flex flex-wrap gap-2">
+        <div class="btn-group btn-group-sm" role="group" title="Page Orientation">
+            <button type="button" id="btnOriPortrait" class="btn btn-outline-secondary active" onclick="setPrintOrientation('portrait')"><i class="fas fa-file me-1"></i>Portrait</button>
+            <button type="button" id="btnOriLandscape" class="btn btn-outline-secondary" onclick="setPrintOrientation('landscape')"><i class="fas fa-file-alt me-1"></i>Landscape</button>
+        </div>
+        <button onclick="downloadElementAsPdf('.cert-sheet', '{{ cert_type|upper }}_{{ student.student_uid or student.roll_number }}.pdf')" class="btn btn-primary fw-bold shadow-sm">
+            <i class="fas fa-file-pdf me-1"></i> Download PDF
+        </button>
+        <button onclick="window.print()" class="btn btn-dark fw-bold shadow-sm">
+            <i class="fas fa-print me-1"></i> Print
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Filter & Options Bar -->
+<div class="card border-0 mb-4 d-print-none">
+    <div class="card-body bg-white rounded-3">
+        <form method="GET" action="{{ url_for('operations.certificates') }}" class="row g-3 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Class (Optional)</label>
+                <select name="class_id" class="form-select form-select-sm border-primary">
+                    <option value="">Auto by Student ID</option>
+                    {% for c in classes %}
+                        <option value="{{ c.id }}" {% if selected_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Student ID or Roll *</label>
+                <input type="text" name="student_query" class="form-control form-control-sm border-primary fw-bold" placeholder="e.g. 20251001 or 01" value="{{ student_query }}" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Certificate Type</label>
+                <select name="cert_type" class="form-select form-select-sm border-success fw-semibold">
+                    <option value="testimonial" {% if cert_type == 'testimonial' %}selected{% endif %}>Testimonial (প্রশংসাপত্র)</option>
+                    <option value="tc" {% if cert_type == 'tc' %}selected{% endif %}>Transfer Certificate (TC / ছাড়পত্র)</option>
+                    <option value="character" {% if cert_type == 'character' %}selected{% endif %}>Character Certificate (চারিত্রিক সনদ)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Language (ভাষা)</label>
+                <select name="lang" class="form-select form-select-sm">
+                    <option value="en" {% if not is_bn %}selected{% endif %}>English</option>
+                    <option value="bn" {% if is_bn %}selected{% endif %}>বাংলা (Bangla)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Issue Date</label>
+                <input type="date" name="issue_date" class="form-control form-control-sm" value="{{ issue_date }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Conduct / Character</label>
+                <select name="conduct" class="form-select form-select-sm">
+                    <option value="Excellent" {% if conduct == 'Excellent' %}selected{% endif %}>Excellent (অতি উত্তম)</option>
+                    <option value="Very Good" {% if conduct == 'Very Good' %}selected{% endif %}>Very Good (খুব ভালো)</option>
+                    <option value="Good" {% if conduct == 'Good' %}selected{% endif %}>Good (ভালো)</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold small text-secondary">Reason for Leaving (TC Only)</label>
+                <input type="text" name="leaving_reason" class="form-control form-control-sm" value="{{ leaving_reason }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small text-secondary">Ref / Serial No (Auto if blank)</label>
+                <input type="text" name="ref_no" class="form-control form-control-sm" value="{{ ref_no }}" placeholder="Auto-generated">
+            </div>
+            <div class="col-md-3 text-end">
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2 shadow-sm">
+                    <i class="fas fa-magic me-1"></i> Generate Certificate
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if student %}
+<div class="cert-sheet sb-print-frame mx-auto p-5 shadow-lg mb-5" style="max-width: 900px;">
+    {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
+        <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" style="width: 300px; height: 300px;" alt="">
+    {% endif %}
+    {% if license_info and license_info.is_trial %}
+        <div class="sb-trial-watermark">TRIAL / DEMO VERSION</div>
+    {% endif %}
+
+    <!-- Institutional Header -->
+    <div class="row align-items-center border-bottom border-2 border-dark pb-3 mb-4">
+        <div class="col-2 text-start">
+            {% if system_settings and system_settings.school_logo %}
+                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" style="max-height: 78px; max-width: 78px; object-fit: contain;" alt="Logo">
+            {% else %}
+                <i class="fas fa-graduation-cap fa-3x text-dark"></i>
+            {% endif %}
+        </div>
+        <div class="col-8 text-center">
+            <h2 class="fw-bolder text-uppercase mb-1 text-dark" style="letter-spacing: 0.5px;">
+                {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}
+            </h2>
+            <p class="mb-2 fw-semibold text-muted">{{ system_settings.school_address if system_settings and system_settings.school_address else '' }}</p>
+            <div class="d-inline-block px-4 py-1 border border-2 border-dark rounded-pill fw-bold text-uppercase" style="background: #f8fafc; letter-spacing: 1px;">
+                {% if cert_type == 'tc' %}
+                    {{ 'ছাড়পত্র (TRANSFER CERTIFICATE)' if is_bn else 'TRANSFER CERTIFICATE (T.C.)' }}
+                {% elif cert_type == 'character' %}
+                    {{ 'চারিত্রিক সনদপত্র (CHARACTER CERTIFICATE)' if is_bn else 'CHARACTER CERTIFICATE' }}
+                {% else %}
+                    {{ 'প্রশংসাপত্র (TESTIMONIAL)' if is_bn else 'ACADEMIC TESTIMONIAL' }}
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-2 text-end">
+            {% if student.student_uid %}
+            <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=student.student_uid, _external=True)) }}"
+                 class="border border-dark p-1 bg-white" style="width: 72px; height: 72px;" alt="QR">
+            <div class="small text-muted" style="font-size: 0.65rem;">Verified QR</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Ref & Date -->
+    <div class="d-flex justify-content-between fw-semibold mb-4 small">
+        <div><strong>{{ 'স্মারক নং:' if is_bn else 'Ref No:' }}</strong> <span class="font-monospace">{{ ref_no }}</span></div>
+        <div><strong>{{ 'স্টুডেন্ট আইডি:' if is_bn else 'Student ID:' }}</strong> <span class="font-monospace">{{ student.student_uid or 'N/A' }}</span></div>
+        <div><strong>{{ 'তারিখ:' if is_bn else 'Issue Date:' }}</strong> {{ issue_date }}</div>
+    </div>
+
+    <!-- Certificate Body -->
+    <div class="cert-body lh-lg fs-5 text-dark px-2" style="text-align: justify;">
+        {% if is_bn %}
+            {% if cert_type == 'tc' %}
+                <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <strong>{{ student.name_bn or student.name_en }}</strong>, পিতা: <strong>{{ student.father_name or '........................' }}</strong>, মাতা: <strong>{{ student.mother_name or '........................' }}</strong>, জন্ম তারিখ: <strong>{{ student.dob or '................' }}</strong>, এই বিদ্যালয়ের <strong>{{ student.class_info.name if student.class_info else '' }}</strong> শ্রেণির (রোল নং: <strong>{{ student.roll_number }}</strong>, সেশন: <strong>{{ student.session_year or '2026' }}</strong>, আইডি: <strong>{{ student.student_uid or 'N/A' }}</strong>) একজন নিয়মিত শিক্ষার্থী ছিল।</p>
+                <p>বিদ্যালয়ে অধ্যয়নকালীন তার আচার-আচরণ ও চরিত্র <strong>{{ conduct }}</strong> ছিল এবং তার নিকট বিদ্যালয়ের কোনো বকেয়া পাওনা নেই। <strong>{{ leaving_reason }}</strong> কারণে তাকে বিদ্যালয় ত্যাগের ছাড়পত্র (T.C.) প্রদান করা হলো।</p>
+                <p>আমি তার জীবনের সার্বিক মঙ্গল ও উজ্জ্বল ভবিষ্যৎ কামনা করি।</p>
+            {% else %}
+                <p>এই মর্মে সানন্দে প্রত্যয়ন করা যাচ্ছে যে, <strong>{{ student.name_bn or student.name_en }}</strong>, পিতা: <strong>{{ student.father_name or '........................' }}</strong>, মাতা: <strong>{{ student.mother_name or '........................' }}</strong>, এই বিদ্যালয়ের <strong>{{ student.class_info.name if student.class_info else '' }}</strong> শ্রেণির (রোল নং: <strong>{{ student.roll_number }}</strong>, সেশন: <strong>{{ student.session_year or '2026' }}</strong>, স্টুডেন্ট আইডি: <strong>{{ student.student_uid or 'N/A' }}</strong>) একজন নিয়মিত ও মেধাবী শিক্ষার্থী।</p>
+                {% if result_summary %}
+                <p>সে <strong>{{ result_summary.exam_label }}</strong> পরীক্ষায় অংশগ্রহণ করে <strong>GPA {{ "%.2f"|format(result_summary.gpa) }} (Grade: {{ result_summary.grade }})</strong> এবং মেধাক্রম <strong>{{ result_summary.position }}</strong> অর্জন করেছে।</p>
+                {% endif %}
+                <p>আমার জানামতে তার স্বভাব ও চরিত্র <strong>{{ conduct }}</strong>। সে বিদ্যালয়ের নিয়ম-শৃঙ্খলা পরিপন্থী কোনো কাজে কখনো জড়িত ছিল না। আমি তার উজ্জ্বল ভবিষ্যৎ ও সাফল্য কামনা করি।</p>
+            {% endif %}
+        {% else %}
+            {% if cert_type == 'tc' %}
+                <p>This is to certify that <strong>{{ student.name_en }}</strong>, son/daughter of <strong>{{ student.father_name or 'N/A' }}</strong> and <strong>{{ student.mother_name or 'N/A' }}</strong>{% if student.dob %}, born on <strong>{{ student.dob }}</strong>{% endif %}, was a bonafide student of <strong>{{ student.class_info.name if student.class_info else '' }}</strong> (Roll No: <strong>{{ student.roll_number }}</strong>, Session: <strong>{{ student.session_year or '2026' }}</strong>, Student ID: <strong>{{ student.student_uid or 'N/A' }}</strong>) at this institution.</p>
+                <p>During the period of study at this school, his/her conduct and character were found to be <strong>{{ conduct }}</strong>. All school dues have been cleared up to date. This Transfer Certificate is issued upon request due to: <strong>{{ leaving_reason }}</strong>.</p>
+                <p>We wish him/her every success in future academic endeavors.</p>
+            {% elif cert_type == 'character' %}
+                <p>This is to certify that <strong>{{ student.name_en }}</strong>, son/daughter of <strong>{{ student.father_name or 'N/A' }}</strong> and <strong>{{ student.mother_name or 'N/A' }}</strong>, bearing Student ID <strong>{{ student.student_uid or 'N/A' }}</strong> and Class Roll <strong>{{ student.roll_number }}</strong> of <strong>{{ student.class_info.name if student.class_info else '' }}</strong> (Session: <strong>{{ student.session_year or '2026' }}</strong>), is well known to this institution.</p>
+                <p>To the best of our knowledge and school records, he/she bears a <strong>{{ conduct }}</strong> moral character and has never been involved in any activity contrary to school discipline or the law of the land.</p>
+                <p>We wish him/her a bright and prosperous future.</p>
+            {% else %}
+                <p>This is to certify that <strong>{{ student.name_en }}</strong>, son/daughter of <strong>{{ student.father_name or 'N/A' }}</strong> and <strong>{{ student.mother_name or 'N/A' }}</strong>{% if student.dob %}, whose date of birth is <strong>{{ student.dob }}</strong>{% endif %}, is/was a regular student of <strong>{{ student.class_info.name if student.class_info else '' }}</strong> (Roll No: <strong>{{ student.roll_number }}</strong>, Session: <strong>{{ student.session_year or '2026' }}</strong>, Student ID: <strong>{{ student.student_uid or 'N/A' }}</strong>) of this institution.</p>
+                {% if result_summary %}
+                <p>He/She appeared in the <strong>{{ result_summary.exam_label }}</strong> and achieved <strong>GPA {{ "%.2f"|format(result_summary.gpa) }} (Grade: {{ result_summary.grade }})</strong> with Merit Position <strong>{{ result_summary.position }}</strong>.</p>
+                {% endif %}
+                {% if attendance_summary and attendance_summary.total_days > 0 %}
+                <p>His/Her recorded attendance during the session was <strong>{{ attendance_summary.effective_present }}/{{ attendance_summary.total_days }} days ({{ attendance_summary.percentage }}%)</strong>.</p>
+                {% endif %}
+                <p>His/Her conduct and character during the stay at this school were <strong>{{ conduct }}</strong>. We wish him/her every success in life.</p>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <!-- Summary Info Box -->
+    <div class="row mt-4 pt-3 border-top border-secondary border-opacity-25 small text-muted">
+        <div class="col-md-8">
+            <strong>Student:</strong> {{ student.name_en }} &middot;
+            <strong>ID:</strong> {{ student.student_uid or 'N/A' }} &middot;
+            <strong>Class:</strong> {{ student.class_info.name if student.class_info else '' }} &middot;
+            <strong>Roll:</strong> {{ student.roll_number }}
+        </div>
+        <div class="col-md-4 text-md-end">
+            <strong>Session:</strong> {{ student.session_year or '2026' }}
+        </div>
+    </div>
+
+    <!-- Signatures -->
+    <div class="row mt-5 pt-4 text-center align-items-end">
+        <div class="col-4">
+            <hr class="border-dark border-2 w-75 mx-auto mb-1 opacity-100">
+            <span class="fw-bold">{{ 'অফিস সহকারী / প্রস্তুতকারী' if is_bn else 'Prepared By / Office' }}</span>
+        </div>
+        <div class="col-4">
+            <div class="text-muted small border border-dashed rounded p-2 d-inline-block px-4">
+                {{ 'বিদ্যালয়ের সীলমোহর' if is_bn else 'Official School Seal' }}
+            </div>
+        </div>
+        <div class="col-4">
+            {% if system_settings and system_settings.principal_signature %}
+                <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" style="max-height: 48px; object-fit: contain;" class="d-block mx-auto mb-1" alt="Signature">
+            {% endif %}
+            <hr class="border-dark border-2 w-75 mx-auto mb-1 opacity-100">
+            <span class="fw-bold">{{ 'প্রধান শিক্ষক / অধ্যক্ষ' if is_bn else 'Headmaster / Principal' }}</span>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-light border text-center text-muted py-5">
+    <i class="fas fa-certificate fa-3x mb-3 text-primary opacity-50"></i>
+    <h5>প্রশংসাপত্র (Testimonial) বা ছাড়পত্র (TC) তৈরি করতে উপরে Student ID (যেমন: 20251001) অথবা Class ও Roll দিন।</h5>
+</div>
+{% endif %}
+
+<style>
+@media print {
+    @page { size: A4 portrait; margin: 12mm; }
+    .cert-sheet { max-width: 100% !important; padding: 28px !important; }
+}
+</style>
+{% endblock %}

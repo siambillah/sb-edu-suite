@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang if current_lang else 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Parent Portal') }} - {{ setting.school_name if setting and setting.school_name else 'SB School ERP' }}</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d3b66">
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+</head>
+<body class="bg-light pb-5">
+
+<nav class="navbar navbar-expand-lg navbar-dark shadow-sm" style="background: #0d3b66;">
+    <div class="container">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('portal.parent_dashboard') }}">
+            <i class="fas fa-user-graduate text-info"></i>
+            <span>{{ setting.school_name if setting and setting.school_name else 'SB School Portal' }}</span>
+        </a>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a href="{{ safe_url('main.set_lang', '/set-lang/en', lang='en') }}" class="btn btn-sm {{ 'btn-light text-dark fw-bold' if current_lang != 'bn' else 'btn-outline-light' }}">EN</a>
+            <a href="{{ safe_url('main.set_lang', '/set-lang/bn', lang='bn') }}" class="btn btn-sm {{ 'btn-light text-dark fw-bold' if current_lang == 'bn' else 'btn-outline-light' }}">বাংলা</a>
+            {% if student %}
+                <a href="{{ url_for('portal.parent_dashboard', reset=1) }}" class="btn btn-sm btn-warning text-dark fw-semibold">
+                    <i class="fas fa-exchange-alt me-1"></i>{{ _('Switch Child') }}
+                </a>
+            {% endif %}
+            <a href="{{ url_for('main.public_home') }}" class="btn btn-sm btn-outline-light">
+                <i class="fas fa-home me-1"></i>{{ _('Home') }}
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if not student %}
+    <div class="row justify-content-center my-4">
+        <div class="col-md-6 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary mb-3" style="width: 64px; height: 64px;">
+                            <i class="fas fa-users fa-2x"></i>
+                        </div>
+                        <h4 class="fw-bold mb-1">{{ _('Guardian Portal') }}</h4>
+                        <p class="text-muted small mb-0">{{ _('Enter Student ID and Guardian Phone to view attendance, fees, results, routine & homework.') }}</p>
+                    </div>
+                    <form method="POST" action="{{ url_for('portal.parent_dashboard') }}">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">{{ _('Student ID') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="student_uid" class="form-control" placeholder="e.g. 20261001" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">{{ _('Phone') }}</label>
+                            <input type="text" name="phone" class="form-control" placeholder="01XXXXXXXXX">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
+                            <i class="fas fa-sign-in-alt me-1"></i>{{ _('View Child Dashboard') }}
+                        </button>
+                    </form>
+                    <div class="text-center mt-3 pt-3 border-top">
+                        <a href="{{ url_for('main.login') }}" class="text-decoration-none small text-muted">
+                            <i class="fas fa-lock me-1"></i>{{ _('Staff / Student Account Login') }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Student Profile Header -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h4 class="fw-bold mb-1">{{ student.name_en }}{% if student.name_bn %} ({{ student.name_bn }}){% endif %}</h4>
+                <div class="text-muted small d-flex flex-wrap gap-3">
+                    <span><i class="fas fa-id-badge me-1 text-primary"></i>{{ _('Student ID') }}: <strong>{{ student.student_uid or '-' }}</strong></span>
+                    <span><i class="fas fa-chalkboard me-1 text-success"></i>{{ _('Class') }}: <strong>{{ student.class_info.name if student.class_info else '-' }}</strong></span>
+                    {% if student.section %}<span><i class="fas fa-layer-group me-1 text-info"></i>{{ _('Section') }}: <strong>{{ student.section.name }}</strong></span>{% endif %}
+                    <span><i class="fas fa-sort-numeric-up me-1 text-warning"></i>{{ _('Roll Number') }}: <strong>{{ format_num(student.roll_number) }}</strong></span>
+                </div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ pay_url }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold">
+                    <i class="fas fa-credit-card me-1"></i>{{ _('Pay Online') }}
+                </a>
+                {% if student.student_uid %}
+                <a href="{{ url_for('main.verify_marksheet', student_uid=student.student_uid) }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">
+                    <i class="fas fa-award me-1"></i>{{ _('Results') }}
+                </a>
+                {% endif %}
+                <a href="{{ url_for('portal.parent_dashboard', reset=1) }}" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                    <i class="fas fa-sign-out-alt me-1"></i>{{ _('Clear') }}
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted text-uppercase small fw-bold mb-2">{{ _('Attendance') }} ({{ format_num(student.session_year) }})</h6>
+                    {% if attendance_summary and attendance_summary.total_days > 0 %}
+                        <h3 class="fw-bold text-success mb-1">{{ format_num(attendance_summary.percentage) }}%</h3>
+                        <div class="small text-muted">
+                            {{ _('Present') }}: <strong>{{ format_num(attendance_summary.present) }}</strong> |
+                            {{ _('Late') }}: <strong>{{ format_num(attendance_summary.late) }}</strong> |
+                            {{ _('Absent') }}: <strong class="text-danger">{{ format_num(attendance_summary.absent) }}</strong>
+                        </div>
+                    {% else %}
+                        <p class="text-muted mb-0">{{ _('No attendance records yet.') }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted text-uppercase small fw-bold mb-2">{{ _('Results') }}</h6>
+                    {% if not results_published %}
+                        <div class="text-warning fw-semibold"><i class="fas fa-lock me-1"></i>{{ _('Results are currently locked by administration.') }}</div>
+                    {% elif latest_result %}
+                        <h4 class="fw-bold text-primary mb-1">{{ _('GPA') }}: {{ format_num(latest_result.final_gpa) }} ({{ latest_result.final_grade }})</h4>
+                        <div class="small text-muted mb-2">{{ latest_result.exam_name }} &bull; {{ _('Position') }}: <strong>{{ latest_result.position }}</strong></div>
+                        {% if student.student_uid %}
+                        <a href="{{ url_for('main.verify_marksheet', student_uid=student.student_uid) }}" class="btn btn-sm btn-outline-primary">{{ _('View Full Marksheet') }}</a>
+                        {% endif %}
+                    {% else %}
+                        <p class="text-muted mb-2">{{ _('No published exam results found yet.') }}</p>
+                        <a href="{{ safe_url('website.results', url_for('main.public_home')) }}" class="btn btn-sm btn-outline-primary">{{ _('Search Results') }}</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="text-muted text-uppercase small fw-bold mb-2">{{ _('Fees & Receipts') }}</h6>
+                    <h4 class="fw-bold mb-1">{{ format_num(fee_payments|length) }} {{ _('Payments') }}</h4>
+                    <div class="small text-muted mb-2">
+                        {% if fee_payments %}
+                            {{ _('Last') }}: {{ format_currency(fee_payments[0].paid_amount) }} ({{ format_num(fee_payments[0].payment_date) }})
+                        {% else %}
+                            {{ _('No fee payments recorded yet.') }}
+                        {% endif %}
+                    </div>
+                    <a href="{{ pay_url }}" class="btn btn-sm btn-success">{{ _('Pay Online') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <!-- Fee History -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-receipt text-success me-2"></i>{{ _('Fee Payment History') }}</h6>
+                    <a href="{{ pay_url }}" class="btn btn-sm btn-outline-success">{{ _('Pay Online') }}</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>{{ _('Receipt No') }}</th>
+                                <th>{{ _('Date') }}</th>
+                                <th>{{ _('Fee Type') }}</th>
+                                <th class="text-end">{{ _('Paid Amount') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for fp in fee_payments %}
+                            <tr>
+                                <td class="small fw-semibold">{{ fp.receipt_no }}</td>
+                                <td class="small">{{ format_num(fp.payment_date) }}</td>
+                                <td class="small">{{ fp.fee_type }}{% if fp.month_name %} ({{ fp.month_name }}){% endif %}</td>
+                                <td class="text-end fw-bold">{{ format_currency(fp.paid_amount) }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">{{ _('No fee payments found.') }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Homework -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-book-open text-info me-2"></i>{{ _('Homework') }}</h6>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for hw in homeworks %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <h6 class="fw-semibold mb-1">{{ hw.title }}</h6>
+                            {% if hw.due_date %}<span class="badge bg-warning text-dark">{{ _('Due') }}: {{ format_num(hw.due_date) }}</span>{% endif %}
+                        </div>
+                        {% if hw.subject %}<span class="badge bg-primary bg-opacity-10 text-primary mb-1">{{ hw.subject.name }}</span>{% endif %}
+                        {% if hw.description %}<p class="small text-muted mb-1">{{ hw.description }}</p>{% endif %}
+                        {% if hw.attachment %}
+                            <a href="{{ url_for('static', filename='uploads/' + hw.attachment) }}" target="_blank" class="small text-decoration-none">
+                                <i class="fas fa-paperclip me-1"></i>{{ _('Attachment') }}
+                            </a>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div class="p-4 text-center text-muted">{{ _('No homework assigned yet.') }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Class Routine -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-clock text-primary me-2"></i>{{ _('Class Routine') }}</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>{{ _('Day') }}</th>
+                                <th>{{ _('Time') }}</th>
+                                <th>{{ _('Subject') }}</th>
+                                <th>{{ _('Teacher') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cr in class_routines %}
+                            <tr>
+                                <td class="fw-semibold">{{ cr.day_of_week }}</td>
+                                <td class="small">{{ cr.start_time or '' }}{% if cr.end_time %} - {{ cr.end_time }}{% endif %}</td>
+                                <td>{{ cr.subject_name or (cr.subject.name if cr.subject else '-') }}</td>
+                                <td class="small text-muted">{{ cr.teacher_name or '-' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">{{ _('No class routine published yet.') }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Routine & Notices -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white py-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-calendar-check text-danger me-2"></i>{{ _('Exam Routine') }}</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>{{ _('Date') }}</th>
+                                <th>{{ _('Exam') }}</th>
+                                <th>{{ _('Subject') }}</th>
+                                <th>{{ _('Time') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for er in exam_routines %}
+                            <tr>
+                                <td class="fw-semibold">{{ format_num(er.exam_date) }}</td>
+                                <td class="small">{{ er.exam.name if er.exam else '-' }}</td>
+                                <td>{{ er.subject_name or (er.subject.name if er.subject else '-') }}</td>
+                                <td class="small">{{ er.start_time or '' }}{% if er.end_time %} - {{ er.end_time }}{% endif %}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">{{ _('No exam routine published yet.') }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-bullhorn text-warning me-2"></i>{{ _('Notice Board') }}</h6>
+                    <a href="{{ safe_url('website.notices', '/notices') }}" class="small text-decoration-none">{{ _('View All') }}</a>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for n in notices %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="fw-semibold">{{ n.title_bn if (current_lang == 'bn' and n.title_bn) else n.title }}</span>
+                            {% if n.published_at %}<small class="text-muted">{{ format_num(n.published_at) }}</small>{% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="p-3 text-center text-muted small">{{ _('No notices available.') }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

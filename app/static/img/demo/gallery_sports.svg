@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Annual Sports Day">
+  <rect width="800" height="500" fill="#dcfce7"/>
+  <rect y="290" width="800" height="210" fill="#16a34a"/>
+  <ellipse cx="400" cy="370" rx="280" ry="65" fill="none" stroke="#ffffff" stroke-width="6" stroke-dasharray="14 8"/>
+  <circle cx="400" cy="175" r="58" fill="#f59e0b" opacity="0.22"/>
+  <circle cx="400" cy="175" r="36" fill="#f59e0b"/>
+  <path d="M230 290 L230 140 L310 165 L230 190" fill="#ef4444"/>
+  <path d="M570 290 L570 140 L490 165 L570 190" fill="#2563eb"/>
+  <text x="400" y="455" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle">Annual Sports &amp; Playground</text>
+</svg>

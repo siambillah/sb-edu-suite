@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <title>{{ _('Login') }} - {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Result System' }}</title>
+    <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}">
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <style>
+        body { background-color: #f4f6f9; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .login-card { max-width: 410px; width: 100%; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="card border-0 login-card p-4 bg-white">
+    <div class="d-flex justify-content-end mb-2">
+        <div class="btn-group btn-group-sm">
+            <a href="{{ url_for('main.set_lang', lang='en') }}" class="btn {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-secondary' }}">EN</a>
+            <a href="{{ url_for('main.set_lang', lang='bn') }}" class="btn {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-secondary' }}">বাংলা</a>
+        </div>
+    </div>
+    <div class="text-center mb-4">
+        <i class="fas fa-graduation-cap fa-3x text-primary mb-2"></i>
+        <h4 class="fw-bold text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else _('Portal') }} {{ _('Login') }}</h4>
+        <p class="text-muted small">School Result &amp; ERP Management System</p>
+    </div>
+    
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show text-center" role="alert">
+                    <small>{{ message }}</small>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('main.login') }}">
+        <div class="mb-3">
+            <label class="form-label fw-bold text-secondary">{{ _('Username') }}</label>
+            <div class="input-group">
+                <span class="input-group-text bg-light"><i class="fas fa-user text-muted"></i></span>
+                <input type="text" name="username" class="form-control" placeholder="Enter username" required>
+            </div>
+        </div>
+        <div class="mb-4">
+            <label class="form-label fw-bold text-secondary">{{ _('Password') }}</label>
+            <div class="input-group">
+                <span class="input-group-text bg-light"><i class="fas fa-lock text-muted"></i></span>
+                <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-bold fs-5 shadow-sm"><i class="fas fa-sign-in-alt me-2"></i> {{ _('Login') }}</button>
+    </form>
+    
+    <div class="text-center mt-4">
+        <a href="{{ url_for('main.public_home') }}" class="text-decoration-none text-muted small d-block mb-2"><i class="fas fa-arrow-left me-1"></i> {{ _('Back to Public Search') }}</a>
+        <small class="text-muted">Developed by <a href="https://github.com/siambillah" target="_blank" class="text-primary fw-semibold text-decoration-none"><i class="fab fa-github me-1"></i>Siam Billah</a></small>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

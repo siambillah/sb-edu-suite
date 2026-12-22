@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Routines') }} - {{ system_settings.school_name if system_settings else 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 d-print-none">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-calendar-alt text-primary me-2"></i>{{ _('Routines') }}</h3>
+        <p class="text-muted mb-0">{{ _('Manage and print Class Routine and Exam Routine.') }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" onclick="window.print()" class="btn btn-outline-dark btn-sm">
+            <i class="fas fa-print me-1"></i>{{ _('Print') }}
+        </button>
+    </div>
+</div>
+
+<!-- Print Header -->
+<div class="d-none d-print-block text-center mb-3 pb-2 border-bottom">
+    <h4 class="fw-bold mb-0">{{ system_settings.school_name if system_settings else 'School Routine' }}</h4>
+    <p class="small text-muted mb-0">{{ _('Class Routine') if active_tab == 'class' else _('Exam Routine') }}</p>
+</div>
+
+<ul class="nav nav-tabs mb-4 d-print-none">
+    <li class="nav-item">
+        <a class="nav-link {{ 'active fw-bold' if active_tab == 'class' else '' }}" href="{{ url_for('portal.routines', tab='class') }}">
+            <i class="fas fa-clock me-1"></i>{{ _('Class Routine') }}
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ 'active fw-bold' if active_tab == 'exam' else '' }}" href="{{ url_for('portal.routines', tab='exam') }}">
+            <i class="fas fa-file-alt me-1"></i>{{ _('Exam Routine') }}
+        </a>
+    </li>
+</ul>
+
+{% if active_tab == 'class' %}
+<div class="row g-4">
+    {% if can_edit %}
+    <div class="col-lg-4 d-print-none">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0">{{ _('Add Class Routine') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('portal.routines') }}">
+                    <input type="hidden" name="action" value="add_class_routine">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Class') }} *</label>
+                            <select name="class_id" class="form-select form-select-sm" required>
+                                <option value="">{{ _('Select') }}...</option>
+                                {% for c in classes %}
+                                <option value="{{ c.id }}" {{ 'selected' if selected_class|string == c.id|string else '' }}>{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Section') }}</label>
+                            <select name="section_id" class="form-select form-select-sm">
+                                <option value="">{{ _('All') }}</option>
+                                {% for s in sections %}
+                                <option value="{{ s.id }}">{{ s.class_level.name if s.class_level else '' }} - {{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">{{ _('Day') }} *</label>
+                            <select name="day_of_week" class="form-select form-select-sm" required>
+                                {% for d in days_of_week %}
+                                <option value="{{ d }}">{{ d }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">{{ _('Period') }}</label>
+                            <input type="number" name="period_no" class="form-control form-control-sm" value="1" min="1">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Start Time') }}</label>
+                            <input type="text" name="start_time" class="form-control form-control-sm" placeholder="09:00">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('End Time') }}</label>
+                            <input type="text" name="end_time" class="form-control form-control-sm" placeholder="09:45">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Subject') }}</label>
+                        <select name="subject_id" class="form-select form-select-sm">
+                            <option value="">{{ _('Custom / Optional') }}</option>
+                            {% for sub in subjects %}
+                            <option value="{{ sub.id }}">{{ sub.class_level.name if sub.class_level else '' }} - {{ sub.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Subject Name (if custom)') }}</label>
+                        <input type="text" name="subject_name" class="form-control form-control-sm" placeholder="e.g. Assembly / Math">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">{{ _('Teacher') }}</label>
+                            <input type="text" name="teacher_name" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">{{ _('Room') }}</label>
+                            <input type="text" name="room_no" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">{{ _('Save') }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{{ 'col-lg-8' if can_edit else 'col-12' }}">
+        <div class="card border-0 shadow-sm mb-3 d-print-none">
+            <div class="card-body py-2">
+                <form method="GET" action="{{ url_for('portal.routines') }}" class="row g-2 align-items-end">
+                    <input type="hidden" name="tab" value="class">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Class') }}</label>
+                        <select name="class_id" class="form-select form-select-sm">
+                            <option value="">{{ _('All') }}</option>
+                            {% for c in classes %}
+                            <option value="{{ c.id }}" {{ 'selected' if selected_class|string == c.id|string else '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Day') }}</label>
+                        <select name="day_of_week" class="form-select form-select-sm">
+                            <option value="">{{ _('All') }}</option>
+                            {% for d in days_of_week %}
+                            <option value="{{ d }}" {{ 'selected' if selected_day == d else '' }}>{{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary">{{ _('Filter') }}</button>
+                        <a href="{{ url_for('portal.routines', tab='class') }}" class="btn btn-sm btn-outline-secondary">{{ _('Reset') }}</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Class') }}</th>
+                            <th>{{ _('Day') }}</th>
+                            <th>{{ _('Period') }}</th>
+                            <th>{{ _('Time') }}</th>
+                            <th>{{ _('Subject') }}</th>
+                            <th>{{ _('Teacher') }}</th>
+                            <th>{{ _('Room') }}</th>
+                            {% if can_edit %}<th class="d-print-none text-end">{{ _('Actions') }}</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cr in class_routines %}
+                        <tr>
+                            <td>{{ cr.class_info.name if cr.class_info else '-' }}{% if cr.section %} ({{ cr.section.name }}){% endif %}</td>
+                            <td class="fw-semibold">{{ cr.day_of_week }}</td>
+                            <td>{{ format_num(cr.period_no) }}</td>
+                            <td class="small">{{ cr.start_time or '' }}{% if cr.end_time %} - {{ cr.end_time }}{% endif %}</td>
+                            <td>{{ cr.subject_name or (cr.subject.name if cr.subject else '-') }}</td>
+                            <td>{{ cr.teacher_name or '-' }}</td>
+                            <td>{{ cr.room_no or '-' }}</td>
+                            {% if can_edit %}
+                            <td class="d-print-none text-end">
+                                <form method="POST" action="{{ url_for('portal.delete_class_routine', id=cr.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">{{ _('No class routine entries found.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row g-4">
+    {% if can_edit %}
+    <div class="col-lg-4 d-print-none">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0">{{ _('Add Exam Routine') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('portal.routines') }}">
+                    <input type="hidden" name="action" value="add_exam_routine">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Exam') }} *</label>
+                        <select name="exam_id" class="form-select form-select-sm" required>
+                            <option value="">{{ _('Select') }}...</option>
+                            {% for e in exams %}
+                            <option value="{{ e.id }}" {{ 'selected' if selected_exam|string == e.id|string else '' }}>{{ e.name }} ({{ e.year }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Class') }} *</label>
+                        <select name="class_id" class="form-select form-select-sm" required>
+                            <option value="">{{ _('Select') }}...</option>
+                            {% for c in classes %}
+                            <option value="{{ c.id }}" {{ 'selected' if selected_class|string == c.id|string else '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Subject') }}</label>
+                        <select name="subject_id" class="form-select form-select-sm">
+                            <option value="">{{ _('Custom / Optional') }}</option>
+                            {% for sub in subjects %}
+                            <option value="{{ sub.id }}">{{ sub.class_level.name if sub.class_level else '' }} - {{ sub.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Subject Name (if custom)') }}</label>
+                        <input type="text" name="subject_name" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Date') }} *</label>
+                        <input type="date" name="exam_date" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">{{ _('Start') }}</label>
+                            <input type="text" name="start_time" class="form-control form-control-sm" placeholder="10:00">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">{{ _('End') }}</label>
+                            <input type="text" name="end_time" class="form-control form-control-sm" placeholder="13:00">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">{{ _('Room') }}</label>
+                            <input type="text" name="room_no" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">{{ _('Save') }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{{ 'col-lg-8' if can_edit else 'col-12' }}">
+        <div class="card border-0 shadow-sm mb-3 d-print-none">
+            <div class="card-body py-2">
+                <form method="GET" action="{{ url_for('portal.routines') }}" class="row g-2 align-items-end">
+                    <input type="hidden" name="tab" value="exam">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Exam') }}</label>
+                        <select name="exam_id" class="form-select form-select-sm">
+                            <option value="">{{ _('All') }}</option>
+                            {% for e in exams %}
+                            <option value="{{ e.id }}" {{ 'selected' if selected_exam|string == e.id|string else '' }}>{{ e.name }} ({{ e.year }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Class') }}</label>
+                        <select name="class_id" class="form-select form-select-sm">
+                            <option value="">{{ _('All') }}</option>
+                            {% for c in classes %}
+                            <option value="{{ c.id }}" {{ 'selected' if selected_class|string == c.id|string else '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary">{{ _('Filter') }}</button>
+                        <a href="{{ url_for('portal.routines', tab='exam') }}" class="btn btn-sm btn-outline-secondary">{{ _('Reset') }}</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Date') }}</th>
+                            <th>{{ _('Exam') }}</th>
+                            <th>{{ _('Class') }}</th>
+                            <th>{{ _('Subject') }}</th>
+                            <th>{{ _('Time') }}</th>
+                            <th>{{ _('Room') }}</th>
+                            {% if can_edit %}<th class="d-print-none text-end">{{ _('Actions') }}</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for er in exam_routines %}
+                        <tr>
+                            <td class="fw-semibold">{{ format_num(er.exam_date) }}</td>
+                            <td>{{ er.exam.name if er.exam else '-' }}</td>
+                            <td>{{ er.class_info.name if er.class_info else '-' }}</td>
+                            <td>{{ er.subject_name or (er.subject.name if er.subject else '-') }}</td>
+                            <td class="small">{{ er.start_time or '' }}{% if er.end_time %} - {{ er.end_time }}{% endif %}</td>
+                            <td>{{ er.room_no or '-' }}</td>
+                            {% if can_edit %}
+                            <td class="d-print-none text-end">
+                                <form method="POST" action="{{ url_for('portal.delete_exam_routine', id=er.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">{{ _('No exam routine entries found.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

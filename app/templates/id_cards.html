@@ -1,0 +1,605 @@
+{% extends "base.html" %}
+{% block title %}Student ID Card Studio{% endblock %}
+
+{% block content %}
+{% set is_bn = (lang == 'bn') %}
+{% set is_land = (orientation == 'landscape') %}
+{% set export_base = request.full_path.rstrip('?') %}
+{% set sep = '&' if '?' in export_base else '?' %}
+
+<div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom d-print-none gap-2">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0">
+            <i class="fas fa-address-card me-2 text-primary"></i>Student ID Card Studio
+        </h1>
+        <small class="text-muted">CR80 PVC Size: {{ '85.6mm × 54mm (Landscape)' if is_land else '54mm × 85.6mm (Portrait)' }} &middot; 4 Design Frames &middot; 300 DPI Print-Shop Export</small>
+    </div>
+    {% if students %}
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ export_base ~ sep ~ 'export=png_zip' }}" class="btn btn-success fw-bold shadow-sm" title="Export 300 DPI Front & Back PNG images for PVC Card Print Shop">
+            <i class="fas fa-file-archive me-1"></i> 300 DPI PNG ZIP (PVC Shop)
+        </a>
+        <a href="{{ export_base ~ sep ~ 'export=cr80_pdf' }}" class="btn btn-primary fw-bold shadow-sm" title="Download exact CR80 300 DPI Print-Ready PDF">
+            <i class="fas fa-file-pdf me-1"></i> CR80 PDF
+        </a>
+        <button onclick="downloadElementAsPdf('#idCardsSheet', 'ID_Cards_A4_Sheet.pdf', 'portrait')" class="btn btn-outline-primary fw-semibold">
+            <i class="fas fa-download me-1"></i> A4 Sheet PDF
+        </button>
+        <button onclick="window.print()" class="btn btn-dark fw-bold shadow-sm">
+            <i class="fas fa-print me-1"></i> Print ({{ students|length }})
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- FILTER, DESIGN FRAME & CUSTOM FIELDS BAR -->
+<div class="card border-0 mb-4 d-print-none">
+    <div class="card-body bg-white rounded-3">
+        <form method="GET" action="{{ url_for('reports.id_cards') }}" class="row g-3 align-items-end">
+            <input type="hidden" name="submitted" value="1">
+
+            <!-- Row 1: Student Selection -->
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Session</label>
+                <select name="session_year" class="form-select form-select-sm border-primary">
+                    <option value="">All Sessions</option>
+                    {% for yr in sessions %}
+                        <option value="{{ yr }}" {% if selected_session == yr %}selected{% endif %}>{{ yr }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Class</label>
+                <select name="class_id" id="classSelect" class="form-select form-select-sm border-primary" onchange="filterDropdowns()">
+                    <option value="">All / Select Class</option>
+                    {% for c in classes %}
+                        <option value="{{ c.id }}" {% if selected_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Section</label>
+                <select name="section_id" id="sectionSelect" class="form-select form-select-sm border-primary">
+                    <option value="">All / None</option>
+                    {% for s in sections %}
+                        <option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Roll / Student ID</label>
+                <input type="text" name="student_query" class="form-control form-control-sm border-primary" placeholder="e.g. 01 or 20261001" value="{{ student_query }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Card Sides</label>
+                <select name="side_mode" class="form-select form-select-sm border-success fw-semibold">
+                    <option value="both" {% if side_mode == 'both' %}selected{% endif %}>Front + Back</option>
+                    <option value="front" {% if side_mode == 'front' %}selected{% endif %}>Front Only</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Valid Thru</label>
+                <input type="text" name="valid_thru" class="form-control form-control-sm border-primary" placeholder="e.g. Dec 2026" value="{{ valid_thru }}">
+            </div>
+
+            <!-- Row 2: Design Frame, Orientation, Language & Color -->
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small text-secondary">Design Frame</label>
+                <select name="card_template" class="form-select form-select-sm border-primary fw-semibold">
+                    <option value="classic" {% if card_template == 'classic' %}selected{% endif %}>1. Classic Institutional</option>
+                    <option value="wave" {% if card_template == 'wave' %}selected{% endif %}>2. Modern Wave Banner</option>
+                    <option value="royal" {% if card_template == 'royal' %}selected{% endif %}>3. Royal Gold Border</option>
+                    <option value="minimal" {% if card_template == 'minimal' %}selected{% endif %}>4. Minimal Clean White</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Orientation</label>
+                <select name="orientation" class="form-select form-select-sm">
+                    <option value="portrait" {% if not is_land %}selected{% endif %}>Portrait (54×85.6mm)</option>
+                    <option value="landscape" {% if is_land %}selected{% endif %}>Landscape (85.6×54mm)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Language (ভাষা)</label>
+                <select name="lang" class="form-select form-select-sm">
+                    <option value="en" {% if not is_bn %}selected{% endif %}>English</option>
+                    <option value="bn" {% if is_bn %}selected{% endif %}>বাংলা (Bangla)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small text-secondary">Theme Color</label>
+                <div class="d-flex align-items-center gap-1">
+                    <input type="color" name="card_color" id="cardColorInput" class="form-control form-control-color form-control-sm" value="{{ card_color }}">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setColor('#0d3b66')">Navy</button>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="setColor('#0f5132')">Green</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="setColor('#7f1d1d')">Maroon</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="setColor('#312e81')">Indigo</button>
+                </div>
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2 shadow-sm">
+                    <i class="fas fa-magic me-1"></i> Generate
+                </button>
+            </div>
+
+            <!-- Row 3: Custom Fields & Show/Hide Toggles -->
+            <div class="col-12 border-top pt-2">
+                <div class="row g-2 align-items-center">
+                    <div class="col-lg-6">
+                        <div class="small fw-semibold text-secondary mb-1">Show / Hide Fields on Card:</div>
+                        <div class="d-flex flex-wrap gap-3 small">
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_section" value="1" {% if show_section %}checked{% endif %}>Section</label>
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_blood" value="1" {% if show_blood %}checked{% endif %}>Blood</label>
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_parents" value="1" {% if show_parents %}checked{% endif %}>Parents</label>
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_phone" value="1" {% if show_phone %}checked{% endif %}>Phone</label>
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_dob" value="1" {% if show_dob %}checked{% endif %}>DOB</label>
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_address" value="1" {% if show_address %}checked{% endif %}>Address</label>
+                            <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="show_qr" value="1" {% if show_qr %}checked{% endif %}>QR Code</label>
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="small fw-semibold text-secondary mb-1">Extra Custom Info (Optional — e.g. Shift / House / Hotline):</div>
+                        <div class="row g-1">
+                            <div class="col-3"><input type="text" name="custom_label_1" class="form-control form-control-sm" placeholder="Label 1 (Shift)" value="{{ custom_label_1 }}"></div>
+                            <div class="col-3"><input type="text" name="custom_value_1" class="form-control form-control-sm" placeholder="Value 1 (Morning)" value="{{ custom_value_1 }}"></div>
+                            <div class="col-3"><input type="text" name="custom_label_2" class="form-control form-control-sm" placeholder="Label 2 (House)" value="{{ custom_label_2 }}"></div>
+                            <div class="col-3"><input type="text" name="custom_value_2" class="form-control form-control-sm" placeholder="Value 2 (Padma)" value="{{ custom_value_2 }}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if students %}
+    <div class="alert alert-info d-print-none py-2 small border-0 shadow-sm">
+        <i class="fas fa-info-circle me-1"></i>
+        বাইরে প্লাস্টিক <strong>PVC কার্ড প্রিন্টের দোকানে</strong> পাঠাতে উপরের <strong>"300 DPI PNG ZIP (PVC Shop)"</strong> অথবা <strong>"CR80 PDF"</strong> বাটনে ক্লিক করে সরাসরি হাই-রেজোলিউশন ফাইল ডাউনলোড করুন।
+    </div>
+
+    <div id="idCardsSheet" class="id-cards-sheet tpl-{{ card_template }} {{ 'ori-landscape' if is_land else 'ori-portrait' }}" style="--id-accent: {{ card_color }};">
+        {% for st in students %}
+        <div class="id-card-pair">
+            <!-- FRONT SIDE -->
+            <div class="id-card id-card-front {{ 'card-landscape' if is_land else 'card-portrait' }}">
+                {% if license_info and license_info.is_trial %}
+                    <div class="id-trial-tag">TRIAL / DEMO</div>
+                {% endif %}
+                <div class="id-header">
+                    <div class="id-header-top">
+                        {% if system_settings and system_settings.school_logo %}
+                            <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="id-logo" alt="Logo">
+                        {% else %}
+                            <div class="id-logo-fallback"><i class="fas fa-graduation-cap"></i></div>
+                        {% endif %}
+                        <div class="id-school-title">
+                            {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}
+                        </div>
+                    </div>
+                    <div class="id-badge">{{ 'শিক্ষার্থী পরিচয়পত্র' if is_bn else 'STUDENT ID CARD' }}</div>
+                </div>
+
+                {% if is_land %}
+                <!-- LANDSCAPE BODY -->
+                <div class="id-land-body">
+                    <div class="id-land-left">
+                        <img src="{{ student_avatar_url(st) }}" class="id-photo-land" alt="{{ st.name_en }}">
+                        <div class="id-uid-pill-sm">{{ st.student_uid }}</div>
+                    </div>
+                    <div class="id-land-right">
+                        <div class="id-student-name-land">{{ st.name_bn if (is_bn and st.name_bn) else st.name_en }}</div>
+                        <div class="id-info-table-land">
+                            <div class="id-info-row"><span class="id-lbl-sm">{{ 'শ্রেণি' if is_bn else 'Class' }}</span><span class="id-val">: {{ st.class_info.name if st.class_info else '' }}{% if show_section and st.section %} ({{ st.section.name }}){% endif %}</span></div>
+                            <div class="id-info-row"><span class="id-lbl-sm">{{ 'রোল নং' if is_bn else 'Roll No' }}</span><span class="id-val">: {{ st.roll_number }}</span></div>
+                            <div class="id-info-row"><span class="id-lbl-sm">{{ 'সেশন' if is_bn else 'Session' }}</span><span class="id-val">: {{ st.session_year or '2026' }}</span></div>
+                            {% if show_blood and st.blood_group %}
+                            <div class="id-info-row"><span class="id-lbl-sm">{{ 'রক্ত' if is_bn else 'Blood' }}</span><span class="id-val text-danger fw-bold">: {{ st.blood_group }}</span></div>
+                            {% endif %}
+                            {% if custom_label_1 and custom_value_1 %}
+                            <div class="id-info-row"><span class="id-lbl-sm">{{ custom_label_1 }}</span><span class="id-val">: {{ custom_value_1 }}</span></div>
+                            {% endif %}
+                            {% if custom_label_2 and custom_value_2 %}
+                            <div class="id-info-row"><span class="id-lbl-sm">{{ custom_label_2 }}</span><span class="id-val">: {{ custom_value_2 }}</span></div>
+                            {% endif %}
+                        </div>
+                        <div class="id-land-sign">
+                            {% if system_settings and system_settings.principal_signature %}
+                                <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" class="id-sign-img" alt="Sign">
+                            {% endif %}
+                            <div class="id-sign-line">{{ 'প্রধান শিক্ষক' if is_bn else 'Headmaster' }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <!-- PORTRAIT BODY -->
+                <div class="id-photo-wrap">
+                    <img src="{{ student_avatar_url(st) }}" class="id-photo" alt="{{ st.name_en }}">
+                </div>
+
+                <div class="id-student-name">{{ st.name_bn if (is_bn and st.name_bn) else st.name_en }}</div>
+                <div class="id-uid-pill">{{ 'আইডি' if is_bn else 'ID' }}: {{ st.student_uid }}</div>
+
+                <div class="id-info-table">
+                    <div class="id-info-row">
+                        <span class="id-lbl">{{ 'শ্রেণি' if is_bn else 'Class' }}</span>
+                        <span class="id-val">: {{ st.class_info.name if st.class_info else '' }}{% if show_section and st.section %} ({{ st.section.name }}){% endif %}</span>
+                    </div>
+                    <div class="id-info-row">
+                        <span class="id-lbl">{{ 'রোল নং' if is_bn else 'Roll No' }}</span>
+                        <span class="id-val">: {{ st.roll_number }}</span>
+                    </div>
+                    <div class="id-info-row">
+                        <span class="id-lbl">{{ 'সেশন' if is_bn else 'Session' }}</span>
+                        <span class="id-val">: {{ st.session_year or '2026' }}</span>
+                    </div>
+                    {% if show_blood and st.blood_group %}
+                    <div class="id-info-row">
+                        <span class="id-lbl">{{ 'রক্ত' if is_bn else 'Blood' }}</span>
+                        <span class="id-val text-danger fw-bold">: {{ st.blood_group }}</span>
+                    </div>
+                    {% endif %}
+                    {% if custom_label_1 and custom_value_1 %}
+                    <div class="id-info-row">
+                        <span class="id-lbl">{{ custom_label_1 }}</span>
+                        <span class="id-val">: {{ custom_value_1 }}</span>
+                    </div>
+                    {% endif %}
+                    {% if custom_label_2 and custom_value_2 %}
+                    <div class="id-info-row">
+                        <span class="id-lbl">{{ custom_label_2 }}</span>
+                        <span class="id-val">: {{ custom_value_2 }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="id-footer-front">
+                    <div class="id-sign-box">
+                        {% if system_settings and system_settings.principal_signature %}
+                            <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" class="id-sign-img" alt="Signature">
+                        {% endif %}
+                        <div class="id-sign-line">{{ 'প্রধান শিক্ষক' if is_bn else 'Headmaster' }}</div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if side_mode == 'both' %}
+            <!-- BACK SIDE -->
+            <div class="id-card id-card-back {{ 'card-landscape' if is_land else 'card-portrait' }}">
+                <div class="id-back-header">
+                    {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}
+                </div>
+
+                <div class="{{ 'id-back-land-wrap' if is_land else 'id-back-port-wrap' }}">
+                    <div class="id-back-body">
+                        {% if show_parents %}
+                        <div class="id-back-row"><strong>{{ 'পিতা' if is_bn else 'Father' }}:</strong> {{ st.father_name or 'N/A' }}</div>
+                        <div class="id-back-row"><strong>{{ 'মাতা' if is_bn else 'Mother' }}:</strong> {{ st.mother_name or 'N/A' }}</div>
+                        {% endif %}
+                        {% if show_phone %}
+                        <div class="id-back-row"><strong>{{ 'অভিভাবক' if is_bn else 'Phone' }}:</strong> {{ st.guardian_phone or st.phone or 'N/A' }}</div>
+                        {% endif %}
+                        {% if show_dob and st.dob %}
+                        <div class="id-back-row"><strong>{{ 'জন্ম তারিখ' if is_bn else 'DOB' }}:</strong> {{ st.dob }}</div>
+                        {% endif %}
+                        {% if show_address and st.address %}
+                        <div class="id-back-row"><strong>{{ 'ঠিকানা' if is_bn else 'Address' }}:</strong> {{ st.address }}</div>
+                        {% endif %}
+                        <div class="id-back-row">
+                            <strong>{{ 'মেয়াদ' if is_bn else 'Valid Thru' }}:</strong> {{ valid_thru if valid_thru else ('31 Dec ' ~ (st.session_year or '2026')) }}
+                        </div>
+                    </div>
+
+                    {% if show_qr and st.student_uid %}
+                    <div class="id-qr-wrap">
+                        <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=st.student_uid, _external=True)) }}"
+                             class="id-qr-img" alt="QR Code">
+                        <div class="id-qr-caption">{{ 'যাচাই করতে স্ক্যান করুন' if is_bn else 'Scan to Verify' }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="id-back-footer">
+                    <div class="fw-bold">{{ 'কার্ডটি হারিয়ে গেলে স্কুল অফিসে জমা দিন:' if is_bn else 'If found, please return to:' }}</div>
+                    <div>{{ system_settings.school_address if system_settings and system_settings.school_address else 'School Office' }}</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+{% elif selected_class or student_query %}
+    <div class="alert alert-warning text-center">কোনো শিক্ষার্থী পাওয়া যায়নি। Class বা Roll/ID ঠিক আছে কিনা যাচাই করুন।</div>
+{% else %}
+    <div class="alert alert-light border text-center text-muted py-5">
+        <i class="fas fa-address-card fa-3x mb-3 text-primary opacity-50"></i>
+        <h5>স্টুডেন্ট আইডি কার্ড তৈরি করতে উপরে Class (অথবা Roll / Student ID) নির্বাচন করে Generate ক্লিক করুন।</h5>
+    </div>
+{% endif %}
+
+<style>
+.id-cards-sheet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5mm;
+    justify-content: flex-start;
+    padding-bottom: 20px;
+}
+
+.id-card-pair {
+    display: inline-flex;
+    gap: 3mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.id-card {
+    background: #ffffff;
+    border: 0.35mm dashed #94a3b8;
+    border-radius: 3mm;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    font-family: 'Inter', 'Segoe UI', 'Nirmala UI', Arial, sans-serif;
+    color: #0f172a;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+
+.card-portrait { width: 54mm; height: 85.6mm; }
+.card-landscape { width: 85.6mm; height: 54mm; }
+
+.id-trial-tag {
+    position: absolute;
+    top: 46%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-30deg);
+    font-size: 4.2mm;
+    font-weight: 900;
+    color: rgba(220, 38, 38, 0.22);
+    z-index: 5;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.id-header {
+    background: var(--id-accent, #0d3b66);
+    color: #ffffff;
+    padding: 2.2mm 2.5mm 1.8mm;
+    text-align: center;
+}
+
+/* Frame 2: Modern Wave */
+.tpl-wave .id-header {
+    border-bottom-left-radius: 50% 18%;
+    border-bottom-right-radius: 50% 18%;
+    padding-bottom: 3mm;
+}
+.tpl-wave .id-photo {
+    border-radius: 50%;
+    border-width: 0.7mm;
+    box-shadow: 0 1mm 2.5mm rgba(0,0,0,0.18);
+}
+
+/* Frame 3: Royal Gold Border */
+.tpl-royal .id-card {
+    border: 0.8mm solid #d4af37;
+    box-shadow: inset 0 0 0 0.7mm #ffffff, inset 0 0 0 1.2mm var(--id-accent, #0d3b66);
+}
+.tpl-royal .id-footer-front,
+.tpl-royal .id-back-footer,
+.tpl-royal .id-land-body {
+    border-bottom-color: #d4af37;
+}
+.tpl-royal .id-badge {
+    background: #d4af37;
+    color: #0f172a;
+}
+
+/* Frame 4: Minimal Clean White */
+.tpl-minimal .id-header {
+    background: #ffffff;
+    color: var(--id-accent, #0d3b66);
+    border-top: 2.2mm solid var(--id-accent, #0d3b66);
+    border-bottom: 0.45mm solid var(--id-accent, #0d3b66);
+}
+.tpl-minimal .id-badge {
+    background: var(--id-accent, #0d3b66);
+    color: #ffffff;
+}
+.tpl-minimal .id-back-header {
+    background: #f8fafc;
+    color: var(--id-accent, #0d3b66);
+    border-top: 2mm solid var(--id-accent, #0d3b66);
+    border-bottom: 0.35mm solid #cbd5e1;
+}
+
+.card-landscape .id-header {
+    padding: 1.5mm 3mm;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.id-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5mm;
+}
+
+.id-logo {
+    width: 6.8mm;
+    height: 6.8mm;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 50%;
+    padding: 0.4mm;
+}
+
+.id-logo-fallback {
+    width: 6.8mm;
+    height: 6.8mm;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.2mm;
+}
+
+.id-school-title {
+    font-size: 2.4mm;
+    font-weight: 700;
+    line-height: 1.15;
+    text-transform: uppercase;
+    text-align: left;
+}
+
+.id-badge {
+    display: inline-block;
+    margin-top: 1mm;
+    background: #facc15;
+    color: #0f172a;
+    font-size: 1.95mm;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    padding: 0.35mm 2mm;
+    border-radius: 2mm;
+    white-space: nowrap;
+}
+
+.card-landscape .id-badge { margin-top: 0; }
+
+.id-photo-wrap { display: flex; justify-content: center; margin-top: 1.8mm; }
+.id-photo {
+    width: 19.5mm;
+    height: 22.5mm;
+    object-fit: cover;
+    border: 0.5mm solid var(--id-accent, #0d3b66);
+    border-radius: 1.5mm;
+    background: #f8fafc;
+}
+
+.id-student-name {
+    margin-top: 1.3mm;
+    padding: 0 2mm;
+    text-align: center;
+    font-size: 2.85mm;
+    font-weight: 800;
+    color: var(--id-accent, #0d3b66);
+    text-transform: uppercase;
+    line-height: 1.15;
+}
+
+.id-uid-pill {
+    margin: 0.8mm auto 1.1mm;
+    background: #f1f5f9;
+    color: var(--id-accent, #0d3b66);
+    border: 0.25mm solid #cbd5e1;
+    border-radius: 1.5mm;
+    padding: 0.25mm 2mm;
+    font-size: 2.25mm;
+    font-weight: 700;
+    font-family: monospace;
+}
+
+.id-info-table { padding: 0 3.2mm; font-size: 2.25mm; line-height: 1.38; }
+.id-info-row { display: flex; }
+.id-lbl { width: 13mm; font-weight: 700; color: #475569; flex-shrink: 0; }
+.id-val { font-weight: 600; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.id-footer-front {
+    margin-top: auto;
+    padding: 1mm 3mm 1.5mm;
+    display: flex;
+    justify-content: flex-end;
+    border-bottom: 1.8mm solid var(--id-accent, #0d3b66);
+}
+
+/* Landscape Front */
+.id-land-body {
+    flex: 1;
+    display: flex;
+    padding: 2mm 3mm;
+    gap: 3mm;
+    align-items: center;
+    border-bottom: 1.6mm solid var(--id-accent, #0d3b66);
+}
+.id-land-left { display: flex; flex-direction: column; align-items: center; width: 21mm; flex-shrink: 0; }
+.id-photo-land {
+    width: 19mm; height: 22mm; object-fit: cover;
+    border: 0.45mm solid var(--id-accent, #0d3b66); border-radius: 1.5mm; background: #f8fafc;
+}
+.id-uid-pill-sm {
+    margin-top: 0.9mm; font-size: 2.1mm; font-weight: 800; font-family: monospace;
+    color: var(--id-accent, #0d3b66); background: #f1f5f9; padding: 0.2mm 1.2mm; border-radius: 1mm;
+}
+.id-land-right { flex: 1; display: flex; flex-direction: column; height: 100%; min-width: 0; }
+.id-student-name-land {
+    font-size: 2.95mm; font-weight: 800; color: var(--id-accent, #0d3b66);
+    text-transform: uppercase; margin-bottom: 1mm; line-height: 1.15;
+}
+.id-info-table-land { font-size: 2.2mm; line-height: 1.36; }
+.id-lbl-sm { width: 12mm; font-weight: 700; color: #475569; flex-shrink: 0; }
+.id-land-sign { margin-top: auto; align-self: flex-end; text-align: center; min-width: 18mm; }
+
+.id-sign-box { text-align: center; min-width: 18mm; }
+.id-sign-img { max-height: 4.8mm; max-width: 18mm; object-fit: contain; display: block; margin: 0 auto 0.2mm; }
+.id-sign-line { border-top: 0.25mm solid #0f172a; font-size: 1.9mm; font-weight: 700; padding-top: 0.2mm; }
+
+/* Back Side */
+.id-back-header {
+    background: var(--id-accent, #0d3b66);
+    color: #ffffff;
+    text-align: center;
+    font-size: 2.3mm;
+    font-weight: 700;
+    padding: 1.8mm 2mm;
+    text-transform: uppercase;
+}
+.id-back-port-wrap { flex: 1; display: flex; flex-direction: column; }
+.id-back-land-wrap { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 2.5mm; gap: 2mm; }
+.id-back-body { padding: 2mm 3mm 1mm; font-size: 2.2mm; line-height: 1.36; }
+.id-back-land-wrap .id-back-body { padding: 1mm 0; flex: 1; }
+.id-back-row { margin-bottom: 0.6mm; word-break: break-word; }
+.id-qr-wrap { margin-top: auto; text-align: center; padding: 0.7mm 0; }
+.id-back-land-wrap .id-qr-wrap { margin-top: 0; flex-shrink: 0; }
+.id-qr-img { width: 15.5mm; height: 15.5mm; border: 0.25mm solid #cbd5e1; padding: 0.4mm; background: #ffffff; }
+.id-qr-caption { font-size: 1.75mm; color: #64748b; margin-top: 0.25mm; }
+.id-back-footer {
+    background: #f8fafc;
+    border-top: 0.25mm solid #cbd5e1;
+    border-bottom: 1.8mm solid var(--id-accent, #0d3b66);
+    padding: 1.1mm 2.5mm;
+    text-align: center;
+    font-size: 1.85mm;
+    line-height: 1.25;
+    color: #334155;
+}
+
+@media print {
+    @page { size: A4 portrait; margin: 8mm; }
+    .id-cards-sheet { gap: 4mm; padding: 0; }
+}
+</style>
+
+<script>
+function setColor(hex) {
+    document.getElementById('cardColorInput').value = hex;
+}
+function filterDropdowns() {
+    var classId = document.getElementById("classSelect").value;
+    var secSelect = document.getElementById("sectionSelect");
+    if (!secSelect) return;
+    Array.from(secSelect.options).forEach(function (opt) {
+        var cid = opt.getAttribute("data-class");
+        opt.style.display = (!cid || cid === classId) ? "block" : "none";
+    });
+}
+document.addEventListener("DOMContentLoaded", filterDropdowns);
+</script>
+{% endblock %}

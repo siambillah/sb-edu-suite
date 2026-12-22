@@ -1,0 +1,186 @@
+{% extends "public_site/base_public.html" %}
+{% block title %}{{ _('Money Receipt') }} - {{ tx.tran_id }}{% endblock %}
+
+{% block content %}
+{% set cfg = setting or site_setting or system_settings %}
+<div class="container py-4">
+    <!-- Action Toolbar (Hidden in Print) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4 border-bottom d-print-none">
+        <div>
+            <h1 class="h4 fw-bold text-dark mb-0">
+                <i class="fas fa-receipt me-2 text-success"></i>{{ _('Money Receipt') }}
+                <span class="font-monospace text-primary">({{ format_num(tx.fee_payment.receipt_no if tx.fee_payment else tx.tran_id) }})</span>
+            </h1>
+            <small class="text-muted">{{ _('Official Payment Receipt') }}</small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('payments.pay_portal') }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                <i class="fas fa-arrow-left me-1"></i> {{ _('Back') }}
+            </a>
+            {% if current_user.is_authenticated and current_user.role in ('admin', 'accountant', 'superadmin') %}
+            <a href="{{ url_for('payments.admin_payments') }}" class="btn btn-outline-primary btn-sm fw-semibold">
+                <i class="fas fa-tasks me-1"></i> {{ _('Payment Approvals') }}
+            </a>
+            {% endif %}
+            <button type="button" onclick="window.print()" class="btn btn-dark btn-sm fw-bold">
+                <i class="fas fa-print me-1"></i> {{ _('Print') }}
+            </button>
+        </div>
+    </div>
+
+    {% if tx.status != 'VALID' %}
+    <div class="alert alert-warning border-0 shadow-sm mx-auto" style="max-width: 780px;">
+        <h5 class="fw-bold mb-1">
+            <i class="fas fa-hourglass-half me-2"></i>{{ _('Payment Status') }}: {{ _(tx.status) }}
+        </h5>
+        <p class="mb-0 small">
+            {{ _('Reference') }}: <strong class="font-monospace">{{ format_num(tx.tran_id) }}</strong> |
+            {{ _('Amount') }}: <strong>{{ format_currency(tx.amount) }}</strong>.
+            {{ _('This receipt will be officially stamped once verified.') }}
+        </p>
+    </div>
+    {% else %}
+    <!-- Official Printable Money Receipt -->
+    <div id="paymentReceiptWrap" class="sb-print-frame bg-white border border-2 border-dark rounded-2 p-4 mx-auto shadow-sm position-relative" style="max-width: 820px;">
+        {% if cfg and cfg.school_logo and (cfg.show_watermark is none or cfg.show_watermark) %}
+            <img src="{{ url_for('static', filename=cfg.school_logo) }}" class="sb-print-watermark" style="width: 170px; height: 170px; opacity: 0.06; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;" alt="">
+        {% endif %}
+
+        <!-- School Header -->
+        <div class="row align-items-center border-bottom border-2 border-dark pb-3 mb-3">
+            <div class="col-2 text-start">
+                {% if cfg and cfg.school_logo %}
+                    <img src="{{ url_for('static', filename=cfg.school_logo) }}" style="max-height: 58px; max-width: 58px; object-fit: contain;" alt="Logo">
+                {% else %}
+                    <i class="fas fa-graduation-cap fa-2x text-dark"></i>
+                {% endif %}
+            </div>
+            <div class="col-8 text-center">
+                <h4 class="fw-bolder text-uppercase mb-0 text-dark">
+                    {{ cfg.school_name if cfg and cfg.school_name else 'School Name' }}
+                </h4>
+                {% if cfg and cfg.school_address %}
+                <small class="text-muted fw-semibold d-block">{{ cfg.school_address }}</small>
+                {% endif %}
+                <span class="badge bg-success mt-2 px-3 py-1">
+                    {{ _('Money Receipt') }} &mdash; {{ _('Valid') }}
+                </span>
+            </div>
+            <div class="col-2 text-end">
+                <img src="{{ qr_data_uri }}" class="border border-dark p-1 bg-white" style="width: 64px; height: 64px;" alt="QR">
+            </div>
+        </div>
+
+        <!-- Metadata -->
+        <div class="row g-2 small fw-semibold mb-3">
+            <div class="col-6">
+                {{ _('Receipt No') }}:
+                <span class="font-monospace text-primary fs-6">
+                    {{ format_num(tx.fee_payment.receipt_no if tx.fee_payment else tx.tran_id) }}
+                </span>
+            </div>
+            <div class="col-6 text-end">
+                {{ _('Date') }}:
+                <span>{{ format_num((tx.verified_at or tx.created_at).strftime('%Y-%m-%d')) }}</span>
+            </div>
+
+            <div class="col-6">
+                {{ _('Transaction ID') }}:
+                <span class="font-monospace">{{ format_num(tx.tran_id) }}</span>
+            </div>
+            <div class="col-6 text-end">
+                {{ _('Payment Method') }}:
+                <span class="badge bg-secondary">{{ tx.gateway }}</span>
+            </div>
+
+            {% if tx.student %}
+            <div class="col-6">
+                {{ _('Student Name') }}: <span class="fw-bold text-uppercase">{{ tx.student.name_en }}</span>
+            </div>
+            <div class="col-6 text-end">
+                {{ _('Student ID') }}: <span class="font-monospace text-success">{{ format_num(tx.student.student_uid) }}</span>
+            </div>
+            <div class="col-6">
+                {{ _('Class') }}: {{ tx.student.class_info.name if tx.student.class_info else '-' }}
+                ({{ _('Roll Number') }}: {{ format_num(tx.student.roll_number) }})
+            </div>
+            {% elif tx.admission %}
+            <div class="col-6">
+                {{ _('Student Name') }}: <span class="fw-bold text-uppercase">{{ tx.admission.applicant_name }}</span>
+            </div>
+            <div class="col-6 text-end">
+                {{ _('Tracking No') }}: <span class="font-monospace text-success">{{ format_num(tx.admission.tracking_no) }}</span>
+            </div>
+            {% else %}
+            <div class="col-6">
+                {{ _('Payer') }}: <span class="fw-bold">{{ tx.payer_name or 'Guardian' }}</span>
+            </div>
+            {% endif %}
+
+            {% if tx.voucher %}
+            <div class="col-6 text-end">
+                {{ _('Voucher No') }}: <span class="font-monospace">{{ format_num(tx.voucher.voucher_no) }}</span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Line Items -->
+        <table class="table table-sm table-bordered border-dark align-middle mb-2 small">
+            <thead class="table-light">
+                <tr>
+                    <th width="8%">SL</th>
+                    <th>{{ _('Particulars') }}</th>
+                    <th class="text-end" width="24%">{{ _('Paid Amount') }} (৳)</th>
+                </tr>
+            </thead>
+            <tbody class="fw-semibold">
+                <tr>
+                    <td>{{ format_num('01') }}</td>
+                    <td>
+                        <div>{{ tx.fee_type or 'Fee' }} {% if tx.month_name %}({{ tx.month_name }}){% endif %}</div>
+                        {% if tx.manual_trx_id %}
+                        <small class="text-muted">TrxID: <span class="font-monospace">{{ tx.manual_trx_id }}</span>{% if tx.manual_sender_phone %} | {{ format_num(tx.manual_sender_phone) }}{% endif %}</small>
+                        {% elif tx.val_id %}
+                        <small class="text-muted">Gateway Val ID: <span class="font-monospace">{{ tx.val_id }}</span></small>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fs-5 fw-bold">{{ format_currency(tx.amount) }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="small mb-4">
+            <strong>In Words:</strong> <span class="fst-italic">{{ amount_words }}</span>
+        </div>
+
+        <!-- Signature Footer -->
+        <div class="row pt-3 text-center align-items-end small">
+            <div class="col-4">
+                <div class="text-muted mb-1">{{ tx.payer_name or 'Guardian' }}</div>
+                <hr class="border-dark w-75 mx-auto mb-1 opacity-100">
+                <span class="fw-bold">{{ _('Payer') }}</span>
+            </div>
+            <div class="col-4">
+                <div class="text-muted mb-1">{{ tx.verified_by or 'System' }}</div>
+                <hr class="border-dark w-75 mx-auto mb-1 opacity-100">
+                <span class="fw-bold">{{ _('Checked By') }}</span>
+            </div>
+            <div class="col-4">
+                {% if cfg and cfg.principal_signature %}
+                    <img src="{{ url_for('static', filename=cfg.principal_signature) }}" style="max-height: 28px; object-fit: contain;" class="d-block mx-auto mb-1" alt="Sign">
+                {% endif %}
+                <hr class="border-dark w-75 mx-auto mb-1 opacity-100">
+                <span class="fw-bold">{{ _('Principal Signature') }}</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+@media print {
+    @page { size: A4 portrait; margin: 10mm; }
+    body { background: #fff !important; padding-bottom: 0 !important; }
+}
+</style>
+{% endblock %}

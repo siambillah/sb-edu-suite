@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="Madrasa and Hifz Excellence">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14532d"/>
+      <stop offset="50%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="520" fill="url(#bg3)"/>
+  <!-- Crescent & Arch -->
+  <circle cx="600" cy="180" r="105" fill="#fbbf24" opacity="0.16"/>
+  <path d="M580 120 A55 55 0 1 0 650 195 A44 44 0 1 1 580 120 Z" fill="#fbbf24"/>
+  <!-- Open Book / Rehal -->
+  <path d="M410 340 Q505 295 600 330 Q695 295 790 340 L790 375 Q695 335 600 368 Q505 335 410 375 Z" fill="#fefce8"/>
+  <line x1="600" y1="330" x2="600" y2="375" stroke="#d97706" stroke-width="4"/>
+  <text x="600" y="435" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" fill="#fef08a" text-anchor="middle">GENERAL &amp; ISLAMIC EDUCATION EXCELLENCE</text>
+  <text x="600" y="470" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#d1fae5" text-anchor="middle">Noorani &bull; Hifz &bull; Alia &bull; General Curriculum &bull; Lillah Boarding</text>
+</svg>

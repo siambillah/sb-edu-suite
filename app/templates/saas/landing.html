@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'bn' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SB EduSuite SaaS &mdash; স্কুল ও মাদ্রাসা ম্যানেজমেন্ট প্ল্যাটফর্ম</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <style>
+        body {
+            font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', 'Segoe UI', 'Nirmala UI', sans-serif;
+            background: #f8fafc;
+            color: #0f172a;
+        }
+        .saas-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #065f46 100%);
+            color: #fff;
+            padding: 4.5rem 0 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .saas-nav {
+            background: rgba(15, 23, 42, 0.96);
+            backdrop-filter: blur(8px);
+        }
+        .module-card {
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 1rem;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .module-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+        }
+        .plan-card {
+            border-radius: 1.1rem;
+            border: 1px solid rgba(15, 23, 42, 0.09);
+        }
+        .plan-card.featured {
+            border: 2px solid #2563eb;
+            box-shadow: 0 16px 36px rgba(37, 99, 235, 0.14);
+        }
+        .calc-box {
+            border-radius: 1.2rem;
+            border: 1px solid rgba(37, 99, 235, 0.18);
+            background: #ffffff;
+        }
+        .calc-module-item {
+            cursor: pointer;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.8rem;
+            transition: all 0.15s ease;
+        }
+        .calc-module-item.active {
+            border-color: #2563eb;
+            background: #eff6ff;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark saas-nav sticky-top shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('saas.platform') }}">
+            <span class="rounded-3 bg-primary px-2 py-1"><i class="fas fa-graduation-cap"></i></span>
+            <span>SB EduSuite <small class="text-info fw-normal">SaaS</small></span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#saasNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="saasNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if active_section == 'all' else '' }}" href="{{ url_for('saas.platform') }}">হোম / Overview</a></li>
+                <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if active_section == 'features' else '' }}" href="{{ url_for('saas.features') }}">মডিউলসমূহ / Features</a></li>
+                <li class="nav-item"><a class="nav-link {{ 'active fw-bold' if active_section == 'pricing' else '' }}" href="{{ url_for('saas.pricing') }}">প্যাকেজ ও ক্যালকুলেটর / Pricing</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('saas.demo_hub') }}">লাইভ ডেমো / Demo</a></li>
+            </ul>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <a href="{{ url_for('main.login') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+                    <i class="fas fa-sign-in-alt me-1"></i> লগইন
+                </a>
+                <form method="POST" action="{{ url_for('saas.demo_start') }}" class="d-inline">
+                    <input type="hidden" name="role" value="admin">
+                    <input type="hidden" name="target" value="dashboard">
+                    <button type="submit" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark">
+                        <i class="fas fa-rocket me-1"></i> ১-ক্লিকে লাইভ ডেমো দেখুন
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<header class="saas-hero">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7">
+                <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-3 fw-bold">
+                    <i class="fas fa-mosque me-1"></i> স্কুল, কওমি ও আলিয়া মাদ্রাসা — সব প্রতিষ্ঠানের জন্য মডুলার SaaS ERP
+                </span>
+                <h1 class="display-5 fw-bold mb-3">
+                    স্মার্ট স্কুল ও মাদ্রাসা ম্যানেজমেন্ট সফটওয়্যার
+                </h1>
+                <p class="lead text-light opacity-75 mb-4">
+                    রেজাল্ট (২৫%+২৫%+৫০%), CR80 আইডি কার্ড, অনলাইন ভর্তি ও ওয়েবসাইট, যাকাত-দান-বোর্ডিং হিসাব, বায়োমেট্রিক হাজিরা, শিক্ষক-অভিভাবক পোর্টাল এবং বিকাশ/নগদ/SSLCommerz — আপনার প্রতিষ্ঠানের প্রয়োজন অনুযায়ী মডিউল বেছে নিন।
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <form method="POST" action="{{ url_for('saas.demo_start') }}" class="d-inline">
+                        <input type="hidden" name="role" value="admin">
+                        <input type="hidden" name="target" value="dashboard">
+                        <button type="submit" class="btn btn-warning btn-lg rounded-pill px-4 fw-bold text-dark shadow">
+                            <i class="fas fa-play-circle me-2"></i>১-ক্লিকে লাইভ ডেমো দেখুন
+                        </button>
+                    </form>
+                    <a href="#calculator" class="btn btn-outline-light btn-lg rounded-pill px-4 fw-semibold">
+                        <i class="fas fa-calculator me-2"></i>প্যাকেজ তৈরি করুন
+                    </a>
+                    <a href="{{ url_for('saas.demo_hub') }}" class="btn btn-outline-info btn-lg rounded-pill px-4 fw-semibold">
+                        <i class="fas fa-users me-2"></i>সব রোল ডেমো
+                    </a>
+                </div>
+                <div class="row g-3 mt-4 text-center text-sm-start">
+                    <div class="col-4">
+                        <div class="h4 fw-bold mb-0 text-warning">৯টি</div>
+                        <small class="text-light opacity-75">মডুলার ফিচার</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="h4 fw-bold mb-0 text-info">১০০%</div>
+                        <small class="text-light opacity-75">আলাদা ডাটাবেজ সুরক্ষা</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="h4 fw-bold mb-0 text-success">০ সেকেন্ড</div>
+                        <small class="text-light opacity-75">রেজিস্ট্রেশন ছাড়াই ডেমো</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card bg-white bg-opacity-10 border border-light border-opacity-25 rounded-4 p-3 shadow-lg">
+                    <img src="{{ url_for('static', filename='img/demo/hero_campus.svg') }}" alt="School & Madrasa Platform" class="img-fluid rounded-3 mb-3">
+                    <div class="row g-2 text-white small">
+                        <div class="col-6">
+                            <div class="p-2 rounded bg-dark bg-opacity-25"><i class="fas fa-check-circle text-warning me-1"></i> আলাদা সাবডোমেইন ও কাস্টম ডোমেইন</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-2 rounded bg-dark bg-opacity-25"><i class="fas fa-check-circle text-info me-1"></i> ডাটাবেজ-পার-টেন্যান্ট আইসোলেশন</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- Madrasa & School Specialized Highlights -->
+<section class="py-5 bg-white border-bottom">
+    <div class="container">
+        <div class="text-center mb-4">
+            <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 rounded-pill mb-2">School &amp; Madrasa Specialized</span>
+            <h2 class="fw-bold">স্কুল, কওমি ও আলিয়া মাদ্রাসার জন্য বিশেষায়িত সুবিধা</h2>
+            <p class="text-muted">বাংলাদেশি শিক্ষা প্রতিষ্ঠানের বাস্তব প্রয়োজন অনুযায়ী প্রতিটি ফিচার তৈরি</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="p-4 rounded-4 bg-light h-100 border">
+                    <div class="text-success fs-3 mb-2"><i class="fas fa-mosque"></i></div>
+                    <h5 class="fw-bold">মাদ্রাসা, লিল্লাহ বোর্ডিং ও যাকাত হিসাব</h5>
+                    <p class="text-muted small mb-0">সাধারণ বেতন ও ফি-র পাশাপাশি দান ও সাদাকাহ, যাকাত ও ফিতরা ফান্ড, লিল্লাহ বোর্ডিং আয় এবং খোরাকি/বাজার খরচের রেডিমেড হিসাব খাত।</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-4 rounded-4 bg-light h-100 border">
+                    <div class="text-primary fs-3 mb-2"><i class="fas fa-award"></i></div>
+                    <h5 class="fw-bold">২৫%+২৫%+৫০% রেজাল্ট ও CR80 আইডি কার্ড</h5>
+                    <p class="text-muted small mb-0">সেমিস্টার ও বার্ষিক ট্যাবুলেশন, QR কোড যুক্ত মার্কশিট, প্রবেশপত্র, আসন বিন্যাস এবং ৩০০ DPI পিভিসি প্রিন্ট রেডি আইডি কার্ড।</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-4 rounded-4 bg-light h-100 border">
+                    <div class="text-warning fs-3 mb-2"><i class="fas fa-fingerprint"></i></div>
+                    <h5 class="fw-bold">বায়োমেট্রিক ADMS ও অনলাইন পেমেন্ট</h5>
+                    <p class="text-muted small mb-0">ZKTeco বায়োমেট্রিক মেশিনের সরাসরি পুশ সিঙ্ক, স্বয়ংক্রিয় বেতন শিট ও বিকাশ/নগদ/SSLCommerz অনলাইন ফি কালেকশন।</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 9 Modular Features -->
+<section id="features" class="py-5 {{ 'border border-primary border-2 rounded-4 m-2' if active_section == 'features' else '' }}">
+    <div class="container">
+        <div class="text-center mb-5">
+            <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">9 Modular Features</span>
+            <h2 class="fw-bold">প্রয়োজন অনুযায়ী মডিউল চালু বা বন্ধ করুন</h2>
+            <p class="text-muted">ছোট স্কুল থেকে শুরু করে মাল্টি-ব্রাঞ্চ মাদ্রাসা কমপ্লেক্স — শুধু যে ফিচার ব্যবহার করবেন, তারই বিল দিন</p>
+        </div>
+        <div class="row g-4">
+            {% for mod in modules %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card module-card h-100 bg-white p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                            <i class="{{ mod.icon }} fa-lg"></i>
+                        </div>
+                        <span class="badge {{ 'bg-success' if mod.always_on else 'bg-light text-dark border' }}">
+                            {% if mod.always_on %}Always On &bull; {% endif %}৳{{ mod.default_rate_bdt }}/মাস
+                        </span>
+                    </div>
+                    <h5 class="fw-bold mb-1">{{ mod.name_bn }}</h5>
+                    <div class="small text-primary fw-semibold mb-2">{{ mod.name_en }}</div>
+                    <p class="text-muted small mb-1">{{ mod.description_bn }}</p>
+                    <p class="text-secondary small mb-0">{{ mod.description_en }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Package Comparison -->
+<section id="pricing" class="py-5 bg-white border-top border-bottom {{ 'bg-primary bg-opacity-10' if active_section == 'pricing' else '' }}">
+    <div class="container">
+        <div class="text-center mb-5">
+            <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-2">Transparent Monthly Pricing</span>
+            <h2 class="fw-bold">সাশ্রয়ী মাসিক প্যাকেজসমূহ</h2>
+            <p class="text-muted">প্রিসেট প্যাকেজ বেছে নিন অথবা নিচের ক্যালকুলেটর দিয়ে কাস্টম প্যাকেজ তৈরি করুন</p>
+        </div>
+        <div class="row g-4">
+            {% for preset in presets %}
+            <div class="col-md-6 col-lg-3">
+                <div class="card plan-card h-100 p-4 {{ 'featured' if preset.key == 'PRO' else '' }}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="fw-bold mb-0">{{ preset.name_bn }} ({{ preset.name_en }})</h5>
+                        {% if preset.key == 'PRO' %}<span class="badge bg-primary">Popular</span>{% endif %}
+                    </div>
+                    <div class="display-6 fw-bold text-primary my-2">
+                        ৳{{ preset.monthly_rate_bdt }}<span class="fs-6 text-muted fw-normal">/মাস</span>
+                    </div>
+                    <div class="small text-muted mb-3">{{ preset.modules|length }}টি মডিউল অন্তর্ভুক্ত</div>
+                    <ul class="list-unstyled small flex-grow-1 mb-4">
+                        {% for mk in preset.modules %}
+                        <li class="mb-1"><i class="fas fa-check text-success me-2"></i>{{ modules_map[mk].name_bn }}</li>
+                        {% endfor %}
+                    </ul>
+                    <button type="button" class="btn {{ 'btn-primary' if preset.key == 'PRO' else 'btn-outline-primary' }} w-100 rounded-pill preset-apply-btn" data-preset="{{ preset.key }}">
+                        ক্যালকুলেটরে দেখুন
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Interactive Build Your Plan Calculator -->
+<section id="calculator" class="py-5">
+    <div class="container">
+        <div class="calc-box p-4 p-md-5 shadow-sm">
+            <div class="row g-4 align-items-start">
+                <div class="col-lg-8">
+                    <h3 class="fw-bold mb-1"><i class="fas fa-sliders-h text-primary me-2"></i>নিজের প্যাকেজ তৈরি করুন (Build Your Plan Calculator)</h3>
+                    <p class="text-muted small mb-3">প্রয়োজনীয় মডিউলে টিক দিন — সাথে সাথে মাসিক ও বাৎসরিক আনুমানিক খরচ হিসাব হবে।</p>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        {% for preset in presets %}
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill preset-apply-btn" data-preset="{{ preset.key }}">
+                            {{ preset.key }} (৳{{ preset.monthly_rate_bdt }})
+                        </button>
+                        {% endfor %}
+                    </div>
+                    <div class="row g-2" id="calcModulesGrid">
+                        {% for mod in modules %}
+                        <div class="col-md-6">
+                            <label class="calc-module-item d-flex align-items-start gap-2 p-3 w-100 {{ 'active' if mod.always_on else '' }}">
+                                <input type="checkbox"
+                                       class="form-check-input mt-1 calc-mod-checkbox"
+                                       value="{{ mod.key }}"
+                                       data-rate="{{ mod.default_rate_bdt }}"
+                                       {{ 'checked disabled' if mod.always_on else ('checked' if mod.key in ['results_cards', 'website_cms'] else '') }}>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between">
+                                        <span class="fw-bold small">{{ mod.name_bn }}</span>
+                                        <span class="badge bg-primary bg-opacity-10 text-primary">৳{{ mod.default_rate_bdt }}</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.78rem;">{{ mod.name_en }}</div>
+                                </div>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card border-0 bg-dark text-white rounded-4 p-4 shadow">
+                        <div class="small text-info fw-semibold mb-1">আপনার কাস্টম প্যাকেজ হিসাব</div>
+                        <div class="h2 fw-bold text-warning mb-1" id="calcMonthlyOut">৳1,400 / মাস</div>
+                        <div class="small text-light opacity-75 mb-3" id="calcAnnualOut">বাৎসরিক আনুমানিক: ৳16,800 / বছর</div>
+                        <div class="mb-3">
+                            <span class="badge bg-primary" id="calcCountBadge">3টি মডিউল নির্বাচিত</span>
+                            <span class="badge bg-success ms-1" id="calcBundleBadge" style="display:none;"></span>
+                        </div>
+                        <ul class="list-unstyled small mb-4" id="calcSelectedList"></ul>
+                        <form method="POST" action="{{ url_for('saas.demo_start') }}">
+                            <input type="hidden" name="role" value="admin">
+                            <input type="hidden" name="target" value="dashboard">
+                            <button type="submit" class="btn btn-warning w-100 rounded-pill fw-bold text-dark">
+                                <i class="fas fa-rocket me-1"></i> এই সিস্টেমের লাইভ ডেমো দেখুন
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 bg-dark text-light text-center small">
+    <div class="container">
+        <div>SB EduSuite &mdash; Modular School &amp; Madrasa SaaS Platform &bull; 100% Offline-Ready &amp; Multi-Tenant</div>
+    </div>
+</footer>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script>
+(function () {
+    const MODULES_DATA = {{ modules_json | safe }};
+    const PRESETS_DATA = {{ presets_json | safe }};
+    const modByKey = {};
+    MODULES_DATA.forEach(function (m) { modByKey[m.key] = m; });
+
+    const checkboxes = Array.from(document.querySelectorAll('.calc-mod-checkbox'));
+    const monthlyEl = document.getElementById('calcMonthlyOut');
+    const annualEl = document.getElementById('calcAnnualOut');
+    const countBadge = document.getElementById('calcCountBadge');
+    const bundleBadge = document.getElementById('calcBundleBadge');
+    const listEl = document.getElementById('calcSelectedList');
+
+    function recompute() {
+        const selected = [];
+        let rawSum = 0;
+        checkboxes.forEach(function (cb) {
+            const label = cb.closest('.calc-module-item');
+            if (cb.checked) {
+                selected.push(cb.value);
+                rawSum += Number(cb.getAttribute('data-rate') || 0);
+                if (label) label.classList.add('active');
+            } else {
+                if (label) label.classList.remove('active');
+            }
+        });
+
+        let matchedPreset = null;
+        ['STARTER', 'STANDARD', 'PRO', 'ENTERPRISE'].forEach(function (pk) {
+            const p = PRESETS_DATA[pk];
+            if (!p || !Array.isArray(p.modules)) return;
+            if (p.modules.length === selected.length && p.modules.every(function (k) { return selected.indexOf(k) !== -1; })) {
+                matchedPreset = p;
+            }
+        });
+
+        const finalMonthly = matchedPreset ? Number(matchedPreset.monthly_rate_bdt) : rawSum;
+        const annual = finalMonthly * 12;
+
+        monthlyEl.textContent = '৳' + finalMonthly.toLocaleString('en-US') + ' / মাস';
+        annualEl.textContent = 'বাৎসরিক আনুমানিক: ৳' + annual.toLocaleString('en-US') + ' / বছর';
+        countBadge.textContent = selected.length + 'টি মডিউল নির্বাচিত';
+
+        if (matchedPreset) {
+            bundleBadge.style.display = 'inline-block';
+            bundleBadge.textContent = matchedPreset.key + ' Bundle';
+        } else {
+            bundleBadge.style.display = 'none';
+        }
+
+        listEl.innerHTML = '';
+        selected.forEach(function (k) {
+            const m = modByKey[k];
+            if (!m) return;
+            const li = document.createElement('li');
+            li.className = 'mb-1';
+            li.innerHTML = '<i class="fas fa-check-circle text-warning me-2"></i>' + m.name_bn + ' <span class="opacity-75">(৳' + m.default_rate_bdt + ')</span>';
+            listEl.appendChild(li);
+        });
+    }
+
+    checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', recompute);
+    });
+
+    document.querySelectorAll('.preset-apply-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const pk = btn.getAttribute('data-preset');
+            const preset = PRESETS_DATA[pk];
+            if (!preset || !Array.isArray(preset.modules)) return;
+            checkboxes.forEach(function (cb) {
+                if (cb.value === 'core') {
+                    cb.checked = true;
+                } else {
+                    cb.checked = preset.modules.indexOf(cb.value) !== -1;
+                }
+            });
+            recompute();
+            const calc = document.getElementById('calculator');
+            if (calc) calc.scrollIntoView({ behavior: 'smooth' });
+        });
+    });
+
+    recompute();
+})();
+</script>
+</body>
+</html>

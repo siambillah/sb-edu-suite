@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ _('Online Admission') }} - {{ _('Website CMS') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="fas fa-user-graduate text-primary me-2"></i>{{ _('Online Admission') }}</h4>
+        <p class="text-muted small mb-0">{{ _('Review applications and approve students directly into the active register.') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }}</a>
+        <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Gallery') }}</a>
+        <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Online Admission') }}</a>
+    </div>
+</div>
+
+<!-- Filter Tabs -->
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{{ url_for('website.admin_admissions', status='all') }}" class="btn btn-sm {{ 'btn-dark' if status_filter == 'all' else 'btn-outline-dark' }}">
+        All ({{ format_num(counts.all) }})
+    </a>
+    <a href="{{ url_for('website.admin_admissions', status='Pending') }}" class="btn btn-sm {{ 'btn-warning text-dark' if status_filter == 'Pending' else 'btn-outline-warning text-dark' }}">
+        {{ _('Pending') }} ({{ format_num(counts.Pending) }})
+    </a>
+    <a href="{{ url_for('website.admin_admissions', status='Approved') }}" class="btn btn-sm {{ 'btn-success' if status_filter == 'Approved' else 'btn-outline-success' }}">
+        {{ _('Approved') }} ({{ format_num(counts.Approved) }})
+    </a>
+    <a href="{{ url_for('website.admin_admissions', status='Rejected') }}" class="btn btn-sm {{ 'btn-danger' if status_filter == 'Rejected' else 'btn-outline-danger' }}">
+        {{ _('Rejected') }} ({{ format_num(counts.Rejected) }})
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Tracking No') }}</th>
+                    <th>{{ _('Student Name') }}</th>
+                    <th>{{ _('Class') }} / {{ _('Session') }}</th>
+                    <th>{{ _('Phone') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th>{{ _('Student ID') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in admissions %}
+                <tr>
+                    <td class="font-monospace fw-bold text-primary">{{ a.tracking_no }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ a.applicant_name }}</div>
+                        {% if a.father_name %}<div class="small text-muted">{{ _("Father's Name") }}: {{ a.father_name }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {{ a.class_info.name if a.class_info else '-' }}
+                        <span class="badge bg-light text-dark border ms-1">{{ a.session_year }}</span>
+                    </td>
+                    <td>{{ a.phone }}</td>
+                    <td>
+                        {% if a.status == 'Approved' %}
+                        <span class="badge bg-success">{{ _('Approved') }}</span>
+                        {% elif a.status == 'Rejected' %}
+                        <span class="badge bg-danger">{{ _('Rejected') }}</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">{{ _('Pending') }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if a.student %}
+                        <span class="badge bg-dark font-monospace">{{ a.student.student_uid }}</span>
+                        <small class="text-muted">({{ _('Roll Number') }}: {{ a.student.roll_number }})</small>
+                        {% else %}
+                        <span class="text-muted small">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        {% if a.status == 'Pending' %}
+                        <form method="POST" action="{{ url_for('website.approve_admission', id=a.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-success fw-semibold">
+                                <i class="fas fa-check me-1"></i> {{ _('Approve') }}
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('website.reject_admission', id=a.id) }}" class="d-inline" onsubmit="return confirm('Reject this application?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">
+                                <i class="fas fa-times me-1"></i> {{ _('Reject') }}
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="small text-muted">{{ a.reviewed_by or '' }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No admission applications found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

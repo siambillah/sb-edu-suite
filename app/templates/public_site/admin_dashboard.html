@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ _('Website CMS') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="fas fa-globe text-primary me-2"></i>{{ _('Website CMS') }}</h4>
+        <p class="text-muted small mb-0">{{ _('Manage school public website info, principal message, and informational pages.') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }} ({{ format_num(stats.notices) }})</a>
+        <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Gallery') }} ({{ format_num(stats.gallery) }})</a>
+        <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold">{{ _('Online Admission') }} ({{ format_num(stats.pending_admissions) }})</a>
+        <a href="{{ url_for('main.public_home') }}" target="_blank" class="btn btn-sm btn-dark fw-semibold"><i class="fas fa-external-link-alt me-1"></i>{{ _('Public Website') }}</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- School Website Info & Principal Message -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fas fa-sliders-h text-primary me-2"></i>{{ _('Public Website') }} &amp; {{ _("Principal's Message") }}
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('website.admin_dashboard') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Website Tagline</label>
+                        <input type="text" name="website_tagline" class="form-control" value="{{ setting.website_tagline or '' }}" placeholder="Quality Education for Future Leaders">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Principal Name</label>
+                        <input type="text" name="principal_name" class="form-control" value="{{ setting.principal_name or '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">{{ _("Principal's Message") }}</label>
+                        <textarea name="principal_message" class="form-control" rows="5">{{ setting.principal_message or '' }}</textarea>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ _('Phone') }}</label>
+                            <input type="text" name="phone" class="form-control" value="{{ setting.phone or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ _('Email') }}</label>
+                            <input type="email" name="email" class="form-control" value="{{ setting.email or '' }}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        <i class="fas fa-save me-1"></i> {{ _('Save') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Website Pages (About, Principal, History, Contact) -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fas fa-file-alt text-success me-2"></i>Website Pages (About / Principal / History / Contact)
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-pills mb-3" id="cmsPageTabs" role="tablist">
+                    {% for s in standard_slugs %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ 'active' if loop.first else '' }}" id="tab-{{ s }}" data-bs-toggle="pill" data-bs-target="#pane-{{ s }}" type="button" role="tab">
+                            {{ s|title }}
+                        </button>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <div class="tab-content">
+                    {% for s in standard_slugs %}
+                    {% set p = pages.get(s) %}
+                    <div class="tab-pane fade {{ 'show active' if loop.first else '' }}" id="pane-{{ s }}" role="tabpanel">
+                        <form method="POST" action="{{ url_for('website.admin_dashboard') }}" enctype="multipart/form-data">
+                            <input type="hidden" name="slug" value="{{ s }}">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Title (English)</label>
+                                    <input type="text" name="title" class="form-control" value="{{ p.title if p else s|title }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Title (বাংলা)</label>
+                                    <input type="text" name="title_bn" class="form-control" value="{{ p.title_bn if p and p.title_bn else '' }}">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Page Content</label>
+                                    <textarea name="content" class="form-control" rows="6">{{ p.content if p and p.content else '' }}</textarea>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Banner Image (Optional)</label>
+                                    <input type="file" name="image" class="form-control" accept=".png,.jpg,.jpeg,.webp">
+                                </div>
+                            </div>
+                            <div class="mt-3 d-flex justify-content-between align-items-center">
+                                <a href="{{ url_for('website.page_view', slug=s) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                    <i class="fas fa-eye me-1"></i> {{ _('View') }} /page/{{ s }}
+                                </a>
+                                <button type="submit" class="btn btn-success fw-bold px-4">
+                                    <i class="fas fa-save me-1"></i> {{ _('Save') }} {{ s|title }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

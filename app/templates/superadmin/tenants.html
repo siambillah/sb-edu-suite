@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Tenants') }} - {{ _('SuperAdmin') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-building text-primary me-2"></i>{{ _('SuperAdmin') }} &mdash; {{ _('Tenants') }}</h3>
+        <p class="text-muted mb-0">{{ _('Create and manage multi-school SaaS tenants, modular plans, isolated databases, and backups.') }}</p>
+    </div>
+    {% if module_enabled('multi_branch') %}
+    <a href="{{ url_for('superadmin.branches') }}" class="btn btn-outline-primary btn-sm">
+        <i class="fas fa-code-branch me-1"></i>{{ _('Branches') }}
+    </a>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <!-- Create Tenant Form -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>{{ _('Create New School Tenant') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('superadmin.tenants') }}" data-pricing-scope="create">
+                    <input type="hidden" name="modules_submitted" value="1">
+                    <input type="hidden" name="rate_override_present" value="1">
+                    <input type="hidden" name="enabled_modules" value="core">
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('School Name') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g. Dhaka Model Academy">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Subdomain Slug') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="slug" class="form-control form-control-sm" required placeholder="e.g. dhaka">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Plan') }}</label>
+                            <select name="plan" class="form-select form-select-sm js-plan-select">
+                                {% for p in ['STARTER', 'STANDARD', 'PRO', 'ENTERPRISE', 'CUSTOM', 'TRIAL', 'LIFETIME'] %}
+                                <option value="{{ p }}" {{ 'selected' if p == 'PRO' else '' }}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Custom Domain (Optional)') }}</label>
+                        <input type="text" name="custom_domain" class="form-control form-control-sm" placeholder="e.g. www.dhakamodel.edu.bd">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Expires At') }}</label>
+                            <input type="date" name="expires_at" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Max Students') }}</label>
+                            <input type="number" name="max_students" class="form-control form-control-sm" placeholder="500">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                        <input type="text" name="contact_phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                    </div>
+
+                    <!-- Modular Add-ons & Monthly Rate -->
+                    <div class="border rounded p-2 mb-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-primary"><i class="fas fa-cubes me-1"></i>{{ _('Modules & Pricing') }}</span>
+                            <span class="badge bg-primary js-rate-preview">৳3,500/mo</span>
+                        </div>
+                        <div class="row g-1 mb-2">
+                            {% set default_pro = plan_presets.get('PRO', {}).get('modules', []) %}
+                            {% for mkey, mod in all_modules_meta.items() %}
+                            <div class="col-12">
+                                <div class="d-flex align-items-center justify-content-between bg-white border rounded px-2 py-1">
+                                    <div class="form-check mb-0">
+                                        {% if mod.always_on %}
+                                        <input class="form-check-input js-module-check" type="checkbox" checked disabled data-mod-key="{{ mkey }}" id="createMod_{{ mkey }}">
+                                        {% else %}
+                                        <input class="form-check-input js-module-check" type="checkbox" name="enabled_modules" value="{{ mkey }}" data-mod-key="{{ mkey }}" id="createMod_{{ mkey }}" {{ 'checked' if mkey in default_pro else '' }}>
+                                        {% endif %}
+                                        <label class="form-check-label small" for="createMod_{{ mkey }}">
+                                            {{ mod.name_bn if current_lang == 'bn' else mod.name_en }}
+                                            <span class="text-muted">(৳{{ mod.default_rate_bdt }})</span>
+                                        </label>
+                                    </div>
+                                    <input type="number" step="1" min="0" name="rate_{{ mkey }}" class="form-control form-control-sm js-module-rate text-end" style="width: 78px;" placeholder="{{ mod.default_rate_bdt }}" data-mod-key="{{ mkey }}" data-default-rate="{{ mod.default_rate_bdt }}">
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="row g-2 align-items-center pt-1 border-top">
+                            <div class="col-6">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input js-rate-override" type="checkbox" name="rate_override" value="1" id="createRateOverride">
+                                    <label class="form-check-label small fw-semibold" for="createRateOverride">{{ _('Rate Override') }}</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">৳</span>
+                                    <input type="number" step="1" min="0" name="monthly_rate" class="form-control form-control-sm js-monthly-rate" placeholder="3500">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-2">
+                    <div class="small fw-bold text-muted mb-2">{{ _('Initial School Admin Account') }}</div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Admin Name') }}</label>
+                        <input type="text" name="admin_name" class="form-control form-control-sm" placeholder="Principal / Admin">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Username') }}</label>
+                            <input type="text" name="admin_username" class="form-control form-control-sm" placeholder="<slug>_admin">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Password') }}</label>
+                            <input type="text" name="admin_password" class="form-control form-control-sm" value="admin123">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <i class="fas fa-plus me-1"></i>{{ _('Create') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tenant Directory -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-list text-primary me-2"></i>{{ _('Registered Schools') }} ({{ format_num(tenants|length) }})</h6>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('School') }}</th>
+                            <th>{{ _('Domain / DB') }}</th>
+                            <th>{{ _('Plan & Modules') }}</th>
+                            <th>{{ _('Status') }}</th>
+                            <th class="text-end">{{ _('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in tenants %}
+                        {% set st = tenant_stats.get(t.id, {}) %}
+                        {% set enabled_list = st.get('enabled_list', []) %}
+                        {% set rates_dict = st.get('module_rates_dict', {}) %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">{{ t.name }}</div>
+                                <small class="text-muted">
+                                    {{ _('Admin') }}: <code>{{ st.get('admin_username', '-') }}</code> &bull;
+                                    {{ _('Students') }}: {{ format_num(st.get('students', 0)) }} &bull;
+                                    {{ _('Branches') }}: {{ format_num(st.get('branches', 0)) }}
+                                </small>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <span class="badge bg-light text-dark border">{{ t.slug }}</span>
+                                    {% if st.get('is_isolated') %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">{{ _('Isolated DB') }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border">{{ _('Primary DB') }}</span>
+                                    {% endif %}
+                                </div>
+                                {% if t.custom_domain %}
+                                    <div class="small text-primary mt-1">{{ t.custom_domain }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <span class="badge bg-info bg-opacity-10 text-primary">{{ t.plan }}</span>
+                                    <span class="badge bg-primary-subtle text-primary">{{ enabled_list|length }}/9 {{ _('Modules') }}</span>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    <strong>৳{{ '%.0f'|format(t.monthly_rate or 0) }}/mo</strong>
+                                    {% if t.rate_override %}<span class="badge bg-warning text-dark">Override</span>{% endif %}
+                                    {% if t.max_students %} &bull; {{ _('Max') }}: {{ format_num(t.max_students) }}{% endif %}
+                                    {% if t.expires_at %} &bull; {{ _('Exp') }}: {{ format_num(t.expires_at) }}{% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                {% if t.status == 'suspended' %}
+                                    <span class="badge bg-danger">{{ _('Suspended') }}</span>
+                                {% elif t.status == 'trial' %}
+                                    <span class="badge bg-warning text-dark">{{ _('Trial') }}</span>
+                                {% else %}
+                                    <span class="badge bg-success">{{ _('Active') }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="d-flex justify-content-end gap-1 flex-wrap">
+                                    <a href="{{ url_for('superadmin.backup_tenant', id=t.id) }}" class="btn btn-sm btn-outline-secondary" title="Backup (.zip)">
+                                        <i class="fas fa-download me-1"></i>Backup (.zip)
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#editTenant{{ t.id }}" title="Edit Tenant & Modules">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    {% if t.slug != 'default' and t.id != 1 %}
+                                    <form method="POST" action="{{ url_for('superadmin.toggle_tenant_status', id=t.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-outline-success' if t.status == 'suspended' else 'btn-outline-danger' }}">
+                                            {{ _('Activate') if t.status == 'suspended' else _('Suspend') }}
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="collapse bg-light" id="editTenant{{ t.id }}">
+                            <td colspan="5">
+                                <form method="POST" action="{{ url_for('superadmin.update_tenant', id=t.id) }}" class="p-2" data-pricing-scope="edit-{{ t.id }}">
+                                    <input type="hidden" name="modules_submitted" value="1">
+                                    <input type="hidden" name="rate_override_present" value="1">
+                                    <input type="hidden" name="enabled_modules" value="core">
+
+                                    <div class="row g-2 align-items-end mb-2">
+                                        <div class="col-md-3">
+                                            <label class="form-label small fw-semibold mb-1">{{ _('School Name') }}</label>
+                                            <input type="text" name="name" class="form-control form-control-sm" value="{{ t.name }}">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small fw-semibold mb-1">{{ _('Plan') }}</label>
+                                            <select name="plan" class="form-select form-select-sm js-plan-select">
+                                                {% for p in ['STARTER', 'STANDARD', 'PRO', 'ENTERPRISE', 'CUSTOM', 'TRIAL', 'LIFETIME'] %}
+                                                <option value="{{ p }}" {{ 'selected' if t.plan == p else '' }}>{{ p }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small fw-semibold mb-1">{{ _('Custom Domain') }}</label>
+                                            <input type="text" name="custom_domain" class="form-control form-control-sm" value="{{ t.custom_domain or '' }}">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small fw-semibold mb-1">{{ _('Expires At') }}</label>
+                                            <input type="date" name="expires_at" class="form-control form-control-sm" value="{{ t.expires_at or '' }}">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small fw-semibold mb-1">{{ _('Max Students') }}</label>
+                                            <input type="number" name="max_students" class="form-control form-control-sm" value="{{ t.max_students or '' }}">
+                                        </div>
+                                    </div>
+
+                                    <div class="border rounded bg-white p-2 mb-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="small fw-bold text-primary">{{ _('Enabled Modules & Custom Rates') }}</span>
+                                            <span class="badge bg-primary js-rate-preview">৳{{ '%.0f'|format(t.monthly_rate or 0) }}/mo</span>
+                                        </div>
+                                        <div class="row g-1">
+                                            {% for mkey, mod in all_modules_meta.items() %}
+                                            <div class="col-md-4 col-sm-6">
+                                                <div class="d-flex align-items-center justify-content-between border rounded px-2 py-1">
+                                                    <div class="form-check mb-0">
+                                                        {% if mod.always_on %}
+                                                        <input class="form-check-input js-module-check" type="checkbox" checked disabled data-mod-key="{{ mkey }}" id="editMod_{{ t.id }}_{{ mkey }}">
+                                                        {% else %}
+                                                        <input class="form-check-input js-module-check" type="checkbox" name="enabled_modules" value="{{ mkey }}" data-mod-key="{{ mkey }}" id="editMod_{{ t.id }}_{{ mkey }}" {{ 'checked' if mkey in enabled_list else '' }}>
+                                                        {% endif %}
+                                                        <label class="form-check-label small" for="editMod_{{ t.id }}_{{ mkey }}">
+                                                            {{ mod.name_bn if current_lang == 'bn' else mod.name_en }}
+                                                        </label>
+                                                    </div>
+                                                    <input type="number" step="1" min="0" name="rate_{{ mkey }}" class="form-control form-control-sm js-module-rate text-end" style="width: 68px;" value="{{ rates_dict.get(mkey, '') }}" placeholder="{{ mod.default_rate_bdt }}" data-mod-key="{{ mkey }}" data-default-rate="{{ mod.default_rate_bdt }}">
+                                                </div>
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-md-3">
+                                            <div class="form-check mb-0">
+                                                <input class="form-check-input js-rate-override" type="checkbox" name="rate_override" value="1" id="editRateOverride_{{ t.id }}" {{ 'checked' if t.rate_override else '' }}>
+                                                <label class="form-check-label small fw-semibold" for="editRateOverride_{{ t.id }}">{{ _('Rate Override') }}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="input-group input-group-sm">
+                                                <span class="input-group-text">৳</span>
+                                                <input type="number" step="1" min="0" name="monthly_rate" class="form-control form-control-sm js-monthly-rate" value="{{ '%.0f'|format(t.monthly_rate) if t.monthly_rate is not none else '' }}" placeholder="Auto">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <input type="text" name="contact_phone" class="form-control form-control-sm" value="{{ t.contact_phone or '' }}" placeholder="{{ _('Phone') }}">
+                                        </div>
+                                        <div class="col-md-3 text-end">
+                                            <button type="submit" class="btn btn-sm btn-primary w-100">{{ _('Update') }}</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const MODULES_META = {{ modules_json | safe }};
+    const PLAN_PRESETS = {{ presets_json | safe }};
+
+    function recalcScope(scopeEl, preserveInitial) {
+        if (!scopeEl) return;
+        const planSelect = scopeEl.querySelector('.js-plan-select');
+        const plan = planSelect ? (planSelect.value || 'CUSTOM').toUpperCase() : 'CUSTOM';
+        const checks = scopeEl.querySelectorAll('.js-module-check');
+        const rateInputs = {};
+        scopeEl.querySelectorAll('.js-module-rate').forEach(function (inp) {
+            rateInputs[inp.getAttribute('data-mod-key')] = inp;
+        });
+
+        const checkedKeys = [];
+        let sumTotal = 0;
+        let hasCustomForActive = false;
+        checks.forEach(function (chk) {
+            if (!chk.checked) return;
+            const key = chk.getAttribute('data-mod-key');
+            checkedKeys.push(key);
+            const inp = rateInputs[key];
+            if (inp) {
+                const customVal = inp.value.trim();
+                const defVal = parseFloat(inp.getAttribute('data-default-rate') || '0');
+                const num = customVal !== '' ? parseFloat(customVal) : defVal;
+                if (Number.isFinite(num) && num >= 0) {
+                    sumTotal += num;
+                    if (customVal !== '' && num !== defVal) {
+                        hasCustomForActive = true;
+                    }
+                }
+            }
+        });
+
+        let total = sumTotal;
+        if ((plan === 'TRIAL' || plan === 'LIFETIME') && !hasCustomForActive) {
+            total = 0;
+        } else if (['STARTER', 'STANDARD', 'PRO', 'ENTERPRISE'].indexOf(plan) !== -1 && !hasCustomForActive) {
+            const preset = PLAN_PRESETS[plan];
+            if (preset && Array.isArray(preset.modules) && preset.monthly_rate_bdt !== null && preset.monthly_rate_bdt !== undefined) {
+                const pSet = preset.modules.slice().sort().join(',');
+                const cSet = checkedKeys.slice().sort().join(',');
+                if (pSet === cSet) {
+                    total = parseFloat(preset.monthly_rate_bdt);
+                }
+            }
+        }
+
+        const overrideChk = scopeEl.querySelector('.js-rate-override');
+        const monthlyInp = scopeEl.querySelector('.js-monthly-rate');
+        const preview = scopeEl.querySelector('.js-rate-preview');
+
+        let displayTotal = total;
+        if (overrideChk && overrideChk.checked && monthlyInp && monthlyInp.value.trim() !== '') {
+            const ov = parseFloat(monthlyInp.value);
+            if (Number.isFinite(ov) && ov >= 0) displayTotal = ov;
+        } else if (preserveInitial && monthlyInp && monthlyInp.value.trim() !== '') {
+            const existingVal = parseFloat(monthlyInp.value);
+            if (Number.isFinite(existingVal) && existingVal >= 0) displayTotal = existingVal;
+        } else if (monthlyInp && (!overrideChk || !overrideChk.checked)) {
+            monthlyInp.value = Math.round(total);
+        }
+        if (preview) {
+            preview.textContent = '৳' + Math.round(displayTotal).toLocaleString('en-US') + '/mo';
+        }
+    }
+
+    document.querySelectorAll('[data-pricing-scope]').forEach(function (scopeEl) {
+        const planSelect = scopeEl.querySelector('.js-plan-select');
+        if (planSelect) {
+            planSelect.addEventListener('change', function () {
+                const plan = (planSelect.value || '').toUpperCase();
+                let targetMods = null;
+                if (PLAN_PRESETS[plan] && Array.isArray(PLAN_PRESETS[plan].modules)) {
+                    targetMods = PLAN_PRESETS[plan].modules;
+                } else if (plan === 'TRIAL' || plan === 'LIFETIME') {
+                    targetMods = MODULES_META.map(function (m) { return m.key; });
+                }
+                if (targetMods) {
+                    scopeEl.querySelectorAll('.js-module-check').forEach(function (chk) {
+                        const key = chk.getAttribute('data-mod-key');
+                        if (key === 'core') {
+                            chk.checked = true;
+                        } else {
+                            chk.checked = targetMods.indexOf(key) !== -1;
+                        }
+                    });
+                }
+                recalcScope(scopeEl, false);
+            });
+        }
+
+        scopeEl.querySelectorAll('.js-module-check').forEach(function (chk) {
+            chk.addEventListener('change', function () {
+                if (planSelect && planSelect.value !== 'CUSTOM') {
+                    planSelect.value = 'CUSTOM';
+                }
+                recalcScope(scopeEl, false);
+            });
+        });
+
+        scopeEl.querySelectorAll('.js-module-rate, .js-rate-override, .js-monthly-rate').forEach(function (inp) {
+            inp.addEventListener('input', function () { recalcScope(scopeEl, false); });
+            inp.addEventListener('change', function () { recalcScope(scopeEl, false); });
+        });
+
+        recalcScope(scopeEl, true);
+    });
+})();
+</script>
+{% endblock %}

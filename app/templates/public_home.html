@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Results') }} - {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Management System' }}</title>
+    <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}">
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <style>
+        body { background-color: #e9ecef; }
+        .search-box { max-width: 500px; margin: 50px auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-top: 5px solid #0d6efd; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="search-box">
+        <div class="text-center mb-4">
+            <i class="fas fa-graduation-cap fa-3x text-primary mb-3"></i>
+            <h4 class="fw-bold text-dark mb-1">{{ system_settings.school_name if system_settings and system_settings.school_name else 'Academic Result Portal' }}</h4>
+            <p class="text-muted small mb-0">Search your examination result by Student ID or Roll</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} text-center fw-bold">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if results_published is defined and not results_published %}
+        <div class="alert alert-warning border-0 shadow-sm text-center py-3 mb-3">
+            <i class="fas fa-lock fa-2x mb-2 text-warning d-block"></i>
+            <h6 class="fw-bold mb-1">ফলাফল এখনো প্রকাশিত হয়নি</h6>
+            <small class="text-muted">Results are currently being finalized by the school administration. Please check back later.</small>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('main.public_home') }}">
+            <div class="mb-3">
+                <label class="form-label fw-bold">Select Class</label>
+                <select name="class_id" class="form-select bg-light">
+                    <option value="">Auto-detect by Student ID (or select Class)...</option>
+                    {% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-bold">Select Exam <span class="text-danger">*</span></label>
+                <select name="exam_id" class="form-select bg-light" required>
+                    {% for e in exams %}<option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>{% endfor %}
+                    <option value="annual" class="fw-bold text-success">★ Final / Annual Result (25% + 25% + 50%)</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-bold">Unique Student ID or Class Roll <span class="text-danger">*</span></label>
+                <input type="text" name="roll_number" class="form-control bg-light fw-bold" placeholder="e.g. 20251001 or 01" required>
+                <small class="text-muted">স্টুডেন্ট আইডি (যেমন: 20251001) অথবা ক্লাস রোল (যেমন: 01) দিন</small>
+            </div>
+            <div class="mb-4">
+                <label class="form-label fw-bold text-danger">Security PIN (Phone Number - Optional if not set)</label>
+                <input type="text" name="phone" class="form-control border-danger bg-light" placeholder="Enter guardian's phone if registered">
+                <small class="text-muted">ভর্তির সময় ফোন নম্বর দেওয়া থাকলে সেটি দিন</small>
+            </div>
+            
+            <button type="submit" class="btn btn-primary w-100 fw-bold fs-5 shadow-sm py-2"><i class="fas fa-search me-2"></i> {{ _('Search') }} {{ _('Results') }}</button>
+        </form>
+        
+        <div class="text-center mt-4 border-top pt-3">
+            <a href="{{ url_for('main.login') }}" class="text-decoration-none text-muted small d-block mb-2"><i class="fas fa-lock me-1"></i> {{ _('Login') }}</a>
+            <small class="text-muted">Developed by <a href="https://github.com/siambillah" target="_blank" class="text-primary fw-semibold text-decoration-none"><i class="fab fa-github me-1"></i>Siam Billah</a></small>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

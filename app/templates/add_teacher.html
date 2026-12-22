@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Manage Teachers & Subject Permissions - School Result System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom">
+    <h1 class="h2 text-primary"><i class="fas fa-chalkboard-teacher me-2"></i>Manage Teachers & Subject Permissions</h1>
+</div>
+
+<div class="row">
+    <!-- Left Column: Add Teacher + Assign Subjects -->
+    <div class="col-md-5 mb-4">
+        <!-- 1. Teacher Add Form -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-primary text-white fw-bold">
+                <i class="fas fa-user-plus me-2"></i> নতুন শিক্ষক একাউন্ট তৈরি করুন
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.add_teacher') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">শিক্ষকের পুরো নাম</label>
+                        <input type="text" name="name" class="form-control" placeholder="যেমন: Md. Hasanur Rahman" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">ইউজারনেম (লগইন করার জন্য)</label>
+                        <input type="text" name="username" class="form-control" placeholder="যেমন: hasan_math" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">পাসওয়ার্ড</label>
+                        <input type="password" name="password" class="form-control" placeholder="একটি শক্ত পাসওয়ার্ড দিন" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        <i class="fas fa-save me-1"></i> একাউন্ট তৈরি করুন
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. Subject Assignment Form -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-success text-white fw-bold">
+                <i class="fas fa-book-reader me-2"></i> শিক্ষককে ক্লাস ও বিষয় নির্ধারণ করে দিন (Permission)
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.assign_teacher_subject') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">শিক্ষক নির্বাচন করুন *</label>
+                        <select name="user_id" class="form-select border-success" required>
+                            <option value="">শিক্ষক সিলেক্ট করুন...</option>
+                            {% for t in teachers %}
+                                <option value="{{ t.id }}">{{ t.name }} ({{ t.username }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">ক্লাস নির্বাচন করুন *</label>
+                        <select name="class_id" id="assignClassSelect" class="form-select border-success" onchange="filterAssignSubjects()" required>
+                            <option value="">ক্লাস সিলেক্ট করুন...</option>
+                            {% for c in classes %}
+                                <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">বিষয়সমূহ টিক দিন *</label>
+                        <div class="border rounded p-2 bg-light" style="max-height: 180px; overflow-y: auto;" id="subjectCheckboxes">
+                            {% for sub in subjects %}
+                            <div class="form-check sub-item" data-class="{{ sub.class_id }}" style="display: none;">
+                                <input class="form-check-input" type="checkbox" name="subject_ids" value="{{ sub.id }}" id="subCheck{{ sub.id }}">
+                                <label class="form-check-label fw-semibold" for="subCheck{{ sub.id }}">
+                                    {{ sub.name }} <small class="text-muted">({{ sub.full_marks }} Marks)</small>
+                                </label>
+                            </div>
+                            {% endfor %}
+                            <div id="noClassSelectedMsg" class="text-muted small py-2 text-center">প্রথমে উপরে একটি ক্লাস সিলেক্ট করুন</div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100 fw-bold">
+                        <i class="fas fa-check-circle me-1"></i> বিষয় অ্যাসাইন করুন
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Teacher List & Assigned Subjects -->
+    <div class="col-md-7">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white fw-bold">
+                <i class="fas fa-chalkboard-teacher me-2"></i> শিক্ষকদের তালিকা ও নির্ধারিত বিষয়সমূহ
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>শিক্ষকের নাম ও ইউজারনেম</th>
+                                <th>নির্ধারিত ক্লাস ও বিষয়সমূহ</th>
+                                <th class="text-end pe-3">অ্যাকশন</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for teacher in teachers %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>
+                                    <div class="fw-bold"><i class="fas fa-user-circle text-secondary me-1"></i> {{ teacher.name }}</div>
+                                    <span class="badge bg-info text-dark font-monospace">{{ teacher.username }}</span>
+                                </td>
+                                <td>
+                                    {% set t_assigns = teacher.assigned_subjects %}
+                                    {% if t_assigns %}
+                                        <div class="d-flex flex-wrap gap-1">
+                                            {% for a in t_assigns %}
+                                                <span class="badge bg-light text-dark border border-secondary d-inline-flex align-items-center">
+                                                    <strong>{{ a.class_level.name if a.class_level else '' }}:</strong>&nbsp;{{ a.subject.name if a.subject else '' }}
+                                                    <form method="POST" action="{{ url_for('main.delete_teacher_assignment', id=a.id) }}" class="d-inline ms-2">
+                                                        <button type="submit" class="btn btn-link p-0 text-danger text-decoration-none lh-1" title="Remove">
+                                                            <i class="fas fa-times"></i>
+                                                        </button>
+                                                    </form>
+                                                </span>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <span class="badge bg-secondary">সব বিষয় উন্মুক্ত (কোনো সীমাবদ্ধতা দেওয়া হয়নি)</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    <form method="POST" action="{{ url_for('main.delete_teacher', id=teacher.id) }}" class="d-inline" onsubmit="return confirm('আপনি কি নিশ্চিতভাবে এই শিক্ষক একাউন্ট মুছে ফেলতে চান?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">এখনো কোনো শিক্ষকের একাউন্ট তৈরি করা হয়নি।</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-light small text-muted">
+                <i class="fas fa-shield-alt text-success me-1"></i> কোনো শিক্ষককে নির্দিষ্ট বিষয় অ্যাসাইন করে দিলে তিনি লগইন করে শুধুমাত্র সেই ক্লাস ও বিষয়েই নম্বর এন্ট্রি করতে পারবেন।
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterAssignSubjects() {
+    const classId = document.getElementById('assignClassSelect').value;
+    const items = document.querySelectorAll('.sub-item');
+    const msg = document.getElementById('noClassSelectedMsg');
+    msg.style.display = classId ? 'none' : 'block';
+    items.forEach(item => {
+        const cb = item.querySelector('input[type="checkbox"]');
+        if (item.getAttribute('data-class') === classId) {
+            item.style.display = 'block';
+        } else {
+            item.style.display = 'none';
+            if (cb) cb.checked = false;
+        }
+    });
+}
+</script>
+{% endblock %}

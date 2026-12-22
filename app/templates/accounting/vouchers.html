@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Vouchers') }} - {{ _('Accounting') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-4 border-bottom">
+    <div>
+        <h1 class="h3 fw-bold text-dark mb-0">
+            <i class="fas fa-file-invoice-dollar me-2 text-primary"></i>{{ _('Accounting') }} &mdash; {{ _('Vouchers') }}
+        </h1>
+        <small class="text-muted">{{ _('Credit & Debit Voucher Management') }}</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-primary btn-sm fw-semibold">
+            <i class="fas fa-receipt me-1"></i>{{ _('Vouchers') }}
+        </a>
+        <a href="{{ url_for('accounting.heads') }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+            <i class="fas fa-tags me-1"></i>{{ _('Account Heads') }}
+        </a>
+        <a href="{{ url_for('accounting.cashbook') }}" class="btn btn-outline-info btn-sm fw-semibold">
+            <i class="fas fa-book-open me-1"></i>{{ _('Cashbook') }}
+        </a>
+        <a href="{{ url_for('accounting.ledger') }}" class="btn btn-outline-success btn-sm fw-semibold">
+            <i class="fas fa-balance-scale me-1"></i>{{ _('Ledger') }}
+        </a>
+        <a href="{{ url_for('accounting.profit_loss') }}" class="btn btn-outline-dark btn-sm fw-semibold">
+            <i class="fas fa-chart-pie me-1"></i>{{ _('Profit & Loss') }}
+        </a>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card sb-stat-card border-start border-4 border-success">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold">{{ _('Income') }} ({{ _('Credit Voucher') }})</div>
+                    <div class="h4 fw-bold text-success mb-0">{{ format_currency(total_credit) }}</div>
+                </div>
+                <div class="sb-stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="fas fa-arrow-down"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sb-stat-card border-start border-4 border-danger">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold">{{ _('Expense') }} ({{ _('Debit Voucher') }})</div>
+                    <div class="h4 fw-bold text-danger mb-0">{{ format_currency(total_debit) }}</div>
+                </div>
+                <div class="sb-stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="fas fa-arrow-up"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sb-stat-card border-start border-4 border-primary">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold">{{ _('Net Surplus') }}</div>
+                    <div class="h4 fw-bold {{ 'text-primary' if net_balance >= 0 else 'text-danger' }} mb-0">
+                        {{ format_currency(net_balance) }}
+                    </div>
+                </div>
+                <div class="sb-stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="fas fa-wallet"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Manual Voucher Form -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fas fa-plus-circle me-2 text-primary"></i>{{ _('Create') }} {{ _('Vouchers') }}
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('accounting.vouchers') }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ _('Status') }} / Type</label>
+                        <select name="voucher_type" id="voucherTypeSelect" class="form-select" required onchange="filterHeadOptions()">
+                            <option value="credit">{{ _('Credit Voucher') }}</option>
+                            <option value="debit">{{ _('Debit Voucher') }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ _('Account Heads') }}</label>
+                        <select name="head_id" id="voucherHeadSelect" class="form-select" required>
+                            {% for h in active_heads %}
+                                <option value="{{ h.id }}" data-head-type="{{ h.type }}">
+                                    {% if current_lang == 'bn' and h.name_bn %}{{ h.name_bn }} ({{ h.name }}){% else %}{{ h.name }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% if not current_branch and available_branches %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ _('Branch') }}</label>
+                        <select name="branch_id" class="form-select">
+                            {% for b in available_branches %}
+                                <option value="{{ b.id }}">{{ b.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Amount') }} (৳)</label>
+                            <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required placeholder="0.00">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Date') }}</label>
+                            <input type="date" name="date" class="form-control" value="{{ today_str }}" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ _('Payment Method') }}</label>
+                        <select name="payment_method" class="form-select">
+                            <option value="Cash">{{ _('Cash') }}</option>
+                            <option value="Bank">{{ _('Bank') }}</option>
+                            <option value="bKash">{{ _('bKash') }}</option>
+                            <option value="Nagad">{{ _('Nagad') }}</option>
+                            <option value="Rocket">{{ _('Rocket') }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Party / Payer / Payee</label>
+                        <input type="text" name="party_name" class="form-control" maxlength="120" placeholder="Name or organization">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Description / Particulars</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Voucher details..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        <i class="fas fa-save me-1"></i>{{ _('Save') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & Voucher List -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('accounting.vouchers') }}" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold mb-1">From {{ _('Date') }}</label>
+                        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold mb-1">To {{ _('Date') }}</label>
+                        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold mb-1">Type</label>
+                        <select name="voucher_type" class="form-select form-select-sm">
+                            <option value="">All</option>
+                            <option value="credit" {{ 'selected' if filter_type == 'credit' else '' }}>{{ _('Income') }} (CR)</option>
+                            <option value="debit" {{ 'selected' if filter_type == 'debit' else '' }}>{{ _('Expense') }} (DR)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Account Heads') }}</label>
+                        <select name="head_id" class="form-select form-select-sm">
+                            <option value="">All Heads</option>
+                            {% for h in heads %}
+                                <option value="{{ h.id }}" {{ 'selected' if filter_head_id == h.id else '' }}>
+                                    {% if current_lang == 'bn' and h.name_bn %}{{ h.name_bn }}{% else %}{{ h.name }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <input type="text" name="q" class="form-control form-control-sm" placeholder="{{ _('Search') }} {{ _('Voucher No') }} / Party..." value="{{ filter_q }}">
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary flex-grow-1 fw-semibold">
+                            <i class="fas fa-filter me-1"></i>{{ _('Filter') }}
+                        </button>
+                        <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-sm btn-outline-secondary">
+                            {{ _('Reset') }}
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <span class="fw-bold"><i class="fas fa-list me-2 text-primary"></i>{{ _('Vouchers') }} ({{ format_num(vouchers|length) }})</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Voucher No') }}</th>
+                            <th>{{ _('Date') }}</th>
+                            <th>{{ _('Account Heads') }}</th>
+                            <th>Party</th>
+                            <th class="text-end">{{ _('Amount') }}</th>
+                            <th class="text-end">{{ _('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in vouchers %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('accounting.voucher_print', id=v.id) }}" class="fw-bold font-monospace text-decoration-none">
+                                    {{ format_num(v.voucher_no) }}
+                                </a>
+                                <div>
+                                    {% if v.voucher_type == 'credit' %}
+                                        <span class="badge bg-success bg-opacity-10 text-success">CREDIT</span>
+                                    {% else %}
+                                        <span class="badge bg-danger bg-opacity-10 text-danger">DEBIT</span>
+                                    {% endif %}
+                                    <span class="badge bg-light text-dark border">{{ v.ref_type or 'Manual' }}</span>
+                                </div>
+                            </td>
+                            <td class="text-nowrap">{{ format_num(v.date) }}</td>
+                            <td>
+                                <div class="fw-semibold">
+                                    {% if v.head %}
+                                        {{ v.head.name_bn if (current_lang == 'bn' and v.head.name_bn) else v.head.name }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </div>
+                                <small class="text-muted">{{ v.payment_method }}</small>
+                            </td>
+                            <td>
+                                <div>{{ v.party_name or '-' }}</div>
+                                {% if v.description %}<small class="text-muted d-block text-truncate" style="max-width: 180px;">{{ v.description }}</small>{% endif %}
+                            </td>
+                            <td class="text-end fw-bold {{ 'text-success' if v.voucher_type == 'credit' else 'text-danger' }}">
+                                {{ format_currency(v.amount) }}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ url_for('accounting.voucher_print', id=v.id) }}" class="btn btn-sm btn-outline-primary" title="{{ _('Print') }}">
+                                    <i class="fas fa-print"></i>
+                                </a>
+                                <form method="POST" action="{{ url_for('accounting.delete_voucher', id=v.id) }}" class="d-inline" onsubmit="return confirm('Delete voucher {{ v.voucher_no }}?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ _('Delete') }}">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No vouchers found for the selected criteria.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function filterHeadOptions() {
+    var typeSel = document.getElementById('voucherTypeSelect');
+    var headSel = document.getElementById('voucherHeadSelect');
+    if (!typeSel || !headSel) return;
+    var expected = typeSel.value === 'credit' ? 'income' : 'expense';
+    var firstValid = null;
+    Array.from(headSel.options).forEach(function (opt) {
+        var match = opt.getAttribute('data-head-type') === expected;
+        opt.hidden = !match;
+        opt.disabled = !match;
+        if (match && firstValid === null) firstValid = opt.value;
+    });
+    if (firstValid !== null) {
+        var curOpt = headSel.options[headSel.selectedIndex];
+        if (!curOpt || curOpt.disabled) {
+            headSel.value = firstValid;
+        }
+    }
+}
+document.addEventListener('DOMContentLoaded', filterHeadOptions);
+</script>
+{% endblock %}

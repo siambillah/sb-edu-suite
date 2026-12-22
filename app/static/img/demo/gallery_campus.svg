@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Campus View">
+  <rect width="800" height="500" fill="#e0f2fe"/>
+  <rect y="360" width="800" height="140" fill="#10b981"/>
+  <rect x="140" y="150" width="520" height="210" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="125" y="135" width="550" height="22" rx="6" fill="#1e3a8a"/>
+  <rect x="355" y="250" width="90" height="110" rx="45" fill="#1d4ed8"/>
+  <g fill="#38bdf8">
+    <rect x="180" y="185" width="55" height="45" rx="4"/>
+    <rect x="255" y="185" width="55" height="45" rx="4"/>
+    <rect x="490" y="185" width="55" height="45" rx="4"/>
+    <rect x="565" y="185" width="55" height="45" rx="4"/>
+  </g>
+  <text x="400" y="445" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle">Green Campus &amp; Academic Building</text>
+</svg>

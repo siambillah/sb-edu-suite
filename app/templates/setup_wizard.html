@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}First-Time School Setup Wizard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-dark text-white py-4 text-center">
+                <i class="fas fa-magic fa-2x text-warning mb-2"></i>
+                <h3 class="fw-bold mb-1">Welcome to SB EduSuite — School Setup Wizard</h3>
+                <p class="text-white-50 mb-0 small">নতুন প্রতিষ্ঠানের জন্য মাত্র ১ মিনিটে সফটওয়্যারটি প্রস্তুত করুন</p>
+            </div>
+            <div class="card-body p-4 p-md-5">
+                <form method="POST" action="{{ url_for('operations.setup_wizard') }}" enctype="multipart/form-data">
+                    <!-- Step 1: School Identity -->
+                    <h5 class="fw-bold text-primary border-bottom pb-2 mb-3">
+                        <span class="badge bg-primary rounded-circle me-2">1</span> Institution Details &amp; Branding
+                    </h5>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">School / Madrasah Name *</label>
+                            <input type="text" name="school_name" class="form-control" value="{{ setting.school_name if setting else '' }}" required placeholder="e.g. Ideal Model School">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">School Address *</label>
+                            <input type="text" name="school_address" class="form-control" value="{{ setting.school_address if setting else '' }}" required placeholder="e.g. Mirpur, Dhaka">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold small">Session</label>
+                            <input type="text" name="active_session" class="form-control fw-bold" value="{{ setting.active_session if setting and setting.active_session else '2026' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">School Logo (Optional PNG/JPG)</label>
+                            <input type="file" name="school_logo" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Headmaster Signature (Optional PNG)</label>
+                            <input type="file" name="principal_signature" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg">
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Admin Password -->
+                    <h5 class="fw-bold text-primary border-bottom pb-2 mb-3">
+                        <span class="badge bg-primary rounded-circle me-2">2</span> Security — Update Admin Password (Optional)
+                    </h5>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">New Admin Password (leave blank to keep current)</label>
+                            <input type="password" name="new_password" class="form-control form-control-sm" placeholder="Enter strong password...">
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="small text-muted">
+                                <i class="fas fa-key text-warning me-1"></i>
+                                Machine ID: <strong class="font-monospace text-dark">{{ license_info.machine_id }}</strong>
+                                ({% if license_info.licensed %}<span class="text-success fw-bold">Licensed</span>{% else %}<span class="text-warning fw-bold">Trial: {{ license_info.days_left }}d left</span>{% endif %})
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Starting Data Mode -->
+                    <h5 class="fw-bold text-primary border-bottom pb-2 mb-3">
+                        <span class="badge bg-primary rounded-circle me-2">3</span> Choose Starting Mode
+                    </h5>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="card p-3 h-100 border-2 border-primary cursor-pointer">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="start_mode" value="fresh" checked>
+                                    <span class="fw-bold text-primary d-block">🚀 Fresh School Setup (Recommended)</span>
+                                    <small class="text-muted">কোনো পুরোনো স্টুডেন্ট ছাড়া পরিষ্কার ডাটাবেজ (Play–Class 5 ও ৩টি সেমিস্টার রেডি থাকবে)।</small>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="card p-3 h-100 border-2 border-success cursor-pointer">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="start_mode" value="demo">
+                                    <span class="fw-bold text-success d-block">🎓 Load 1-Year Demo Data</span>
+                                    <small class="text-muted">৩৫ জন ডেমো শিক্ষার্থী, ৩ সেমিস্টারের মার্কস, হাজিরা ও ফি রসিদসহ পূর্ণাঙ্গ ডেমো দেখুন।</small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg fw-bold shadow-sm">
+                            <i class="fas fa-check-circle me-2"></i> Complete Setup &amp; Open Dashboard
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

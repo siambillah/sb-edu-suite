@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Tabulation Sheet{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom d-print-none">
+    <h1 class="h2 text-primary"><i class="fas fa-table me-2"></i>Semester Assessment Tabulation Sheet</h1>
+    {% if results %}
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('reports.export_excel', type='term', class_id=selected_class, section_id=selected_section, exam_id=selected_exam) }}" class="btn btn-success fw-bold shadow-sm">
+            <i class="fas fa-file-excel me-1"></i> Export Excel (.xlsx)
+        </a>
+        <a href="{{ url_for('reports.bulk_marksheets', class_id=selected_class, section_id=selected_section, exam_id=selected_exam, mode='term') }}" class="btn btn-primary fw-bold shadow-sm">
+            <i class="fas fa-layer-group me-1"></i> Bulk Marksheets
+        </a>
+        <div class="btn-group btn-group-sm" role="group" title="Page Orientation">
+            <button type="button" id="btnOriPortrait" class="btn btn-outline-secondary" onclick="setPrintOrientation('portrait')"><i class="fas fa-file me-1"></i>Portrait</button>
+            <button type="button" id="btnOriLandscape" class="btn btn-outline-secondary active" onclick="setPrintOrientation('landscape')"><i class="fas fa-file-alt me-1"></i>Landscape</button>
+        </div>
+        <button onclick="downloadElementAsPdf('.card.shadow-sm:last-of-type', 'Tabulation_Sheet.pdf', window._sbPrintOrientation || 'landscape')" class="btn btn-primary fw-bold shadow-sm">
+            <i class="fas fa-file-pdf me-1"></i> Download PDF
+        </button>
+        <button onclick="window.print()" class="btn btn-outline-dark fw-bold shadow-sm">
+            <i class="fas fa-print me-1"></i> Print Sheet
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- UNIFIED TAB NAVIGATION -->
+<ul class="nav nav-tabs fw-bold mb-4 d-print-none" style="border-bottom: 2px solid #dee2e6;">
+    <li class="nav-item">
+        <a class="nav-link {% if request.endpoint == 'reports.tabulation_sheet' %}active text-primary border-primary border-bottom-0 bg-white{% else %}text-secondary{% endif %}" 
+           href="{{ url_for('reports.tabulation_sheet', class_id=selected_class, section_id=selected_section, exam_id=selected_exam) }}">
+            <i class="fas fa-table me-1"></i> Term Result
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if request.endpoint == 'reports.monthly_tabulation_sheet' %}active text-info border-info border-bottom-0 bg-white{% else %}text-secondary{% endif %}" 
+           href="{{ url_for('reports.monthly_tabulation_sheet', class_id=selected_class, section_id=selected_section, exam_id=selected_exam) }}">
+            <i class="fas fa-clipboard-list me-1"></i> Monthly Notice
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if request.endpoint == 'reports.annual_tabulation_sheet' %}active text-success border-success border-bottom-0 bg-white{% else %}text-secondary{% endif %}" 
+           href="{{ url_for('reports.annual_tabulation_sheet', class_id=selected_class, section_id=selected_section) }}">
+            <i class="fas fa-award me-1"></i> Annual Result
+        </a>
+    </li>
+</ul>
+
+<!-- FILTER FORM -->
+<div class="card shadow-sm border-0 mb-4 d-print-none rounded-3">
+    <div class="card-body bg-light">
+        <form method="GET" action="{{ url_for('reports.tabulation_sheet') }}" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-bold text-secondary">Class <span class="text-danger">*</span></label>
+                <select name="class_id" id="classSelect" class="form-select border-primary" onchange="filterDropdowns()" required>
+                    <option value="">Select Class...</option>
+                    {% for c in classes %}
+                        <option value="{{ c.id }}" {% if selected_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-secondary">Section (Opt)</label>
+                <select name="section_id" id="sectionSelect" class="form-select border-primary">
+                    <option value="">All/No Section</option>
+                    {% for s in sections %}
+                        <option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold text-secondary">Exam <span class="text-danger">*</span></label>
+                <select name="exam_id" class="form-select border-primary" required>
+                    <option value="">Select Exam...</option>
+                    {% for e in exams %}
+                        <option value="{{ e.id }}" {% if selected_exam|string == e.id|string %}selected{% endif %}>{{ e.name }} ({{ e.year }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-secondary">Order By</label>
+                <select name="sort_by" class="form-select border-primary">
+                    <option value="roll" {% if sort_by == 'roll' %}selected{% endif %}>Roll Order (01, 02...)</option>
+                    <option value="merit" {% if sort_by == 'merit' %}selected{% endif %}>Merit Rank (1st, 2nd...)</option>
+                </select>
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm"><i class="fas fa-cogs me-1"></i> Generate</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- TABULATION RESULT TABLE -->
+{% if results %}
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white border-bottom-2 py-3 text-center">
+        <h3 class="mb-1 fw-bold text-uppercase">{{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}</h3>
+        <h5 class="mb-1 fw-bold text-dark">
+            {% for e in exams if e.id|string == selected_exam|string %}{{ e.name }} Assessment Result - {{ e.year }}{% endfor %}
+        </h5>
+        <p class="text-muted mb-0 fw-bold">
+           Class: {% for c in classes if c.id|string == selected_class|string %}{{ c.name }}{% endfor %}
+           {% if selected_section %} | Section: {% for s in sections if s.id|string == selected_section|string %}{{ s.name }}{% endfor %}{% endif %}
+           | Full Marks: {{ full_marks_total }}
+        </p>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle text-center mb-0" style="font-size: 0.85rem; border-color: #dee2e6;">
+                <thead class="table-dark">
+                    <tr>
+                        <th rowspan="2" class="align-middle" width="4%">Roll</th>
+                        <th rowspan="2" class="align-middle text-start ps-2" width="16%">Student's Name & ID</th>
+                        <th rowspan="2" class="align-middle" width="5%">Full<br>Marks</th>
+                        {% for sub in subjects %}
+                        <th colspan="{{ 3 if sub.has_monthly_exam else 2 }}" class="bg-secondary">{{ sub.name }}</th>
+                        {% endfor %}
+                        <th colspan="4" class="align-middle bg-primary">Result</th>
+                    </tr>
+                    <tr>
+                        {% for sub in subjects %}
+                            {% if sub.has_monthly_exam %}
+                            <th class="bg-light text-dark small">30</th>
+                            <th class="bg-light text-dark small">70</th>
+                            <th class="bg-light text-dark small">GPA</th>
+                            {% else %}
+                            <th class="bg-light text-dark small">{{ sub.full_marks }}</th>
+                            <th class="bg-light text-dark small">GPA</th>
+                            {% endif %}
+                        {% endfor %}
+                        <th class="bg-light text-dark">Total</th>
+                        <th class="bg-light text-dark">CGPA</th>
+                        <th class="bg-light text-dark">Grade</th>
+                        <th class="bg-light text-dark">Rank</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in results %}
+                    <tr class="{% if row.failed_subjects > 0 %}table-danger{% endif %}">
+                        <td class="fw-bold text-primary">{{ row.roll }}</td>
+                        <td class="text-start ps-2">
+                            <div class="fw-bold">{{ row.name }}</div>
+                            <div class="text-muted small font-monospace">ID: {{ row.student_uid }}</div>
+                        </td>
+                        <td class="text-muted">{{ row.full_marks }}</td>
+                        
+                        {% for sub in subjects %}
+                            {% set sub_mark = row.subject_marks.get(sub.name, {}) %}
+                            {% if sub.has_monthly_exam %}
+                                <td>{{ sub_mark.monthly_mark if sub_mark.monthly_mark is defined else '-' }}</td>
+                                <td>{{ sub_mark.semester_mark if sub_mark.semester_mark is defined else '-' }}</td>
+                                <td class="fw-bold {% if sub_mark.is_fail %}text-danger{% endif %}">
+                                    {{ sub_mark.gpa_point if sub_mark.gpa_point is defined else '-' }}
+                                </td>
+                            {% else %}
+                                <td>{{ sub_mark.total_obtained if sub_mark.total_obtained is defined else '-' }}</td>
+                                <td class="fw-bold {% if sub_mark.is_fail %}text-danger{% endif %}">
+                                    {{ sub_mark.gpa_point if sub_mark.gpa_point is defined else '-' }}
+                                </td>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        <td class="fw-bold fs-6">{{ row.total_obtained }}</td>
+                        <td class="fw-bold fs-6 {% if row.final_gpa == 0.0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ "%.2f"|format(row.final_gpa) }}
+                        </td>
+                        <td class="fw-bold {% if row.failed_subjects > 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ row.final_grade }}
+                        </td>
+                        <td class="fw-bold text-dark">{{ row.position }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% elif selected_class %}
+<div class="alert alert-warning text-center fw-bold mt-4 shadow-sm py-4">
+    <i class="fas fa-info-circle fa-2x mb-2 d-block text-warning"></i> 
+    No marks or results found for this selection! Please enter marks first.
+</div>
+{% endif %}
+
+<script>
+    function filterDropdowns() {
+        const classId = document.getElementById('classSelect').value;
+        const sectionSelect = document.getElementById('sectionSelect');
+
+        Array.from(sectionSelect.options).forEach(opt => {
+            if(opt.value === "") return;
+            opt.style.display = (opt.getAttribute('data-class') === classId || !classId) ? 'block' : 'none';
+        });
+        if(!classId) {
+            sectionSelect.value = "";
+        }
+    }
+    window.onload = function() { filterDropdowns(); };
+</script>
+
+<style>
+    @media print {
+        .navbar, .sidebar, .d-print-none { display: none !important; }
+        body { background: white; padding: 0; margin: 0; }
+        .card { border: none !important; box-shadow: none !important; }
+        .table-dark th { background-color: #343a40 !important; color: white !important; -webkit-print-color-adjust: exact; }
+        .bg-secondary { background-color: #6c757d !important; -webkit-print-color-adjust: exact; }
+        .table-danger { background-color: #f8d7da !important; -webkit-print-color-adjust: exact; }
+        .table { width: 100% !important; margin-top: 10px; font-size: 0.75rem !important; }
+        @page { size: landscape; margin: 8mm; }
+    }
+</style>
+{% endblock %}

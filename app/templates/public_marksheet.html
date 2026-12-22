@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <title>Marksheet - {{ student_data.info.name_en }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <script src="{{ url_for('static', filename='vendor/html2pdf/html2pdf.bundle.min.js') }}"></script>
+</head>
+<body class="bg-light pt-4">
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 d-print-none">
+        <a href="/" class="btn btn-secondary fw-bold"><i class="fas fa-arrow-left me-2"></i> Back to Search</a>
+        <div class="d-flex align-items-center gap-2">
+            {% if student_data.is_verified %}
+                <span class="badge bg-success fs-6 py-2 px-3"><i class="fas fa-check-circle me-1"></i> Official Verified Result</span>
+            {% endif %}
+            <button onclick="downloadPublicPdf()" class="btn btn-primary fw-bold shadow-sm"><i class="fas fa-file-pdf me-1"></i> Download PDF</button>
+            <button onclick="window.print()" class="btn btn-dark fw-bold shadow-sm"><i class="fas fa-print me-1"></i> Print</button>
+        </div>
+    </div>
+
+    <!-- MARKSHEET CONTAINER -->
+    <div class="sb-print-frame p-4 mx-auto mb-5 shadow-lg" style="max-width: 900px;">
+        {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
+            <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" alt="">
+        {% endif %}
+        <!-- HEADER WITH LOGO & QR CODE -->
+        <div class="row align-items-center border-bottom border-2 border-dark pb-3 mb-4">
+            <div class="col-2 text-start">
+                {% if system_settings and system_settings.school_logo %}
+                    <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="School Logo" style="max-height: 75px; max-width: 75px; object-fit: contain;">
+                {% else %}
+                    <i class="fas fa-graduation-cap fa-3x text-dark"></i>
+                {% endif %}
+            </div>
+            <div class="col-8 text-center">
+                <h2 class="text-uppercase fw-bolder mb-1">{{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}</h2>
+                <p class="mb-1 fw-bold">{{ system_settings.school_address if system_settings and system_settings.school_address else 'School Address' }}</p>
+                <h4 class="mt-2 text-decoration-underline font-monospace fw-bold mb-0">{{ student_data.exam_name }}</h4>
+            </div>
+            <div class="col-2 text-end">
+                {% if student_data.info.student_uid %}
+                <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=student_data.info.student_uid, _external=True)) }}"
+                     alt="QR Verify" class="border border-dark p-1 bg-white" style="width: 72px; height: 72px;">
+                <div class="small text-muted" style="font-size: 0.65rem;">Verified QR</div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- STUDENT INFO -->
+        <div class="row mb-4">
+            <div class="col-8">
+                <table class="table table-sm table-borderless mb-0 fw-bold">
+                    <tr><td width="35%" class="text-muted">Student Name</td><td>: <span class="fs-5 text-dark">{{ student_data.info.name_en }}</span></td></tr>
+                    <tr><td class="text-muted">Unique Student ID</td><td>: <span class="font-monospace text-success">{{ student_data.info.student_uid or 'N/A' }}</span></td></tr>
+                    <tr><td class="text-muted">Class</td><td>: {{ student_data.class_name }} (Session: {{ student_data.info.session_year or '2025' }})</td></tr>
+                    <tr><td class="text-muted">Class Roll</td><td>: <span class="text-primary">{{ student_data.info.roll_number }}</span></td></tr>
+                    <tr><td class="text-muted">Merit Position</td><td>: <span class="badge bg-dark">{{ student_data.position }}</span></td></tr>
+                    {% if student_data.attendance and student_data.attendance.total_days > 0 %}
+                    <tr><td class="text-muted">Attendance</td><td>: <span class="text-success">{{ student_data.attendance.effective_present }}/{{ student_data.attendance.total_days }} Days ({{ student_data.attendance.percentage }}%)</span></td></tr>
+                    {% endif %}
+                </table>
+            </div>
+            <div class="col-4 text-end">
+                <img src="{{ student_avatar_url(student_data.info) }}" 
+                     class="img-thumbnail border-2 border-dark" style="width: 100px; height: 120px; object-fit: cover;">
+            </div>
+        </div>
+        
+        <!-- MARKS TABLE -->
+        <table class="table table-bordered border-dark text-center align-middle mb-4" style="border-width: 2px;">
+            <thead class="table-light border-dark">
+                <tr>
+                    <th width="30%" class="text-start ps-3">Subject Name</th>
+                    <th>Full Marks</th>
+                    <th>Monthly</th>
+                    <th>Semester</th>
+                    <th>Total</th>
+                    <th>Grade</th>
+                    <th>GPA</th>
+                </tr>
+            </thead>
+            <tbody class="border-dark fw-semibold">
+                {% for row in student_data.results %}
+                <tr>
+                    <td class="text-start ps-3">{{ row.subject_name }}</td>
+                    <td>{{ row.full_marks }}</td>
+                    <td>{{ row.monthly_mark }}</td>
+                    <td>{{ row.semester_mark }}</td>
+                    <td class="fw-bolder">{{ row.total }}</td>
+                    <td class="fw-bold {% if row.is_fail %}text-danger{% endif %}">{{ row.grade }}</td>
+                    <td class="fw-bold {% if row.is_fail %}text-danger{% endif %}">{{ row.gpa }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light border-dark fw-bold">
+                <tr>
+                    <td class="text-end pe-3">Full Marks :</td>
+                    <td>{{ student_data.full_marks_total }}</td>
+                    <td colspan="2" class="text-end pe-3 fs-6">Total Obtained ({{ student_data.average_pct }}%) :</td>
+                    <td class="fs-5">{{ student_data.total_obtained }}</td>
+                    <td class="fs-5 {% if student_data.failed_subjects > 0 and student_data.final_gpa == 0.0 %}text-danger{% endif %}">{{ student_data.final_grade }}</td>
+                    <td class="fs-5 {% if student_data.failed_subjects > 0 and student_data.final_gpa == 0.0 %}text-danger{% endif %}">{{ "%.2f"|format(student_data.final_gpa) }}</td>
+                </tr>
+            </tfoot>
+        </table>
+        
+        <div class="row mt-5 pt-4 text-center text-dark align-items-end">
+            <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto mb-1"><span class="fw-bold">Class Teacher</span></div>
+            <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto mb-1"><span class="fw-bold">Guardian</span></div>
+            <div class="col-4">
+                {% if system_settings and system_settings.principal_signature %}
+                    <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" style="max-height: 45px; object-fit: contain;" class="d-block mx-auto mb-1">
+                {% endif %}
+                <hr class="border-dark border-2 w-75 mx-auto mb-1">
+                <span class="fw-bold">Headmaster</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @media print {
+        body { background: white; }
+        .d-print-none { display: none !important; }
+        .table-light th, .table-light td { background-color: #f8f9fa !important; -webkit-print-color-adjust: exact; }
+    }
+</style>
+<script>
+function downloadPublicPdf() {
+    var el = document.querySelector('.sb-print-frame');
+    if (!el || typeof html2pdf === 'undefined') { window.print(); return; }
+    var targetPx = 680;
+    var prevW = el.style.width, prevMW = el.style.maxWidth, prevBS = el.style.boxSizing;
+    el.style.width = targetPx + 'px';
+    el.style.maxWidth = targetPx + 'px';
+    el.style.boxSizing = 'border-box';
+    var restore = function () { el.style.width = prevW; el.style.maxWidth = prevMW; el.style.boxSizing = prevBS; };
+    html2pdf().set({
+        margin: [6, 6, 6, 6],
+        filename: 'Marksheet_{{ student_data.info.student_uid or student_data.info.roll_number }}.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: targetPx + 40 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.sb-print-frame', 'tr'] }
+    }).from(el).save().then(restore, restore);
+}
+</script>
+</body>
+</html>

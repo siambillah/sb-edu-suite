@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Homework') }} - {{ system_settings.school_name if system_settings else 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-book-open text-info me-2"></i>{{ _('Homework') }}</h3>
+        <p class="text-muted mb-0">{{ _('Assign and review class homework with optional attachments.') }}</p>
+    </div>
+    <a href="{{ url_for('portal.teacher_dashboard') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left me-1"></i>{{ _('Teacher Portal') }}
+    </a>
+</div>
+
+<div class="row g-4">
+    {% if can_edit %}
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-primary me-2"></i>{{ _('Post Homework') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('portal.homework_list') }}" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">{{ _('Title') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control" required placeholder="e.g. Chapter 4 Exercise">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ _('Class') }} <span class="text-danger">*</span></label>
+                            <select name="class_id" class="form-select" required>
+                                <option value="">{{ _('Select') }}...</option>
+                                {% for c in classes %}
+                                <option value="{{ c.id }}" {{ 'selected' if selected_class|string == c.id|string else '' }}>{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ _('Section') }}</label>
+                            <select name="section_id" class="form-select">
+                                <option value="">{{ _('All') }}</option>
+                                {% for s in sections %}
+                                <option value="{{ s.id }}">{{ s.class_level.name if s.class_level else '' }} - {{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ _('Subject') }}</label>
+                            <select name="subject_id" class="form-select">
+                                <option value="">{{ _('General') }}</option>
+                                {% for sub in subjects %}
+                                <option value="{{ sub.id }}">{{ sub.class_level.name if sub.class_level else '' }} - {{ sub.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ _('Due Date') }}</label>
+                            <input type="date" name="due_date" class="form-control">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">{{ _('Description') }}</label>
+                        <textarea name="description" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">{{ _('Attachment') }}</label>
+                        <input type="file" name="attachment" class="form-control">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                        <i class="fas fa-save me-1"></i>{{ _('Save') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{{ 'col-lg-8' if can_edit else 'col-12' }}">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body py-2">
+                <form method="GET" action="{{ url_for('portal.homework_list') }}" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Class') }}</label>
+                        <select name="class_id" class="form-select form-select-sm">
+                            <option value="">{{ _('All') }}</option>
+                            {% for c in classes %}
+                            <option value="{{ c.id }}" {{ 'selected' if selected_class|string == c.id|string else '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Subject') }}</label>
+                        <select name="subject_id" class="form-select form-select-sm">
+                            <option value="">{{ _('All') }}</option>
+                            {% for sub in subjects %}
+                            <option value="{{ sub.id }}" {{ 'selected' if selected_subject|string == sub.id|string else '' }}>{{ sub.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>{{ _('Filter') }}</button>
+                        <a href="{{ url_for('portal.homework_list') }}" class="btn btn-sm btn-outline-secondary">{{ _('Reset') }}</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Title') }}</th>
+                            <th>{{ _('Class') }}</th>
+                            <th>{{ _('Subject') }}</th>
+                            <th>{{ _('Due Date') }}</th>
+                            <th class="text-end">{{ _('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for hw in homeworks %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ hw.title }}</div>
+                                {% if hw.description %}<div class="small text-muted">{{ hw.description[:120] }}</div>{% endif %}
+                                {% if hw.attachment %}
+                                    <a href="{{ url_for('static', filename='uploads/' + hw.attachment) }}" target="_blank" class="small text-decoration-none">
+                                        <i class="fas fa-paperclip me-1"></i>{{ _('Attachment') }}
+                                    </a>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {{ hw.class_info.name if hw.class_info else '-' }}
+                                {% if hw.section %}<br><small class="text-muted">{{ hw.section.name }}</small>{% endif %}
+                            </td>
+                            <td>{{ hw.subject.name if hw.subject else '-' }}</td>
+                            <td>{{ format_num(hw.due_date) if hw.due_date else '-' }}</td>
+                            <td class="text-end">
+                                {% if can_edit %}
+                                <form method="POST" action="{{ url_for('portal.delete_homework', id=hw.id) }}" class="d-inline" onsubmit="return confirm('Delete this homework?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No homework found.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
