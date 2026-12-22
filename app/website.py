@@ -75,6 +75,23 @@ def _safe_url_for(endpoint, fallback='#', **values):
     return fallback
 
 
+_DEMO_SVG_TO_JPG = {
+    'hero_campus.svg': 'img/demo/hero_campus.jpg',
+    'hero_classroom.svg': 'img/demo/hero_classroom.jpg',
+    'hero_madrasa.svg': 'img/demo/hero_madrasa.jpg',
+    'banner_admission.svg': 'img/demo/hero_classroom.jpg',
+    'gallery_campus.svg': 'img/demo/hero_campus.jpg',
+    'gallery_lab.svg': 'img/demo/gallery_lab.jpg',
+    'gallery_library.svg': 'img/demo/gallery_library.jpg',
+    'gallery_sports.svg': 'img/demo/hero_classroom.jpg',
+    'gallery_prize.svg': 'img/demo/gallery_prize.jpg',
+    'gallery_hifz.svg': 'img/demo/hero_madrasa.jpg',
+    'principal_portrait.svg': 'img/demo/principal_portrait.jpg',
+    'teacher_1.svg': 'img/demo/teacher_1.jpg',
+    'teacher_2.svg': 'img/demo/teacher_2.jpg',
+}
+
+
 def _media_url(path_value):
     if not path_value:
         return ''
@@ -83,6 +100,11 @@ def _media_url(path_value):
         return ''
     if val.startswith(('http://', 'https://', '/')):
         return val
+    # Seamlessly upgrade legacy demo SVG references (including existing DB rows) to real JPG photos
+    base_name = os.path.basename(val)
+    clean_demo_name = base_name[5:] if base_name.startswith('demo_') else base_name
+    if clean_demo_name in _DEMO_SVG_TO_JPG:
+        return url_for('static', filename=_DEMO_SVG_TO_JPG[clean_demo_name])
     if val.startswith(('uploads/', 'img/', 'vendor/', 'css/', 'js/')):
         return url_for('static', filename=val)
     return url_for('static', filename=f"uploads/{val}")
@@ -332,11 +354,11 @@ def teachers():
     for idx, st in enumerate(staff_rows):
         desig_lower = (st.designation or '').lower()
         if 'principal' in desig_lower and 'vice' not in desig_lower:
-            avatar = 'img/demo/principal_portrait.svg'
+            avatar = 'img/demo/principal_portrait.jpg'
         elif any(k in (st.name or '').lower() for k in ('mst.', 'fatema', 'nusrat', 'farhana', 'salma', 'ayesha', 'female')):
-            avatar = 'img/demo/teacher_2.svg'
+            avatar = 'img/demo/teacher_2.jpg'
         else:
-            avatar = 'img/demo/teacher_1.svg' if idx % 2 == 0 else 'img/demo/teacher_2.svg'
+            avatar = 'img/demo/teacher_1.jpg'
         teacher_cards.append({
             'name': st.name,
             'name_bn': st.name_bn,
@@ -355,7 +377,7 @@ def teachers():
                 'department': 'Teaching',
                 'phone': u.phone,
                 'joining_date': None,
-                'avatar_path': 'img/demo/teacher_1.svg',
+                'avatar_path': 'img/demo/teacher_1.jpg',
             })
 
     return render_template('public_site/teachers.html', teachers=teacher_cards)

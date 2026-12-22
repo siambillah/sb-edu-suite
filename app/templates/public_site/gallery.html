@@ -3,61 +3,70 @@
 {% block title %}{{ _('Gallery') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <h2 class="fw-bold mb-1"><i class="fas fa-images text-primary me-2"></i>{{ _('Gallery') }}</h2>
-            <p class="text-muted small mb-0">{{ _('Campus life, events, and student achievements') }}</p>
+<section class="pub-page-header">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <span class="pub-eyebrow mb-2"><i class="fas fa-images"></i> ক্যাম্পাস জীবন</span>
+                <h1 class="h2 fw-bold text-dark mb-1">{{ _('Gallery') }}</h1>
+                <p class="text-muted small mb-0">{{ _('Campus life, events, and student achievements') }}</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('website.gallery') }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if not selected_category else 'btn-outline-secondary bg-white' }}">সব ছবি</a>
+                {% for cat in categories %}
+                <a href="{{ url_for('website.gallery', category=cat) }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if selected_category == cat else 'btn-outline-secondary bg-white' }}">{{ cat }}</a>
+                {% endfor %}
+            </div>
         </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ url_for('website.gallery') }}" class="btn btn-sm rounded-pill {{ 'btn-primary' if not selected_category else 'btn-outline-secondary' }}">All</a>
-            {% for cat in categories %}
-            <a href="{{ url_for('website.gallery', category=cat) }}" class="btn btn-sm rounded-pill {{ 'btn-primary' if selected_category == cat else 'btn-outline-secondary' }}">{{ cat }}</a>
+    </div>
+</section>
+
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row g-4">
+            {% for item in gallery_items %}
+            <div class="col-sm-6 col-md-4">
+                <div class="pub-card h-100 overflow-hidden d-flex flex-column">
+                    <a href="#" data-bs-toggle="modal" data-bs-target="#galleryModal{{ item.id }}" class="text-decoration-none overflow-hidden d-block">
+                        <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="w-100 pub-photo-zoom" style="height: 225px; object-fit: cover;">
+                    </a>
+                    <div class="p-3 d-flex flex-column flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <h6 class="fw-bold text-dark mb-0">{{ item.title }}</h6>
+                            <span class="sb-badge-neutral flex-shrink-0" style="font-size: 0.68rem;">{{ item.category or 'ক্যাম্পাস' }}</span>
+                        </div>
+                        {% if item.caption %}
+                        <p class="small text-muted mt-1 mb-0">{{ item.caption }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal fade" id="galleryModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                    <div class="modal-content border-0 shadow rounded-4 overflow-hidden">
+                        <div class="modal-header border-bottom">
+                            <h6 class="modal-title fw-bold text-dark">{{ item.title }}</h6>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body text-center p-2 bg-light">
+                            <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="img-fluid rounded-3" style="max-height: 75vh;">
+                        </div>
+                        {% if item.caption %}
+                        <div class="modal-footer justify-content-start small text-muted bg-white">{{ item.caption }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="col-12">
+                <div class="pub-card p-5 text-center text-muted">
+                    <i class="fas fa-images fa-2x mb-2 opacity-50"></i>
+                    <p class="mb-0">{{ _('No gallery photos uploaded yet.') }}</p>
+                </div>
+            </div>
             {% endfor %}
         </div>
     </div>
-
-    <div class="row g-3">
-        {% for item in gallery_items %}
-        <div class="col-6 col-md-4 col-lg-3">
-            <div class="card h-100 border-0 shadow-sm overflow-hidden">
-                <a href="#" data-bs-toggle="modal" data-bs-target="#galleryModal{{ item.id }}" class="text-decoration-none">
-                    <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="card-img-top" style="height: 190px; object-fit: cover;">
-                </a>
-                <div class="card-body p-3">
-                    <h6 class="fw-bold mb-1 text-truncate">{{ item.title }}</h6>
-                    <span class="badge bg-light text-secondary border">{{ item.category or 'Campus' }}</span>
-                    {% if item.caption %}
-                    <p class="small text-muted mt-2 mb-0">{{ item.caption }}</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        <div class="modal fade" id="galleryModal{{ item.id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-centered">
-                <div class="modal-content border-0 shadow">
-                    <div class="modal-header">
-                        <h6 class="modal-title fw-bold">{{ item.title }}</h6>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body text-center p-2 bg-dark">
-                        <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="img-fluid rounded" style="max-height: 75vh;">
-                    </div>
-                    {% if item.caption %}
-                    <div class="modal-footer justify-content-start small text-muted">{{ item.caption }}</div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        {% else %}
-        <div class="col-12">
-            <div class="card border-0 shadow-sm p-5 text-center text-muted">
-                <i class="fas fa-images fa-2x mb-2 opacity-50"></i>
-                <p class="mb-0">{{ _('No gallery photos uploaded yet.') }}</p>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-</div>
+</section>
 {% endblock %}

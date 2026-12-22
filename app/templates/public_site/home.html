@@ -32,23 +32,51 @@
             </div>
         </div>
 
-        <!-- Widescreen Campus Showcase Frame -->
+        <!-- Widescreen Campus Showcase Frame (5 Realistic Photo Slides) -->
         <div class="pub-hero-frame mx-auto" style="max-width: 1040px;">
-            <div id="sbHeroCarousel" class="carousel slide" data-bs-ride="carousel">
+            <div id="sbHeroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="4500">
                 <div class="carousel-indicators">
-                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Campus"></button>
-                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="1" aria-label="Classroom"></button>
-                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="2" aria-label="Madrasa"></button>
+                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="ক্যাম্পাস"></button>
+                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="1" aria-label="শ্রেণিকক্ষ"></button>
+                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="2" aria-label="মাদ্রাসা ও হিফজ"></button>
+                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="3" aria-label="কম্পিউটার ল্যাব"></button>
+                    <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="4" aria-label="লাইব্রেরি"></button>
                 </div>
                 <div class="carousel-inner">
-                    <div class="carousel-item active">
-                        <img src="{{ url_for('static', filename='img/demo/hero_campus.svg') }}" class="d-block w-100" alt="{{ school_title }}" style="max-height: 410px; object-fit: cover;">
+                    <div class="carousel-item active position-relative">
+                        <img src="{{ url_for('static', filename='img/demo/hero_campus.jpg') }}" class="d-block w-100 pub-slide-img" alt="{{ school_title }}">
+                        <div class="pub-slide-caption d-none d-sm-block">
+                            <div class="fw-bold text-dark small">সবুজ ও মনোরম একাডেমিক ক্যাম্পাস</div>
+                            <div class="text-muted" style="font-size:0.74rem;">নিরাপদ, পরিচ্ছন্ন ও শিক্ষাবান্ধব পরিবেশ</div>
+                        </div>
                     </div>
-                    <div class="carousel-item">
-                        <img src="{{ url_for('static', filename='img/demo/hero_classroom.svg') }}" class="d-block w-100" alt="Smart Classroom" style="max-height: 410px; object-fit: cover;">
+                    <div class="carousel-item position-relative">
+                        <img src="{{ url_for('static', filename='img/demo/hero_classroom.jpg') }}" class="d-block w-100 pub-slide-img" alt="Smart Classroom">
+                        <div class="pub-slide-caption d-none d-sm-block">
+                            <div class="fw-bold text-dark small">আধুনিক ও আনন্দময় শ্রেণিকক্ষ</div>
+                            <div class="text-muted" style="font-size:0.74rem;">অভিজ্ঞ শিক্ষকমণ্ডলীর নিবিড় তত্ত্বাবধানে পাঠদান</div>
+                        </div>
                     </div>
-                    <div class="carousel-item">
-                        <img src="{{ url_for('static', filename='img/demo/hero_madrasa.svg') }}" class="d-block w-100" alt="Islamic & General Education" style="max-height: 410px; object-fit: cover;">
+                    <div class="carousel-item position-relative">
+                        <img src="{{ url_for('static', filename='img/demo/hero_madrasa.jpg') }}" class="d-block w-100 pub-slide-img" alt="Islamic & Hifz Education">
+                        <div class="pub-slide-caption d-none d-sm-block">
+                            <div class="fw-bold text-dark small">নূরানী, নাজেরা ও হিফজুল কুরআন বিভাগ</div>
+                            <div class="text-muted" style="font-size:0.74rem;">বিশুদ্ধ তাজবিদ ও নৈতিক শিক্ষার সমন্বয়</div>
+                        </div>
+                    </div>
+                    <div class="carousel-item position-relative">
+                        <img src="{{ url_for('static', filename='img/demo/gallery_lab.jpg') }}" class="d-block w-100 pub-slide-img" alt="Computer & Science Lab">
+                        <div class="pub-slide-caption d-none d-sm-block">
+                            <div class="fw-bold text-dark small">আধুনিক কম্পিউটার ও বিজ্ঞান ল্যাব</div>
+                            <div class="text-muted" style="font-size:0.74rem;">হাতে-কলমে প্রযুক্তিনির্ভর ব্যবহারিক শিক্ষা</div>
+                        </div>
+                    </div>
+                    <div class="carousel-item position-relative">
+                        <img src="{{ url_for('static', filename='img/demo/gallery_library.jpg') }}" class="d-block w-100 pub-slide-img" alt="School Library">
+                        <div class="pub-slide-caption d-none d-sm-block">
+                            <div class="fw-bold text-dark small">সমৃদ্ধ কেন্দ্রীয় লাইব্রেরি ও পাঠাগার</div>
+                            <div class="text-muted" style="font-size:0.74rem;">বাংলা, ইংরেজি ও ইসলামি জ্ঞানচর্চার উন্মুক্ত ভুবন</div>
+                        </div>
                     </div>
                 </div>
                 <button class="carousel-control-prev" type="button" data-bs-target="#sbHeroCarousel" data-bs-slide="prev">
@@ -295,10 +323,10 @@
 <section class="pub-section pub-quote-band">
     <div class="container">
         {% set principal_page = pages.get('principal') if pages else None %}
-        {% set principal_img = media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.svg') %}
+        {% set principal_img = media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.jpg') %}
         <div class="row align-items-center g-5 mx-auto" style="max-width: 980px;">
             <div class="col-md-4 text-center">
-                <img src="{{ principal_img }}" alt="Principal" class="rounded-4 border bg-white p-1" style="width: 210px; height: 210px; object-fit: cover; box-shadow: var(--sb-shadow-hover);">
+                <img src="{{ principal_img }}" alt="Principal" class="rounded-4 border bg-white p-1" style="width: 215px; height: 215px; object-fit: cover; object-position: top; box-shadow: var(--sb-shadow-hover);">
             </div>
             <div class="col-md-8">
                 <i class="fas fa-quote-left fa-2x text-primary opacity-25 mb-2"></i>
@@ -335,10 +363,12 @@
         </div>
         <div class="row g-4">
             {% for st in leadership_staff[:4] %}
-            {% set avatar_file = 'img/demo/principal_portrait.svg' if ('principal' in (st.designation or '').lower() and 'vice' not in (st.designation or '').lower()) else ('img/demo/teacher_2.svg' if loop.index is even else 'img/demo/teacher_1.svg') %}
+            {% set nm_l = (st.name or '').lower() %}
+            {% set is_fem = ('mst.' in nm_l or 'farhana' in nm_l or 'nusrat' in nm_l or 'fatema' in nm_l or 'salma' in nm_l or 'ayesha' in nm_l) %}
+            {% set avatar_file = 'img/demo/principal_portrait.jpg' if ('principal' in (st.designation or '').lower() and 'vice' not in (st.designation or '').lower()) else ('img/demo/teacher_2.jpg' if is_fem else 'img/demo/teacher_1.jpg') %}
             <div class="col-6 col-md-3">
                 <div class="pub-card h-100 text-center p-4">
-                    <img src="{{ url_for('static', filename=avatar_file) }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-3 border" style="width: 78px; height: 78px; object-fit: cover;">
+                    <img src="{{ url_for('static', filename=avatar_file) }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-3 border" style="width: 82px; height: 82px; object-fit: cover; object-position: top;">
                     <div class="fw-bold text-dark small">{{ st.name_bn if (current_lang == 'bn' and st.name_bn) else st.name }}</div>
                     <div class="text-primary mt-1" style="font-size: 0.78rem;">{{ st.designation or st.department or 'শিক্ষক' }}</div>
                 </div>
@@ -365,7 +395,9 @@
             {% if gallery_items|length > 0 %}
             <div class="col-lg-6">
                 <div class="pub-card h-100 overflow-hidden">
-                    <img src="{{ media_url(gallery_items[0].image_path) }}" alt="{{ gallery_items[0].title }}" class="w-100" style="height: 300px; object-fit: cover;">
+                    <div class="overflow-hidden">
+                        <img src="{{ media_url(gallery_items[0].image_path) }}" alt="{{ gallery_items[0].title }}" class="w-100 pub-photo-zoom" style="height: 300px; object-fit: cover;">
+                    </div>
                     <div class="p-3">
                         <div class="fw-bold text-dark">{{ gallery_items[0].title }}</div>
                         <div class="small text-muted">{{ gallery_items[0].category }}</div>
@@ -378,7 +410,9 @@
                     {% for item in gallery_items[1:5] %}
                     <div class="col-6">
                         <div class="pub-card h-100 overflow-hidden">
-                            <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="w-100" style="height: 122px; object-fit: cover;">
+                            <div class="overflow-hidden">
+                                <img src="{{ media_url(item.image_path) }}" alt="{{ item.title }}" class="w-100 pub-photo-zoom" style="height: 122px; object-fit: cover;">
+                            </div>
                             <div class="p-2 px-3">
                                 <div class="fw-semibold small text-truncate text-dark">{{ item.title }}</div>
                             </div>

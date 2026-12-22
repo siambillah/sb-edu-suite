@@ -170,6 +170,45 @@ body {
     box-shadow: 0 18px 45px rgba(15, 23, 42, 0.07);
     background: #ffffff;
 }
+.pub-slide-img {
+    height: 430px;
+    object-fit: cover;
+    object-position: center;
+}
+@media (max-width: 767.98px) {
+    .pub-slide-img {
+        height: 250px;
+    }
+}
+.pub-slide-caption {
+    position: absolute;
+    left: 20px;
+    bottom: 24px;
+    z-index: 5;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 14px;
+    padding: 0.65rem 1.05rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    max-width: min(86%, 420px);
+    text-align: left;
+}
+.pub-page-header {
+    background-color: #ffffff;
+    background-image:
+        radial-gradient(var(--sb-accent-border) 1px, transparent 1px),
+        linear-gradient(180deg, var(--sb-accent-soft) 0%, #ffffff 78%);
+    background-size: 26px 26px, 100% 100%;
+    border-bottom: 1px solid var(--sb-border);
+    padding: 2.75rem 0 2.25rem;
+}
+.pub-photo-zoom {
+    transition: transform 0.35s ease;
+}
+.pub-card:hover .pub-photo-zoom {
+    transform: scale(1.03);
+}
 .pub-quick-dock {
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(12px);

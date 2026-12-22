@@ -3,29 +3,34 @@
 {% block title %}{{ _('Online Admission') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-9">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    <h2 class="fw-bold mb-1"><i class="fas fa-user-graduate text-primary me-2"></i>{{ _('Online Admission') }}</h2>
-                    <p class="text-muted small mb-0">{{ _('Fill in the student application form carefully to receive your tracking number.') }}</p>
-                </div>
-                <a href="{{ url_for('website.admission_status') }}" class="btn btn-outline-primary btn-sm rounded-pill fw-semibold">
-                    <i class="fas fa-search me-1"></i> {{ _('Admission Status') }}
-                </a>
+<section class="pub-page-header">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <span class="pub-eyebrow mb-2"><i class="fas fa-user-graduate"></i> অনলাইন ভর্তি পোর্টাল</span>
+                <h1 class="h2 fw-bold text-dark mb-1">{{ _('Online Admission') }}</h1>
+                <p class="text-muted small mb-0">{{ _('Fill in the student application form carefully to receive your tracking number.') }}</p>
             </div>
+            <a href="{{ url_for('website.admission_status') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 bg-white fw-semibold">
+                <i class="fas fa-search me-1"></i> {{ _('Admission Status') }}
+            </a>
+        </div>
+    </div>
+</section>
 
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4">
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-9">
+                <div class="pub-card p-4 p-md-5">
                     <form method="POST" action="{{ url_for('website.admission') }}" enctype="multipart/form-data">
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">{{ _('Session') }}</label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Session') }}</label>
                                 <input type="text" name="session_year" class="form-control" value="{{ default_session or '2026' }}" required>
                             </div>
                             <div class="col-md-8">
-                                <label class="form-label fw-semibold">{{ _('Class') }} <span class="text-danger">*</span></label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Class') }} <span class="text-danger">*</span></label>
                                 <select name="class_id" class="form-select" required>
                                     <option value="">-- {{ _('Class') }} --</option>
                                     {% for c in classes %}
@@ -35,84 +40,84 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">{{ _('Student Name') }} (English) <span class="text-danger">*</span></label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Student Name') }} (English) <span class="text-danger">*</span></label>
                                 <input type="text" name="applicant_name" class="form-control" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">{{ _('Student Name') }} (বাংলা)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Student Name') }} (বাংলা)</label>
                                 <input type="text" name="applicant_name_bn" class="form-control">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">Date of Birth</label>
+                                <label class="form-label small fw-semibold text-dark">জন্ম তারিখ (Date of Birth)</label>
                                 <input type="date" name="dob" class="form-control">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">Gender</label>
+                                <label class="form-label small fw-semibold text-dark">লিঙ্গ (Gender)</label>
                                 <select name="gender" class="form-select">
-                                    <option value="">Select...</option>
+                                    <option value="">নির্বাচন করুন...</option>
                                     <option value="Male">Male</option>
                                     <option value="Female">Female</option>
                                     <option value="Other">Other</option>
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">Religion</label>
+                                <label class="form-label small fw-semibold text-dark">ধর্ম (Religion)</label>
                                 <input type="text" name="religion" class="form-control" placeholder="Islam / Hinduism / ...">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">Blood Group</label>
+                                <label class="form-label small fw-semibold text-dark">রক্তের গ্রুপ (Blood Group)</label>
                                 <select name="blood_group" class="form-select">
-                                    <option value="">Select...</option>
+                                    <option value="">নির্বাচন করুন...</option>
                                     {% for bg in ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] %}
                                     <option value="{{ bg }}">{{ bg }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">{{ _("Father's Name") }}</label>
+                                <label class="form-label small fw-semibold text-dark">{{ _("Father's Name") }}</label>
                                 <input type="text" name="father_name" class="form-control">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">{{ _("Mother's Name") }}</label>
+                                <label class="form-label small fw-semibold text-dark">{{ _("Mother's Name") }}</label>
                                 <input type="text" name="mother_name" class="form-control">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">{{ _('Guardian Name') }}</label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Guardian Name') }}</label>
                                 <input type="text" name="guardian_name" class="form-control">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">{{ _('Phone') }} <span class="text-danger">*</span></label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Phone') }} <span class="text-danger">*</span></label>
                                 <input type="text" name="phone" class="form-control" placeholder="01XXXXXXXXX" required>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">Guardian Phone</label>
+                                <label class="form-label small fw-semibold text-dark">অভিভাবকের ফোন (ঐচ্ছিক)</label>
                                 <input type="text" name="guardian_phone" class="form-control" placeholder="Optional">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Previous School</label>
+                                <label class="form-label small fw-semibold text-dark">পূর্ববর্তী প্রতিষ্ঠান (যদি থাকে)</label>
                                 <input type="text" name="previous_school" class="form-control">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">{{ _('Address') }}</label>
+                                <label class="form-label small fw-semibold text-dark">{{ _('Address') }}</label>
                                 <input type="text" name="address" class="form-control">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Applicant Photo (PNG/JPG)</label>
+                                <label class="form-label small fw-semibold text-dark">শিক্ষার্থীর ছবি (PNG/JPG)</label>
                                 <input type="file" name="photo" class="form-control" accept=".png,.jpg,.jpeg,.webp">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Birth Certificate / Document (PDF/JPG)</label>
+                                <label class="form-label small fw-semibold text-dark">জন্ম নিবন্ধন / ডকুমেন্ট (PDF/JPG)</label>
                                 <input type="file" name="document_file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp">
                             </div>
                         </div>
 
-                        <div class="mt-4 d-flex justify-content-end gap-2">
-                            <button type="submit" class="btn btn-primary fw-bold px-4 py-2">
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+                            <button type="submit" class="btn btn-primary rounded-pill fw-semibold px-4 py-2">
                                 <i class="fas fa-paper-plane me-1"></i> {{ _('Submit') }}
                             </button>
                         </div>
@@ -121,5 +126,5 @@
             </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

@@ -657,28 +657,28 @@ def load_one_year_demo_data(db_ext, session_year='2026', tenant=None, branch=Non
             "About Sunrise Model School & Madrasa",
             "সানরাইজ মডেল স্কুল ও মাদ্রাসা সম্পর্কে",
             "Our institution combines modern general curriculum (Play to Class 5) with Noorani & Hifz-ul-Quran education in a disciplined, caring campus.",
-            demo_assets.get("hero_campus.svg"),
+            demo_assets.get("hero_campus.jpg") or "img/demo/hero_campus.jpg",
         ),
         (
             "principal",
             "Principal's Message",
             "প্রিন্সিপাল / মুহতামিমের বাণী",
             setting.principal_message,
-            demo_assets.get("principal_portrait.svg"),
+            demo_assets.get("principal_portrait.jpg") or "img/demo/principal_portrait.jpg",
         ),
         (
             "history",
             "History & Heritage",
             "প্রতিষ্ঠানের ইতিহাস ও ঐতিহ্য",
             "Founded to empower students with both academic excellence and strong ethical foundations, now powered by full digital ERP & parent portals.",
-            demo_assets.get("hero_madrasa.svg"),
+            demo_assets.get("hero_madrasa.jpg") or "img/demo/hero_madrasa.jpg",
         ),
         (
             "contact",
             "Contact & Campus Location",
             "যোগাযোগ ও ক্যাম্পাস ঠিকানা",
             f"Address: {setting.school_address}\nPhone: {setting.phone}\nEmail: {setting.email}",
-            demo_assets.get("banner_admission.svg"),
+            demo_assets.get("hero_classroom.jpg") or "img/demo/hero_classroom.jpg",
         ),
     ]
     for p_slug, p_en, p_bn, p_body, p_img in page_specs:
@@ -692,17 +692,17 @@ def load_one_year_demo_data(db_ext, session_year='2026', tenant=None, branch=Non
             image_path=p_img,
         ))
 
-    # Website Gallery (6 items)
+    # Website Gallery (6 realistic items)
     gallery_specs = [
-        ("Main Academic Campus", "Campus", "gallery_campus.svg", "Green campus and multi-story academic building"),
-        ("Science & Computer Lab", "Lab", "gallery_lab.svg", "Interactive computer & science lab session"),
-        ("Central Library & Study Hall", "Academic", "gallery_library.svg", "Rich collection of Bangla, English & Islamic books"),
-        ("Annual Sports Day", "Sports", "gallery_sports.svg", "Students participating in annual track events"),
-        ("Merit Prize Giving Ceremony", "Events", "gallery_prize.svg", "Honoring top merit rankers and talent pool winners"),
-        ("Hifz & Qirat Competition", "Madrasa", "gallery_hifz.svg", "Annual Quran recitation & Hifz award program"),
+        ("Main Academic Campus", "Campus", "hero_campus.jpg", "Green campus and multi-story academic building"),
+        ("Science & Computer Lab", "Lab", "gallery_lab.jpg", "Interactive computer & science lab session"),
+        ("Central Library & Study Hall", "Academic", "gallery_library.jpg", "Rich collection of Bangla, English & Islamic books"),
+        ("Modern Interactive Classroom", "Academic", "hero_classroom.jpg", "Bright, student-centered classroom learning environment"),
+        ("Merit Prize Giving Ceremony", "Events", "gallery_prize.jpg", "Honoring top merit rankers and talent pool winners"),
+        ("Hifz & Qirat Program", "Madrasa", "hero_madrasa.jpg", "Peaceful Quran recitation & Hifz-ul-Quran study hall"),
     ]
-    for sort_i, (g_title, g_cat, svg_name, g_cap) in enumerate(gallery_specs, start=1):
-        img_val = demo_assets.get(svg_name) or f"img/demo/{svg_name}"
+    for sort_i, (g_title, g_cat, photo_name, g_cap) in enumerate(gallery_specs, start=1):
+        img_val = demo_assets.get(photo_name) or f"img/demo/{photo_name}"
         db_ext.session.add(WebsiteGallery(
             tenant_id=tid,
             branch_id=bid,

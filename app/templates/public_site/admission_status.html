@@ -3,88 +3,96 @@
 {% block title %}{{ _('Admission Status') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="mb-3 d-flex justify-content-between align-items-center">
-                <h2 class="fw-bold mb-0"><i class="fas fa-clipboard-check text-primary me-2"></i>{{ _('Admission Status') }}</h2>
-                <a href="{{ url_for('website.admission') }}" class="btn btn-sm btn-outline-primary rounded-pill">
-                    <i class="fas fa-plus me-1"></i> {{ _('Online Admission') }}
-                </a>
+<section class="pub-page-header d-print-none">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <span class="pub-eyebrow mb-2"><i class="fas fa-clipboard-check"></i> আবেদন যাচাই</span>
+                <h1 class="h2 fw-bold text-dark mb-1">{{ _('Admission Status') }}</h1>
+                <p class="text-muted small mb-0">ট্র্যাকিং নম্বর ও মোবাইল নম্বর দিয়ে আপনার ভর্তি আবেদনের সর্বশেষ অবস্থা দেখুন।</p>
             </div>
+            <a href="{{ url_for('website.admission') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 bg-white fw-semibold">
+                <i class="fas fa-plus me-1"></i> {{ _('Online Admission') }}
+            </a>
+        </div>
+    </div>
+</section>
 
-            <div class="card border-0 shadow-sm mb-4 d-print-none">
-                <div class="card-body p-4">
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="pub-card p-4 mb-4 d-print-none">
                     <form method="GET" action="{{ url_for('website.admission_status') }}" class="row g-3 align-items-end">
                         <div class="col-md-5">
-                            <label class="form-label fw-semibold">{{ _('Tracking No') }} <span class="text-danger">*</span></label>
-                            <input type="text" name="tracking_no" class="form-control font-monospace fw-bold" value="{{ tracking_no }}" placeholder="ADM-2026-0001" required>
+                            <label class="form-label small fw-semibold text-dark">{{ _('Tracking No') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="tracking_no" class="form-control font-monospace fw-semibold" value="{{ tracking_no }}" placeholder="ADM-2026-0001" required>
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label fw-semibold">{{ _('Phone') }} <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-semibold text-dark">{{ _('Phone') }} <span class="text-danger">*</span></label>
                             <input type="text" name="phone" class="form-control" value="{{ phone }}" placeholder="01XXXXXXXXX" required>
                         </div>
                         <div class="col-md-2 d-grid">
-                            <button type="submit" class="btn btn-primary fw-bold"><i class="fas fa-search"></i></button>
+                            <button type="submit" class="btn btn-primary rounded-pill fw-semibold"><i class="fas fa-search"></i></button>
                         </div>
                     </form>
                 </div>
-            </div>
 
-            {% if error_msg %}
-            <div class="alert alert-warning border-0 shadow-sm">
-                <i class="fas fa-exclamation-triangle me-1"></i> {{ error_msg }}
-            </div>
-            {% endif %}
+                {% if error_msg %}
+                <div class="alert alert-warning border rounded-4">
+                    <i class="fas fa-exclamation-triangle me-1"></i> {{ error_msg }}
+                </div>
+                {% endif %}
 
-            {% if admission %}
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <span class="text-muted small">{{ _('Tracking No') }}:</span>
-                        <strong class="font-monospace fs-5 text-primary ms-1">{{ admission.tracking_no }}</strong>
-                    </div>
-                    {% if admission.status == 'Approved' %}
-                    <span class="badge bg-success fs-6 px-3 py-2">{{ _('Approved') }}</span>
-                    {% elif admission.status == 'Rejected' %}
-                    <span class="badge bg-danger fs-6 px-3 py-2">{{ _('Rejected') }}</span>
-                    {% else %}
-                    <span class="badge bg-warning text-dark fs-6 px-3 py-2">{{ _('Pending') }}</span>
-                    {% endif %}
-                </div>
-                <div class="card-body p-4">
-                    <div class="row g-3">
-                        <div class="col-md-8">
-                            <table class="table table-sm table-borderless mb-0">
-                                <tr><th width="40%">{{ _('Student Name') }}</th><td>: <strong>{{ admission.applicant_name }}</strong> {% if admission.applicant_name_bn %}({{ admission.applicant_name_bn }}){% endif %}</td></tr>
-                                <tr><th>{{ _('Class') }}</th><td>: {{ admission.class_info.name if admission.class_info else '-' }} ({{ _('Session') }}: {{ admission.session_year }})</td></tr>
-                                <tr><th>{{ _("Father's Name") }}</th><td>: {{ admission.father_name or '-' }}</td></tr>
-                                <tr><th>{{ _("Mother's Name") }}</th><td>: {{ admission.mother_name or '-' }}</td></tr>
-                                <tr><th>{{ _('Phone') }}</th><td>: {{ admission.phone }}</td></tr>
-                                {% if admission.student %}
-                                <tr><th>{{ _('Student ID') }}</th><td>: <span class="badge bg-dark font-monospace">{{ admission.student.student_uid }}</span> ({{ _('Roll Number') }}: {{ admission.student.roll_number }})</td></tr>
-                                {% endif %}
-                                {% if admission.remarks %}
-                                <tr><th>Remarks</th><td>: {{ admission.remarks }}</td></tr>
-                                {% endif %}
-                            </table>
+                {% if admission %}
+                <div class="pub-card overflow-hidden">
+                    <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2 bg-light">
+                        <div>
+                            <span class="text-muted small">{{ _('Tracking No') }}:</span>
+                            <strong class="font-monospace fs-5 text-primary ms-1">{{ admission.tracking_no }}</strong>
                         </div>
-                        <div class="col-md-4 text-md-end">
-                            {% if admission.photo %}
-                            <img src="{{ media_url(admission.photo) }}" alt="Photo" class="img-thumbnail" style="width: 110px; height: 130px; object-fit: cover;">
-                            {% endif %}
+                        {% if admission.status == 'Approved' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">{{ _('Approved') }}</span>
+                        {% elif admission.status == 'Rejected' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2">{{ _('Rejected') }}</span>
+                        {% else %}
+                        <span class="sb-badge-soft px-3 py-2">{{ _('Pending') }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="p-4">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <table class="table table-sm table-borderless mb-0">
+                                    <tr><th width="40%" class="text-muted">{{ _('Student Name') }}</th><td>: <strong>{{ admission.applicant_name }}</strong> {% if admission.applicant_name_bn %}({{ admission.applicant_name_bn }}){% endif %}</td></tr>
+                                    <tr><th class="text-muted">{{ _('Class') }}</th><td>: {{ admission.class_info.name if admission.class_info else '-' }} ({{ _('Session') }}: {{ admission.session_year }})</td></tr>
+                                    <tr><th class="text-muted">{{ _("Father's Name") }}</th><td>: {{ admission.father_name or '-' }}</td></tr>
+                                    <tr><th class="text-muted">{{ _("Mother's Name") }}</th><td>: {{ admission.mother_name or '-' }}</td></tr>
+                                    <tr><th class="text-muted">{{ _('Phone') }}</th><td>: {{ admission.phone }}</td></tr>
+                                    {% if admission.student %}
+                                    <tr><th class="text-muted">{{ _('Student ID') }}</th><td>: <span class="sb-badge-neutral font-monospace">{{ admission.student.student_uid }}</span> ({{ _('Roll Number') }}: {{ admission.student.roll_number }})</td></tr>
+                                    {% endif %}
+                                    {% if admission.remarks %}
+                                    <tr><th class="text-muted">মন্তব্য</th><td>: {{ admission.remarks }}</td></tr>
+                                    {% endif %}
+                                </table>
+                            </div>
+                            <div class="col-md-4 text-md-end">
+                                {% if admission.photo %}
+                                <img src="{{ media_url(admission.photo) }}" alt="Photo" class="rounded-3 border p-1 bg-white" style="width: 110px; height: 130px; object-fit: cover;">
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-3 border-top d-flex flex-wrap gap-2 d-print-none">
+                            <button onclick="window.print()" class="btn btn-outline-secondary btn-sm rounded-pill px-3"><i class="fas fa-print me-1"></i> {{ _('Print') }}</button>
+                            <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}" class="btn btn-primary btn-sm rounded-pill px-3">
+                                <i class="fas fa-wallet me-1"></i> {{ _('Pay Online') }}
+                            </a>
                         </div>
                     </div>
-                    <div class="mt-4 pt-3 border-top d-flex flex-wrap gap-2 d-print-none">
-                        <button onclick="window.print()" class="btn btn-dark btn-sm"><i class="fas fa-print me-1"></i> {{ _('Print') }}</button>
-                        <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}" class="btn btn-success btn-sm">
-                            <i class="fas fa-credit-card me-1"></i> {{ _('Pay Online') }}
-                        </a>
-                    </div>
                 </div>
+                {% endif %}
             </div>
-            {% endif %}
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

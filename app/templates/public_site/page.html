@@ -4,39 +4,45 @@
 {% block title %}{{ page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm">
-                {% if page.image_path %}
-                <img src="{{ media_url(page.image_path) }}" alt="{{ page.title }}" class="card-img-top" style="max-height: 320px; object-fit: cover;">
-                {% endif %}
-                <div class="card-body p-4 p-md-5">
-                    <h2 class="fw-bold mb-3">{{ page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title }}</h2>
-                    <div class="lh-lg text-secondary" style="white-space: pre-line;">{{ page.content or '' }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4">
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white fw-bold py-3">{{ _('Overview') }}</div>
-                <div class="list-group list-group-flush">
-                    <a href="{{ url_for('website.page_view', slug='about') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'about' else '' }}">{{ _('About') }}</a>
-                    <a href="{{ url_for('website.page_view', slug='principal') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'principal' else '' }}">{{ _("Principal's Message") }}</a>
-                    <a href="{{ url_for('website.page_view', slug='history') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'history' else '' }}">History</a>
-                    <a href="{{ url_for('website.page_view', slug='contact') }}" class="list-group-item list-group-item-action {{ 'active' if slug == 'contact' else '' }}">{{ _('Contact') }}</a>
-                </div>
-            </div>
+<section class="pub-page-header">
+    <div class="container">
+        <span class="pub-eyebrow mb-2"><i class="fas fa-school"></i> প্রতিষ্ঠান পরিচিতি</span>
+        <h1 class="h2 fw-bold text-dark mb-0">{{ page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title }}</h1>
+    </div>
+</section>
 
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <h6 class="fw-bold mb-2"><i class="fas fa-map-marker-alt text-danger me-2"></i>{{ _('Contact') }}</h6>
-                    <p class="small text-muted mb-1">{{ cfg.school_address if cfg and cfg.school_address else '' }}</p>
-                    {% if cfg and cfg.phone %}<div class="small mb-1"><i class="fas fa-phone me-1 text-primary"></i> {{ cfg.phone }}</div>{% endif %}
-                    {% if cfg and cfg.email %}<div class="small mb-0"><i class="fas fa-envelope me-1 text-primary"></i> {{ cfg.email }}</div>{% endif %}
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="pub-card overflow-hidden">
+                    {% if page.image_path %}
+                    <img src="{{ media_url(page.image_path) }}" alt="{{ page.title }}" class="w-100" style="max-height: 360px; object-fit: cover; object-position: {{ 'top' if slug == 'principal' else 'center' }};">
+                    {% endif %}
+                    <div class="p-4 p-md-5">
+                        <div class="lh-lg text-secondary" style="white-space: pre-line; font-size: 1rem;">{{ page.content or '' }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="pub-card overflow-hidden mb-4">
+                    <div class="px-4 py-3 border-bottom fw-bold text-dark small text-uppercase" style="letter-spacing: 0.04em;">{{ _('Overview') }}</div>
+                    <div class="list-group list-group-flush">
+                        <a href="{{ url_for('website.page_view', slug='about') }}" class="list-group-item list-group-item-action px-4 py-3 small {{ 'fw-bold text-primary bg-light' if slug == 'about' else 'text-secondary' }}">{{ _('About') }}</a>
+                        <a href="{{ url_for('website.page_view', slug='principal') }}" class="list-group-item list-group-item-action px-4 py-3 small {{ 'fw-bold text-primary bg-light' if slug == 'principal' else 'text-secondary' }}">{{ _("Principal's Message") }}</a>
+                        <a href="{{ url_for('website.page_view', slug='history') }}" class="list-group-item list-group-item-action px-4 py-3 small {{ 'fw-bold text-primary bg-light' if slug == 'history' else 'text-secondary' }}">{{ _('History') }}</a>
+                        <a href="{{ url_for('website.page_view', slug='contact') }}" class="list-group-item list-group-item-action px-4 py-3 small {{ 'fw-bold text-primary bg-light' if slug == 'contact' else 'text-secondary' }}">{{ _('Contact') }}</a>
+                    </div>
+                </div>
+
+                <div class="pub-card p-4">
+                    <h6 class="fw-bold text-dark mb-2"><i class="fas fa-map-marker-alt text-primary me-2"></i>{{ _('Contact') }}</h6>
+                    <p class="small text-muted mb-2">{{ cfg.school_address if cfg and cfg.school_address else '' }}</p>
+                    {% if cfg and cfg.phone %}<div class="small text-secondary mb-1"><i class="fas fa-phone-alt me-2 text-primary opacity-75"></i>{{ cfg.phone }}</div>{% endif %}
+                    {% if cfg and cfg.email %}<div class="small text-secondary mb-0"><i class="fas fa-envelope me-2 text-primary opacity-75"></i>{{ cfg.email }}</div>{% endif %}
                 </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

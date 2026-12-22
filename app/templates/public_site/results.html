@@ -3,54 +3,54 @@
 {% block title %}{{ _('Results') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-7 col-lg-5">
-            <div class="card border-0 shadow-lg">
-                <div class="card-body p-4">
-                    <div class="text-center mb-4">
-                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary mb-2" style="width: 60px; height: 60px;">
-                            <i class="fas fa-graduation-cap fa-2x"></i>
-                        </div>
-                        <h4 class="fw-bold mb-1">{{ _('Results') }}</h4>
-                        <p class="text-muted small mb-0">{{ _('Search your examination result by Student ID or Roll') }}</p>
-                    </div>
+<section class="pub-page-header">
+    <div class="container text-center">
+        <span class="pub-eyebrow mb-2"><i class="fas fa-award"></i> একাডেমিক মূল্যায়ন</span>
+        <h1 class="h2 fw-bold text-dark mb-1">{{ _('Results') }}</h1>
+        <p class="text-muted small mb-0">{{ _('Search your examination result by Student ID or Roll') }}</p>
+    </div>
+</section>
 
+<section class="pub-section-sm">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-7 col-lg-5">
+                <div class="pub-card p-4 p-md-5">
                     {% if results_published is defined and not results_published %}
-                    <div class="alert alert-warning border-0 text-center py-3 mb-3">
-                        <i class="fas fa-lock fa-lg mb-1 d-block text-warning"></i>
-                        <div class="fw-bold small">{{ _('Results are not published yet.') }}</div>
+                    <div class="alert alert-warning border rounded-3 text-center py-3 mb-4">
+                        <i class="fas fa-lock mb-1 d-block text-warning"></i>
+                        <div class="fw-semibold small">{{ _('Results are not published yet.') }}</div>
                     </div>
                     {% endif %}
 
                     <form method="POST" action="{{ url_for('website.results') }}">
                         <div class="mb-3">
-                            <label class="form-label fw-bold">{{ _('Class') }}</label>
-                            <select name="class_id" class="form-select bg-light">
-                                <option value="">Auto-detect by Student ID...</option>
+                            <label class="form-label small fw-semibold text-dark">{{ _('Class') }}</label>
+                            <select name="class_id" class="form-select">
+                                <option value="">স্টুডেন্ট আইডি দিয়ে স্বয়ংক্রিয়ভাবে খুঁজুন...</option>
                                 {% for c in classes %}
                                 <option value="{{ c.id }}">{{ c.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold">{{ _('Exam') }} <span class="text-danger">*</span></label>
-                            <select name="exam_id" class="form-select bg-light" required>
+                            <label class="form-label small fw-semibold text-dark">{{ _('Exam') }} <span class="text-danger">*</span></label>
+                            <select name="exam_id" class="form-select" required>
                                 {% for e in exams %}
                                 <option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>
                                 {% endfor %}
-                                <option value="annual" class="fw-bold text-success">★ Final / Annual Result (25% + 25% + 50%)</option>
+                                <option value="annual" class="fw-bold text-primary">★ চূড়ান্ত / বার্ষিক ফলাফল (Annual)</option>
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold">{{ _('Student ID') }} / {{ _('Roll Number') }} <span class="text-danger">*</span></label>
-                            <input type="text" name="roll_number" class="form-control bg-light fw-bold" placeholder="e.g. 20261001 or 01" required>
+                            <label class="form-label small fw-semibold text-dark">{{ _('Student ID') }} / {{ _('Roll Number') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="roll_number" class="form-control fw-semibold" placeholder="যেমন: 20261001 অথবা 01" required>
                         </div>
                         <div class="mb-4">
-                            <label class="form-label fw-bold">{{ _('Phone') }}</label>
-                            <input type="text" name="phone" class="form-control bg-light" placeholder="Registered guardian phone (if set)">
+                            <label class="form-label small fw-semibold text-dark">{{ _('Phone') }}</label>
+                            <input type="text" name="phone" class="form-control" placeholder="নিবন্ধিত অভিভাবকের মোবাইল নম্বর">
                         </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
+                        <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold py-2">
                             <i class="fas fa-search me-2"></i> {{ _('View') }} {{ _('Result') }}
                         </button>
                     </form>
@@ -58,5 +58,5 @@
             </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}
