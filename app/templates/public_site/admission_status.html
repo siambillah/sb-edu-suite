@@ -1,4 +1,5 @@
 {% extends 'public_site/base_public.html' %}
+{% set is_bn = (current_lang == 'bn') %}
 
 {% block title %}{{ _('Admission Status') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
@@ -7,9 +8,9 @@
     <div class="container">
         <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
             <div>
-                <span class="pub-eyebrow mb-2"><i class="fas fa-clipboard-check"></i> আবেদন যাচাই</span>
+                <span class="pub-eyebrow mb-2"><i class="fas fa-clipboard-check"></i> {{ 'আবেদন যাচাই' if is_bn else 'Application Tracker' }}</span>
                 <h1 class="h2 fw-bold text-dark mb-1">{{ _('Admission Status') }}</h1>
-                <p class="text-muted small mb-0">ট্র্যাকিং নম্বর ও মোবাইল নম্বর দিয়ে আপনার ভর্তি আবেদনের সর্বশেষ অবস্থা দেখুন।</p>
+                <p class="text-muted small mb-0">{{ 'ট্র্যাকিং নম্বর ও মোবাইল নম্বর দিয়ে আপনার ভর্তি আবেদনের সর্বশেষ অবস্থা দেখুন।' if is_bn else 'Enter your tracking number and phone number to check your admission status.' }}</p>
             </div>
             <a href="{{ url_for('website.admission') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 bg-white fw-semibold">
                 <i class="fas fa-plus me-1"></i> {{ _('Online Admission') }}
@@ -72,7 +73,7 @@
                                     <tr><th class="text-muted">{{ _('Student ID') }}</th><td>: <span class="sb-badge-neutral font-monospace">{{ admission.student.student_uid }}</span> ({{ _('Roll Number') }}: {{ admission.student.roll_number }})</td></tr>
                                     {% endif %}
                                     {% if admission.remarks %}
-                                    <tr><th class="text-muted">মন্তব্য</th><td>: {{ admission.remarks }}</td></tr>
+                                    <tr><th class="text-muted">{{ 'মন্তব্য' if is_bn else 'Remarks' }}</th><td>: {{ admission.remarks }}</td></tr>
                                     {% endif %}
                                 </table>
                             </div>

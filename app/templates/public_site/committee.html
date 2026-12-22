@@ -1,13 +1,14 @@
 {% extends 'public_site/base_public.html' %}
+{% set is_bn = (current_lang == 'bn') %}
 
 {% block title %}{{ inst_terms.committee_title }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
 {% block content %}
 <section class="pub-page-header">
     <div class="container">
-        <span class="pub-eyebrow mb-2"><i class="fas fa-users"></i> পরিচালনা পর্ষদ</span>
+        <span class="pub-eyebrow mb-2"><i class="fas fa-users"></i> {{ 'পরিচালনা পর্ষদ' if is_bn else 'Leadership & Governance' }}</span>
         <h1 class="h2 fw-bold text-dark mb-1">{{ inst_terms.committee_title }}</h1>
-        <p class="text-muted small mb-0">{{ inst_terms.institution_word }}র সার্বিক উন্নয়ন, শৃঙ্খলা ও নীতিনির্ধারণে সম্মানিত সদস্যবৃন্দ।</p>
+        <p class="text-muted small mb-0">{{ (inst_terms.institution_word ~ 'র সার্বিক উন্নয়ন, শৃঙ্খলা ও নীতিনির্ধারণে সম্মানিত সদস্যবৃন্দ।') if is_bn else ('Respected committee members guiding the growth, discipline, and policies of our ' ~ inst_terms.institution_word|lower ~ '.') }}</p>
     </div>
 </section>
 

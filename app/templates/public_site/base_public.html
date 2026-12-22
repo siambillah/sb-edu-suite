@@ -150,15 +150,16 @@
 {% set cms_on = module_enabled('website_cms') %}
 {% set pay_on = module_enabled('online_payment') %}
 
+{% set is_bn = (current_lang == 'bn') %}
 {% if in_demo_preview %}
 <div class="py-1 px-3 small fw-medium d-print-none border-bottom" style="background: var(--sb-accent-soft); color: var(--sb-accent-text);">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span><i class="fas fa-flask me-1"></i> লাইভ ডেমো মোড (Sunrise Model School &amp; Madrasa)</span>
+        <span><i class="fas fa-flask me-1"></i> {{ _('Live Demo Mode') }} ({{ school_title }})</span>
         <div class="d-flex gap-1 flex-wrap">
-            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Admin</a>
-            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Teacher</a>
-            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Parent</a>
-            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">Exit Demo</a>
+            <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Admin') }}</a>
+            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Teacher') }}</a>
+            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Parent') }}</a>
+            <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.73rem;">{{ _('Exit Demo') }}</a>
         </div>
     </div>
 </div>
@@ -256,16 +257,16 @@
                     <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">{{ _('Results') }}</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.downloads' else '' }}" href="{{ url_for('website.downloads') }}">ডাউনলোড</a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.downloads' else '' }}" href="{{ url_for('website.downloads') }}">{{ _('Downloads') }}</a>
                 </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.page_view', 'website.committee', 'website.events', 'website.donate'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">পরিচিতি ও আরও</a>
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.page_view', 'website.committee', 'website.events', 'website.donate'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _('About & More') }}</a>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='about') }}">{{ inst_terms.about_title }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='principal') }}">{{ inst_terms.head_msg_title }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.committee') }}">{{ inst_terms.committee_title }}</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.events') }}">আসন্ন ইভেন্ট</a></li>
-                        <li><a class="dropdown-item small" href="{{ url_for('website.donate') }}">দান ও যাকাত</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.events') }}">{{ _('Upcoming Events') }}</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('website.donate') }}">{{ _('Donate & Zakat') }}</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
                         <li><a class="dropdown-item small" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
@@ -325,41 +326,41 @@
                     {% endif %}
                     <h6 class="fw-bold text-dark mb-0">{{ school_title }}</h6>
                 </div>
-                <p class="small text-muted mb-2">{{ cfg.school_address if cfg and cfg.school_address else 'আধুনিক ও নৈতিক শিক্ষার সমন্বিত শিক্ষাপ্রতিষ্ঠান।' }}</p>
+                <p class="small text-muted mb-2">{{ cfg.school_address if cfg and cfg.school_address else ('আধুনিক ও নৈতিক শিক্ষার সমন্বিত শিক্ষাপ্রতিষ্ঠান।' if is_bn else 'A modern and value-driven educational institution.') }}</p>
                 <div class="small text-muted">
                     {% if cfg and cfg.phone %}<div><i class="fas fa-phone-alt me-2 text-primary"></i>{{ cfg.phone }}</div>{% endif %}
                     {% if cfg and cfg.email %}<div><i class="fas fa-envelope me-2 text-primary"></i>{{ cfg.email }}</div>{% endif %}
                 </div>
             </div>
             <div class="col-6 col-lg-3">
-                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">গুরুত্বপূর্ণ লিংক</h6>
+                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">{{ _('Quick Links') }}</h6>
                 <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                     {% if cms_on %}
                     <li><a href="{{ url_for('website.notices') }}" class="text-decoration-none text-muted">{{ _('Notice Board') }}</a></li>
                     <li><a href="{{ url_for('website.admission') }}" class="text-decoration-none text-muted">{{ _('Online Admission') }}</a></li>
-                    <li><a href="{{ url_for('website.downloads') }}" class="text-decoration-none text-muted">ডাউনলোড কর্নার</a></li>
+                    <li><a href="{{ url_for('website.downloads') }}" class="text-decoration-none text-muted">{{ _('Download Corner') }}</a></li>
                     <li><a href="{{ url_for('website.results') }}" class="text-decoration-none text-muted">{{ _('Results') }}</a></li>
-                    <li><a href="{{ url_for('website.donate') }}" class="text-decoration-none text-muted">দান ও যাকাত</a></li>
+                    <li><a href="{{ url_for('website.donate') }}" class="text-decoration-none text-muted">{{ _('Donate & Zakat') }}</a></li>
                     {% endif %}
                 </ul>
             </div>
             <div class="col-6 col-lg-2">
-                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">প্রতিষ্ঠান</h6>
+                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">{{ _('Institution') }}</h6>
                 <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                     {% if cms_on %}
                     <li><a href="{{ url_for('website.page_view', slug='about') }}" class="text-decoration-none text-muted">{{ inst_terms.about_title }}</a></li>
                     <li><a href="{{ url_for('website.teachers') }}" class="text-decoration-none text-muted">{{ inst_terms.teacher_label }}</a></li>
                     <li><a href="{{ url_for('website.committee') }}" class="text-decoration-none text-muted">{{ inst_terms.committee_title }}</a></li>
-                    <li><a href="{{ url_for('website.events') }}" class="text-decoration-none text-muted">আসন্ন ইভেন্ট</a></li>
+                    <li><a href="{{ url_for('website.events') }}" class="text-decoration-none text-muted">{{ _('Upcoming Events') }}</a></li>
                     <li><a href="{{ url_for('website.gallery') }}" class="text-decoration-none text-muted">{{ _('Gallery') }}</a></li>
                     {% endif %}
                 </ul>
             </div>
             <div class="col-lg-3">
-                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">অফিস সময়</h6>
-                <p class="small text-muted mb-2">শনিবার – বৃহস্পতিবার<br>সকাল ৮:০০টা – দুপুর ২:৩০টা</p>
+                <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">{{ _('Office Hours') }}</h6>
+                <p class="small text-muted mb-2">{{ 'শনিবার – বৃহস্পতিবার' if is_bn else 'Saturday – Thursday' }}<br>{{ 'সকাল ৮:০০টা – দুপুর ২:৩০টা' if is_bn else '8:00 AM – 2:30 PM' }}</p>
                 <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="small text-decoration-none text-primary">
-                    <i class="fas fa-cubes me-1"></i>SB EduSuite প্ল্যাটফর্ম
+                    <i class="fas fa-cubes me-1"></i>{{ 'SB EduSuite প্ল্যাটফর্ম' if is_bn else 'SB EduSuite Platform' }}
                 </a>
             </div>
         </div>

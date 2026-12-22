@@ -1,4 +1,5 @@
 {% extends 'public_site/base_public.html' %}
+{% set is_bn = (current_lang == 'bn') %}
 
 {% block title %}{{ _('Online Admission') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
@@ -7,7 +8,7 @@
     <div class="container">
         <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
             <div>
-                <span class="pub-eyebrow mb-2"><i class="fas fa-user-graduate"></i> অনলাইন ভর্তি পোর্টাল</span>
+                <span class="pub-eyebrow mb-2"><i class="fas fa-user-graduate"></i> {{ 'অনলাইন ভর্তি পোর্টাল' if is_bn else 'Online Admission Portal' }}</span>
                 <h1 class="h2 fw-bold text-dark mb-1">{{ _('Online Admission') }}</h1>
                 <p class="text-muted small mb-0">{{ _('Fill in the student application form carefully to receive your tracking number.') }}</p>
             </div>
@@ -49,27 +50,27 @@
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold text-dark">জন্ম তারিখ (Date of Birth)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ 'জন্ম তারিখ' if is_bn else 'Date of Birth' }}</label>
                                 <input type="date" name="dob" class="form-control">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold text-dark">লিঙ্গ (Gender)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ 'লিঙ্গ' if is_bn else 'Gender' }}</label>
                                 <select name="gender" class="form-select">
-                                    <option value="">নির্বাচন করুন...</option>
-                                    <option value="Male">Male</option>
-                                    <option value="Female">Female</option>
-                                    <option value="Other">Other</option>
+                                    <option value="">{{ 'নির্বাচন করুন...' if is_bn else 'Select...' }}</option>
+                                    <option value="Male">{{ 'ছাত্র (Male)' if is_bn else 'Male' }}</option>
+                                    <option value="Female">{{ 'ছাত্রী (Female)' if is_bn else 'Female' }}</option>
+                                    <option value="Other">{{ 'অন্যান্য' if is_bn else 'Other' }}</option>
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold text-dark">ধর্ম (Religion)</label>
-                                <input type="text" name="religion" class="form-control" placeholder="Islam / Hinduism / ...">
+                                <label class="form-label small fw-semibold text-dark">{{ 'ধর্ম' if is_bn else 'Religion' }}</label>
+                                <input type="text" name="religion" class="form-control" placeholder="{{ 'ইসলাম / হিন্দু / ...' if is_bn else 'Islam / Hinduism / ...' }}">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold text-dark">রক্তের গ্রুপ (Blood Group)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ 'রক্তের গ্রুপ' if is_bn else 'Blood Group' }}</label>
                                 <select name="blood_group" class="form-select">
-                                    <option value="">নির্বাচন করুন...</option>
+                                    <option value="">{{ 'নির্বাচন করুন...' if is_bn else 'Select...' }}</option>
                                     {% for bg in ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] %}
                                     <option value="{{ bg }}">{{ bg }}</option>
                                     {% endfor %}
@@ -93,12 +94,12 @@
                                 <input type="text" name="phone" class="form-control" placeholder="01XXXXXXXXX" required>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold text-dark">অভিভাবকের ফোন (ঐচ্ছিক)</label>
-                                <input type="text" name="guardian_phone" class="form-control" placeholder="Optional">
+                                <label class="form-label small fw-semibold text-dark">{{ 'অভিভাবকের ফোন (ঐচ্ছিক)' if is_bn else 'Guardian Phone (Optional)' }}</label>
+                                <input type="text" name="guardian_phone" class="form-control" placeholder="{{ 'ঐচ্ছিক' if is_bn else 'Optional' }}">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold text-dark">পূর্ববর্তী প্রতিষ্ঠান (যদি থাকে)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ 'পূর্ববর্তী প্রতিষ্ঠান (যদি থাকে)' if is_bn else 'Previous Institution (If any)' }}</label>
                                 <input type="text" name="previous_school" class="form-control">
                             </div>
                             <div class="col-md-6">
@@ -107,11 +108,11 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold text-dark">শিক্ষার্থীর ছবি (PNG/JPG)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ 'শিক্ষার্থীর ছবি (PNG/JPG)' if is_bn else 'Student Photo (PNG/JPG)' }}</label>
                                 <input type="file" name="photo" class="form-control" accept=".png,.jpg,.jpeg,.webp">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold text-dark">জন্ম নিবন্ধন / ডকুমেন্ট (PDF/JPG)</label>
+                                <label class="form-label small fw-semibold text-dark">{{ 'জন্ম নিবন্ধন / ডকুমেন্ট (PDF/JPG)' if is_bn else 'Birth Certificate / Document (PDF/JPG)' }}</label>
                                 <input type="file" name="document_file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp">
                             </div>
                         </div>

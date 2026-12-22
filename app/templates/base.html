@@ -117,7 +117,7 @@
                     <i class="fas fa-clipboard-check"></i> {{ _('Attendance') }}
                 </a>
                 <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}">
-                    <i class="fas fa-file-signature"></i> প্রশ্নপত্র বিল্ডার
+                    <i class="fas fa-file-signature"></i> {{ _('Question Paper Builder') }}
                 </a>
                 {% if module_enabled('portals_pwa') %}
                 <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}">
@@ -272,7 +272,7 @@
             <div class="d-md-none sb-mobile-header px-3 py-2 d-flex justify-content-between align-items-center sticky-top d-print-none" style="z-index: 1020;">
                 <div class="d-flex align-items-center gap-2 text-truncate">
                     <button class="btn btn-light border text-dark btn-sm px-2 py-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sbMobileDrawer" aria-controls="sbMobileDrawer" aria-label="Open Menu">
-                        <i class="fas fa-bars me-1"></i><span class="small fw-semibold">মেনু</span>
+                        <i class="fas fa-bars me-1"></i><span class="small fw-semibold">{{ _('Menu') }}</span>
                     </button>
                     <strong class="text-truncate small text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</strong>
                 </div>
@@ -321,7 +321,7 @@
                     <a href="{{ url_for('marks.marks_entry') }}" class="sb-nav-link {{ 'active' if ep == 'marks.marks_entry' else '' }}"><i class="fas fa-edit"></i> {{ _('Marks Entry') }}</a>
                     {% endif %}
                     <a href="{{ url_for('operations.attendance_entry') }}" class="sb-nav-link {{ 'active' if ep == 'operations.attendance_entry' else '' }}"><i class="fas fa-clipboard-check"></i> {{ _('Attendance') }}</a>
-                    <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}"><i class="fas fa-file-signature"></i> প্রশ্নপত্র বিল্ডার</a>
+                    <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}"><i class="fas fa-file-signature"></i> {{ _('Question Paper Builder') }}</a>
                     {% if module_enabled('portals_pwa') %}
                     <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}"><i class="fas fa-calendar-week"></i> {{ _('Routines') }}</a>
                     <a href="{{ url_for('portal.homework_list') }}" class="sb-nav-link {{ 'active' if ep == 'portal.homework_list' else '' }}"><i class="fas fa-book-open"></i> {{ _('Homework') }}</a>
@@ -386,8 +386,8 @@
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
                     {% if is_admin %}
                     <form action="{{ url_for('students.students_list') }}" method="GET" class="sb-quick-search input-group input-group-sm">
-                        <input type="text" name="q" class="form-control" placeholder="Quick search ID, Roll, or Name..." value="{{ request.args.get('q', '') }}">
-                        <button class="btn btn-outline-primary" type="submit" title="Search"><i class="fas fa-search"></i></button>
+                        <input type="text" name="q" class="form-control" placeholder="{{ _('Quick search ID, Roll, or Name...') }}" value="{{ request.args.get('q', '') }}">
+                        <button class="btn btn-outline-primary" type="submit" title="{{ _('Search') }}"><i class="fas fa-search"></i></button>
                     </form>
                     {% endif %}
                 </div>
@@ -433,24 +433,24 @@
 
                     {% if is_admin %}
                     <form action="{{ url_for('main.toggle_results_publish') }}" method="POST" class="d-inline">
-                        <button type="submit" class="btn btn-sm rounded-pill fw-semibold {{ 'btn-outline-success' if is_published else 'btn-warning text-dark' }}" title="Click to toggle Public Portal Result Lock">
+                        <button type="submit" class="btn btn-sm rounded-pill fw-semibold {{ 'btn-outline-success' if is_published else 'btn-warning text-dark' }}">
                             {% if is_published %}
-                                <i class="fas fa-lock-open me-1"></i> Public Results: Live
+                                <i class="fas fa-lock-open me-1"></i> {{ _('Public Results: Live') }}
                             {% else %}
-                                <i class="fas fa-lock me-1"></i> Public Results: Locked
+                                <i class="fas fa-lock me-1"></i> {{ _('Public Results: Locked') }}
                             {% endif %}
                         </button>
                     </form>
                     {% endif %}
 
-                    <a href="{{ url_for('main.public_home') }}" target="_blank" class="btn btn-sm btn-light border rounded-pill fw-semibold text-secondary" title="Open Public Portal">
+                    <a href="{{ url_for('main.public_home') }}" target="_blank" class="btn btn-sm btn-light border rounded-pill fw-semibold text-secondary">
                         <i class="fas fa-globe me-1"></i> {{ _('Portal') }}
                     </a>
 
-                    <span class="sb-pill bg-dark text-white">
-                        <i class="fas fa-user-shield text-warning"></i>
-                        {{ current_user.name }}
-                        <span class="badge bg-secondary ms-1 text-uppercase" style="font-size: 0.65rem;">{{ current_user.role }}</span>
+                    <span class="sb-badge-neutral d-inline-flex align-items-center gap-1">
+                        <i class="fas fa-user-shield text-primary"></i>
+                        <span class="fw-semibold text-dark">{{ current_user.name }}</span>
+                        <span class="badge bg-primary bg-opacity-10 text-primary ms-1 text-uppercase" style="font-size: 0.65rem;">{{ current_user.role }}</span>
                     </span>
                 </div>
             </header>
@@ -458,21 +458,21 @@
             <!-- Main Content Container -->
             <main class="sb-main-content flex-grow-1">
                 {% if session.get('preview_tenant_slug') or (system_settings and system_settings.is_demo_mode) %}
-                <div class="alert alert-warning border-0 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 mb-3 d-print-none">
-                    <div class="small fw-bold">
-                        <i class="fas fa-flask me-1"></i> লাইভ ডেমো স্যান্ডবক্স (Demo Sandbox Active)
+                <div class="alert bg-white border d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 mb-3 d-print-none rounded-3 shadow-sm">
+                    <div class="small fw-semibold text-dark">
+                        <span class="sb-badge-soft me-2"><i class="fas fa-flask me-1"></i>{{ _('Live Demo Sandbox') }}</span>
                     </div>
                     <div class="d-flex flex-wrap gap-1">
-                        <a href="{{ url_for('main.public_home') }}" class="btn btn-sm btn-outline-dark rounded-pill py-0 px-2">Public Website</a>
-                        <a href="{{ url_for('main.index') }}" class="btn btn-sm btn-dark rounded-pill py-0 px-2">Admin Dashboard</a>
+                        <a href="{{ url_for('main.public_home') }}" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">{{ _('Public Website') }}</a>
+                        <a href="{{ url_for('main.index') }}" class="btn btn-sm btn-primary rounded-pill py-0 px-2">{{ _('Admin Dashboard') }}</a>
                         {% if module_enabled('portals_pwa') %}
-                        <a href="{{ url_for('portal.teacher_dashboard') }}" class="btn btn-sm btn-outline-dark rounded-pill py-0 px-2">Teacher Portal</a>
-                        <a href="{{ url_for('portal.parent_dashboard') }}" class="btn btn-sm btn-outline-dark rounded-pill py-0 px-2">Parent Portal</a>
+                        <a href="{{ url_for('portal.teacher_dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">{{ _('Teacher Portal') }}</a>
+                        <a href="{{ url_for('portal.parent_dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">{{ _('Parent Portal') }}</a>
                         {% endif %}
                         {% if module_enabled('fees_accounting') %}
-                        <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-sm btn-outline-dark rounded-pill py-0 px-2">Accounting</a>
+                        <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">{{ _('Accounting') }}</a>
                         {% endif %}
-                        <a href="/demo/exit" class="btn btn-sm btn-danger rounded-pill py-0 px-2">Exit Demo</a>
+                        <a href="/demo/exit" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2">{{ _('Exit Demo') }}</a>
                     </div>
                 </div>
                 {% endif %}

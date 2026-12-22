@@ -1,4 +1,5 @@
 {% extends 'public_site/base_public.html' %}
+{% set is_bn = (current_lang == 'bn') %}
 
 {% block title %}{{ _('Gallery') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
@@ -7,12 +8,12 @@
     <div class="container">
         <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
             <div>
-                <span class="pub-eyebrow mb-2"><i class="fas fa-images"></i> ক্যাম্পাস জীবন</span>
+                <span class="pub-eyebrow mb-2"><i class="fas fa-images"></i> {{ 'ক্যাম্পাস জীবন' if is_bn else 'Campus Life' }}</span>
                 <h1 class="h2 fw-bold text-dark mb-1">{{ _('Gallery') }}</h1>
                 <p class="text-muted small mb-0">{{ _('Campus life, events, and student achievements') }}</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a href="{{ url_for('website.gallery') }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if not selected_category else 'btn-outline-secondary bg-white' }}">সব ছবি</a>
+                <a href="{{ url_for('website.gallery') }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if not selected_category else 'btn-outline-secondary bg-white' }}">{{ 'সব ছবি' if is_bn else 'All Photos' }}</a>
                 {% for cat in categories %}
                 <a href="{{ url_for('website.gallery', category=cat) }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if selected_category == cat else 'btn-outline-secondary bg-white' }}">{{ cat }}</a>
                 {% endfor %}
@@ -33,7 +34,7 @@
                     <div class="p-3 d-flex flex-column flex-grow-1">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                             <h6 class="fw-bold text-dark mb-0">{{ item.title }}</h6>
-                            <span class="sb-badge-neutral flex-shrink-0" style="font-size: 0.68rem;">{{ item.category or 'ক্যাম্পাস' }}</span>
+                            <span class="sb-badge-neutral flex-shrink-0" style="font-size: 0.68rem;">{{ item.category or ('ক্যাম্পাস' if is_bn else 'Campus') }}</span>
                         </div>
                         {% if item.caption %}
                         <p class="small text-muted mt-1 mb-0">{{ item.caption }}</p>

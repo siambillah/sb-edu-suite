@@ -93,25 +93,42 @@ html, body {
     color: var(--sb-text);
     font-family: var(--sb-font-bn);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    line-height: 1.75;
+    line-height: 1.62;
 }
 
-/* Bangla-Optimized Comfortable Reading Scale */
+/* Shikkha.io-Aligned Clean Reading Scale (Optical Balance for EN & BN) */
 body {
-    font-size: 1.03rem;
+    font-size: 1rem;
 }
 
-h1, .h1 { font-size: clamp(1.85rem, 3.2vw, 2.55rem); line-height: 1.28; letter-spacing: -0.015em; }
-h2, .h2 { font-size: clamp(1.48rem, 2.3vw, 1.95rem); line-height: 1.32; letter-spacing: -0.01em; }
-h3, .h3 { font-size: clamp(1.28rem, 1.8vw, 1.55rem); line-height: 1.35; }
-h4, .h4 { font-size: 1.22rem; line-height: 1.38; }
-h5, .h5 { font-size: 1.08rem; line-height: 1.42; }
-h6, .h6 { font-size: 0.98rem; line-height: 1.45; }
+html[lang="bn"] body {
+    font-size: 1.025rem;
+    line-height: 1.74;
+}
+
+h1, .h1 { font-size: clamp(1.85rem, 3.1vw, 2.5rem); line-height: 1.25; letter-spacing: -0.02em; font-weight: 700; }
+h2, .h2 { font-size: clamp(1.45rem, 2.2vw, 1.875rem); line-height: 1.3; letter-spacing: -0.015em; font-weight: 700; }
+h3, .h3 { font-size: clamp(1.22rem, 1.6vw, 1.45rem); line-height: 1.35; letter-spacing: -0.01em; font-weight: 600; }
+h4, .h4 { font-size: 1.15rem; line-height: 1.38; font-weight: 600; }
+h5, .h5 { font-size: 1.04rem; line-height: 1.42; font-weight: 600; }
+h6, .h6 { font-size: 0.95rem; line-height: 1.45; font-weight: 600; }
+
+.lead {
+    font-size: 1.06rem;
+    line-height: 1.7;
+    color: var(--sb-text-secondary);
+}
 
 small, .small {
-    font-size: 0.89rem;
-    line-height: 1.6;
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.badge {
+    font-size: 0.78rem;
+    font-weight: 600;
 }
 
 /* Global Font Size Control (A- / A / A+) */
@@ -552,9 +569,58 @@ small, .small {
 
 .card-header {
     background: var(--sb-surface);
+    color: var(--sb-text);
     border-bottom: 1px solid var(--sb-border);
     border-top-left-radius: var(--sb-radius) !important;
     border-top-right-radius: var(--sb-radius) !important;
+    padding: 0.85rem 1.15rem;
+}
+
+/* Unify legacy harsh colored card headers across ALL Admin/Portal pages to Soft Light Minimalist UI */
+.card-header.bg-dark,
+.card-header.bg-primary,
+.card-header.bg-success,
+.card-header.bg-info,
+.card-header.bg-warning,
+.card-header.bg-secondary,
+.card-header.bg-danger {
+    background-color: var(--sb-surface) !important;
+    color: var(--sb-text) !important;
+    border-bottom: 1px solid var(--sb-border) !important;
+}
+.card-header.bg-dark .text-white,
+.card-header.bg-primary .text-white,
+.card-header.bg-success .text-white,
+.card-header.bg-info .text-white,
+.card-header.bg-secondary .text-white,
+.card-header.bg-danger .text-white {
+    color: var(--sb-text) !important;
+}
+.card-header.bg-dark .text-white-50,
+.card-header.bg-primary .text-white-50 {
+    color: var(--sb-text-muted) !important;
+}
+.card-header.bg-primary { border-top: 3px solid var(--sb-accent) !important; }
+.card-header.bg-dark { border-top: 3px solid #334155 !important; }
+.card-header.bg-success { border-top: 3px solid #16a34a !important; }
+.card-header.bg-info { border-top: 3px solid #0284c7 !important; }
+.card-header.bg-warning { border-top: 3px solid #d97706 !important; }
+.card-header.bg-danger { border-top: 3px solid #dc2626 !important; }
+
+.sb-stat-card {
+    border-radius: var(--sb-radius);
+    border: 1px solid var(--sb-border) !important;
+    box-shadow: var(--sb-shadow);
+}
+.sb-stat-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
 }
 
 .sb-card:hover {

@@ -1,11 +1,12 @@
 {% extends 'public_site/base_public.html' %}
+{% set is_bn = (current_lang == 'bn') %}
 
 {% block title %}{{ _('Results') }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
 
 {% block content %}
 <section class="pub-page-header">
     <div class="container text-center">
-        <span class="pub-eyebrow mb-2"><i class="fas fa-award"></i> একাডেমিক মূল্যায়ন</span>
+        <span class="pub-eyebrow mb-2"><i class="fas fa-award"></i> {{ 'একাডেমিক মূল্যায়ন' if is_bn else 'Academic Evaluation' }}</span>
         <h1 class="h2 fw-bold text-dark mb-1">{{ _('Results') }}</h1>
         <p class="text-muted small mb-0">{{ _('Search your examination result by Student ID or Roll') }}</p>
     </div>
@@ -27,7 +28,7 @@
                         <div class="mb-3">
                             <label class="form-label small fw-semibold text-dark">{{ _('Class') }}</label>
                             <select name="class_id" class="form-select">
-                                <option value="">স্টুডেন্ট আইডি দিয়ে স্বয়ংক্রিয়ভাবে খুঁজুন...</option>
+                                <option value="">{{ 'স্টুডেন্ট আইডি দিয়ে স্বয়ংক্রিয়ভাবে খুঁজুন...' if is_bn else 'Auto-detect by Student ID...' }}</option>
                                 {% for c in classes %}
                                 <option value="{{ c.id }}">{{ c.name }}</option>
                                 {% endfor %}
@@ -39,16 +40,16 @@
                                 {% for e in exams %}
                                 <option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>
                                 {% endfor %}
-                                <option value="annual" class="fw-bold text-primary">★ চূড়ান্ত / বার্ষিক ফলাফল (Annual)</option>
+                                <option value="annual" class="fw-bold text-primary">★ {{ 'চূড়ান্ত / বার্ষিক ফলাফল' if is_bn else 'Final / Annual Result' }}</option>
                             </select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-semibold text-dark">{{ _('Student ID') }} / {{ _('Roll Number') }} <span class="text-danger">*</span></label>
-                            <input type="text" name="roll_number" class="form-control fw-semibold" placeholder="যেমন: 20261001 অথবা 01" required>
+                            <input type="text" name="roll_number" class="form-control fw-semibold" placeholder="{{ 'যেমন: 20261001 অথবা 01' if is_bn else 'e.g. 20261001 or 01' }}" required>
                         </div>
                         <div class="mb-4">
                             <label class="form-label small fw-semibold text-dark">{{ _('Phone') }}</label>
-                            <input type="text" name="phone" class="form-control" placeholder="নিবন্ধিত অভিভাবকের মোবাইল নম্বর">
+                            <input type="text" name="phone" class="form-control" placeholder="{{ 'নিবন্ধিত অভিভাবকের মোবাইল নম্বর' if is_bn else 'Registered guardian phone number' }}">
                         </div>
                         <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold py-2">
                             <i class="fas fa-search me-2"></i> {{ _('View') }} {{ _('Result') }}
