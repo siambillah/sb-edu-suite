@@ -135,12 +135,12 @@ body {
     user-select: none;
 }
 
-/* Editorial Minimalist Public Website Utilities */
+/* Editorial Minimalist Public Website Utilities (v4.0 Bespoke Redesign) */
 .pub-section {
-    padding: 4rem 0;
+    padding: 4.5rem 0;
 }
 .pub-section-sm {
-    padding: 2.75rem 0;
+    padding: 3rem 0;
 }
 .pub-eyebrow {
     display: inline-flex;
@@ -152,34 +152,90 @@ body {
     color: var(--sb-accent-text);
     background: var(--sb-accent-soft);
     border: 1px solid var(--sb-accent-border);
-    padding: 4px 12px;
+    padding: 5px 14px;
     border-radius: 999px;
 }
-.pub-hero-wrap {
-    background: radial-gradient(circle at 85% 15%, var(--sb-accent-soft) 0%, rgba(255, 255, 255, 0) 55%), #ffffff;
+.pub-hero-canvas {
+    background-color: #ffffff;
+    background-image:
+        radial-gradient(var(--sb-accent-border) 1px, transparent 1px),
+        linear-gradient(180deg, var(--sb-accent-soft) 0%, #ffffff 65%);
+    background-size: 26px 26px, 100% 100%;
     border-bottom: 1px solid var(--sb-border);
 }
-.pub-stat-inline {
-    border-left: 2px solid var(--sb-accent-border);
-    padding-left: 0.85rem;
+.pub-hero-frame {
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid var(--sb-border);
+    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.07);
+    background: #ffffff;
+}
+.pub-quick-dock {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--sb-border);
+    border-radius: 18px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    margin-top: -34px;
+    position: relative;
+    z-index: 10;
+}
+.pub-quick-tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0.95rem 1.1rem;
+    border-radius: 12px;
+    text-decoration: none;
+    color: var(--sb-text);
+    transition: background-color 0.16s ease, transform 0.16s ease;
+}
+.pub-quick-tile:hover {
+    background: var(--sb-accent-soft);
+    color: var(--sb-accent-text);
+    transform: translateY(-1px);
+}
+.pub-quick-tile .pub-tile-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--sb-accent-soft);
+    color: var(--sb-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
 }
 .pub-card {
     background: var(--sb-surface);
     border: 1px solid var(--sb-border);
-    border-radius: 16px;
+    border-radius: 18px;
     box-shadow: var(--sb-shadow);
-    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .pub-card:hover {
     border-color: var(--sb-accent-border);
-    box-shadow: var(--sb-shadow-hover);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
     transform: translateY(-2px);
+}
+.pub-program-card {
+    background: #ffffff;
+    border: 1px solid var(--sb-border);
+    border-top: 3px solid var(--sb-accent);
+    border-radius: 16px;
+    padding: 1.75rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.pub-program-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.06);
 }
 .pub-notice-row {
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 0.9rem 1.15rem;
+    padding: 1rem 1.25rem;
     border-bottom: 1px solid #f1f5f9;
     text-decoration: none;
     color: var(--sb-text);
@@ -193,7 +249,7 @@ body {
     color: var(--sb-accent-text);
 }
 .pub-date-box {
-    min-width: 58px;
+    min-width: 60px;
     text-align: center;
     padding: 6px 8px;
     border-radius: 10px;
@@ -203,10 +259,37 @@ body {
     font-weight: 700;
     line-height: 1.25;
 }
+.pub-timeline-item {
+    position: relative;
+    padding-left: 1.75rem;
+    padding-bottom: 1.35rem;
+    border-left: 2px solid var(--sb-accent-border);
+    margin-left: 0.5rem;
+}
+.pub-timeline-item:last-child {
+    border-left-color: transparent;
+    padding-bottom: 0;
+}
+.pub-timeline-dot {
+    position: absolute;
+    left: -7px;
+    top: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--sb-accent);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 2px var(--sb-accent-border);
+}
+.pub-quote-band {
+    background: linear-gradient(180deg, var(--sb-accent-soft) 0%, #f8fafc 100%);
+    border-top: 1px solid var(--sb-border);
+    border-bottom: 1px solid var(--sb-border);
+}
 .pub-cta-band {
     background: linear-gradient(135deg, var(--sb-accent-soft) 0%, #ffffff 100%);
     border: 1px solid var(--sb-accent-border);
-    border-radius: 20px;
+    border-radius: 22px;
 }
 .pub-footer-light {
     background: #ffffff;

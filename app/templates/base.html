@@ -268,94 +268,116 @@
 
         <!-- Main Column -->
         <div class="col-md-10 ms-sm-auto d-flex flex-column min-vh-100">
-            <!-- Mobile Header (Light Minimalist) -->
-            <div class="d-md-none sb-mobile-header px-3 py-2 d-flex justify-content-between align-items-center d-print-none">
+            <!-- Mobile Header (Light Minimalist — Clearly Visible Menu Button) -->
+            <div class="d-md-none sb-mobile-header px-3 py-2 d-flex justify-content-between align-items-center sticky-top d-print-none" style="z-index: 1020;">
                 <div class="d-flex align-items-center gap-2 text-truncate">
-                    <i class="fas fa-graduation-cap text-primary"></i>
-                    <strong class="text-truncate">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</strong>
+                    <button class="btn btn-light border text-dark btn-sm px-2 py-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sbMobileDrawer" aria-controls="sbMobileDrawer" aria-label="Open Menu">
+                        <i class="fas fa-bars me-1"></i><span class="small fw-semibold">মেনু</span>
+                    </button>
+                    <strong class="text-truncate small text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</strong>
                 </div>
-                <div class="d-flex align-items-center gap-1">
-                    <a href="{{ url_for('main.set_lang', lang='bn' if (current_lang or 'en') == 'en' else 'en') }}" class="btn btn-outline-info btn-sm py-0 px-2">
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                    <div class="sb-font-sizer">
+                        <button type="button" onclick="sbAdjustFontSize(-0.05)" aria-label="Smaller">A-</button>
+                        <button type="button" onclick="sbAdjustFontSize(0.05)" aria-label="Larger">A+</button>
+                    </div>
+                    <a href="{{ url_for('main.set_lang', lang='bn' if (current_lang or 'en') == 'en' else 'en') }}" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.74rem;">
                         {{ 'বাংলা' if (current_lang or 'en') == 'en' else 'EN' }}
                     </a>
-                    <button class="btn btn-outline-light btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#mobileMenu">
-                        <i class="fas fa-bars"></i>
-                    </button>
                 </div>
             </div>
 
-            <!-- Mobile Collapsible Menu -->
-            <div class="collapse d-md-none d-print-none" id="mobileMenu">
-                <div class="bg-dark p-3">
+            <!-- Mobile Slide-Over Offcanvas Drawer (Full Dashboard Navigation) -->
+            <div class="offcanvas offcanvas-start d-md-none d-print-none" tabindex="-1" id="sbMobileDrawer" aria-labelledby="sbMobileDrawerLabel" style="width: 280px;">
+                <div class="offcanvas-header border-bottom py-3">
+                    <div class="d-flex align-items-center gap-2 text-truncate">
+                        <i class="fas fa-graduation-cap text-primary"></i>
+                        <h6 class="offcanvas-title fw-bold text-truncate mb-0" id="sbMobileDrawerLabel">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</h6>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                </div>
+                <div class="offcanvas-body p-2">
+                    <div class="sb-nav-section pt-1">{{ _('Overview') }}</div>
                     {% if is_admin or is_teacher or is_accountant_or_admin %}
-                    <a href="{{ url_for('main.index') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-chart-line me-2 text-info"></i> {{ _('Dashboard') }}</a>
+                    <a href="{{ url_for('main.index') }}" class="sb-nav-link {{ 'active' if ep == 'main.index' else '' }}"><i class="fas fa-chart-line"></i> {{ _('Dashboard') }}</a>
                     {% endif %}
                     {% if (is_teacher or is_admin) and module_enabled('portals_pwa') %}
-                    <a href="{{ url_for('portal.teacher_dashboard') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-chalkboard me-2 text-success"></i> {{ _('Teacher Portal') }}</a>
+                    <a href="{{ url_for('portal.teacher_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'portal.teacher_dashboard' else '' }}"><i class="fas fa-chalkboard"></i> {{ _('Teacher Portal') }}</a>
                     {% endif %}
                     {% if (is_parent_or_student or is_admin) and module_enabled('portals_pwa') %}
-                    <a href="{{ url_for('portal.parent_dashboard') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-user-friends me-2 text-warning"></i> {{ _('Parent Portal') }}</a>
+                    <a href="{{ url_for('portal.parent_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'portal.parent_dashboard' else '' }}"><i class="fas fa-user-friends"></i> {{ _('Parent Portal') }}</a>
                     {% endif %}
+
                     {% if is_admin %}
-                        <a href="{{ url_for('students.add_student') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-user-plus me-2 text-success"></i> {{ _('Add Student') }}</a>
-                        <a href="{{ url_for('students.students_list') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-users me-2 text-primary"></i> {{ _('Students Directory') }}</a>
-                        <a href="{{ url_for('students.promote_students') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-level-up-alt me-2 text-warning"></i> {{ _('Promote Session') }}</a>
-                        <a href="{{ url_for('academic.academic_setup') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-book me-2 text-warning"></i> {{ _('Academic Setup') }}</a>
-                        <a href="{{ url_for('main.add_teacher') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-chalkboard-teacher me-2 text-success"></i> {{ _('Manage Teachers') }}</a>
+                    <div class="sb-nav-section">{{ _('Students') }}</div>
+                    <a href="{{ url_for('students.add_student') }}" class="sb-nav-link {{ 'active' if ep == 'students.add_student' else '' }}"><i class="fas fa-user-plus"></i> {{ _('Add Student') }}</a>
+                    <a href="{{ url_for('students.students_list') }}" class="sb-nav-link {{ 'active' if ep == 'students.students_list' else '' }}"><i class="fas fa-users"></i> {{ _('Students Directory') }}</a>
+                    <a href="{{ url_for('students.promote_students') }}" class="sb-nav-link {{ 'active' if ep == 'students.promote_students' else '' }}"><i class="fas fa-level-up-alt"></i> {{ _('Promote Session') }}</a>
                     {% endif %}
+
                     {% if is_admin or is_teacher %}
-                        {% if module_enabled('results_cards') %}
-                        <a href="{{ url_for('marks.marks_entry') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-edit me-2 text-info"></i> {{ _('Marks Entry') }}</a>
-                        {% endif %}
-                        <a href="{{ url_for('operations.attendance_entry') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-clipboard-check me-2 text-success"></i> {{ _('Attendance') }}</a>
-                        {% if module_enabled('portals_pwa') %}
-                        <a href="{{ url_for('portal.routines') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-calendar-week me-2 text-primary"></i> {{ _('Routines') }}</a>
-                        <a href="{{ url_for('portal.homework_list') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-book-open me-2 text-warning"></i> {{ _('Homework') }}</a>
-                        {% endif %}
-                        {% if module_enabled('hr_biometric') %}
-                        <a href="{{ url_for('hr.leaves') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-calendar-minus me-2 text-warning"></i> {{ _('Leave Management') }}</a>
-                        {% endif %}
+                    <div class="sb-nav-section">{{ _('Academic & Marks') }}</div>
+                    {% if module_enabled('results_cards') %}
+                    <a href="{{ url_for('marks.marks_entry') }}" class="sb-nav-link {{ 'active' if ep == 'marks.marks_entry' else '' }}"><i class="fas fa-edit"></i> {{ _('Marks Entry') }}</a>
                     {% endif %}
-                    {% if is_accountant_or_admin %}
-                        {% if module_enabled('fees_accounting') %}
-                        <a href="{{ url_for('operations.fees_dashboard') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-coins me-2 text-warning"></i> {{ _('Fees & Receipts') }}</a>
-                        {% endif %}
-                        {% if module_enabled('online_payment') %}
-                        <a href="{{ url_for('payments.admin_payments') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-credit-card me-2 text-success"></i> {{ _('Payment Approvals') }}</a>
-                        {% endif %}
-                        {% if module_enabled('fees_accounting') %}
-                        <a href="{{ url_for('accounting.vouchers') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-file-invoice-dollar me-2 text-info"></i> {{ _('Vouchers') }}</a>
-                        {% endif %}
-                        {% if module_enabled('hr_biometric') %}
-                        <a href="{{ url_for('hr.payroll') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-money-check-alt me-2 text-success"></i> {{ _('Payroll & Salary') }}</a>
-                        {% endif %}
+                    <a href="{{ url_for('operations.attendance_entry') }}" class="sb-nav-link {{ 'active' if ep == 'operations.attendance_entry' else '' }}"><i class="fas fa-clipboard-check"></i> {{ _('Attendance') }}</a>
+                    <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}"><i class="fas fa-file-signature"></i> প্রশ্নপত্র বিল্ডার</a>
+                    {% if module_enabled('portals_pwa') %}
+                    <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}"><i class="fas fa-calendar-week"></i> {{ _('Routines') }}</a>
+                    <a href="{{ url_for('portal.homework_list') }}" class="sb-nav-link {{ 'active' if ep == 'portal.homework_list' else '' }}"><i class="fas fa-book-open"></i> {{ _('Homework') }}</a>
                     {% endif %}
+                    {% endif %}
+
                     {% if is_admin %}
-                        {% if module_enabled('results_cards') %}
-                        <a href="{{ url_for('reports.tabulation_sheet') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-table me-2 text-info"></i> {{ _('Tabulation Sheet') }}</a>
-                        <a href="{{ url_for('reports.individual_marksheet') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-file-invoice me-2 text-primary"></i> {{ _('Marksheets') }}</a>
-                        <a href="{{ url_for('reports.bulk_marksheets') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-layer-group me-2 text-info"></i> {{ _('Bulk Class Print') }}</a>
-                        <a href="{{ url_for('reports.admit_cards') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-id-badge me-2 text-success"></i> {{ _('Admit & Seat Plan') }}</a>
-                        <a href="{{ url_for('reports.id_cards') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-address-card me-2 text-warning"></i> {{ _('Student ID Cards') }}</a>
-                        <a href="{{ url_for('operations.certificates') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-certificate me-2 text-info"></i> {{ _('Testimonial & TC') }}</a>
-                        {% endif %}
-                        {% if module_enabled('hr_biometric') %}
-                        <a href="{{ url_for('hr.staff_list') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-id-card-alt me-2 text-primary"></i> {{ _('Staff Directory') }}</a>
-                        {% endif %}
-                        {% if module_enabled('website_cms') %}
-                        <a href="{{ url_for('website.admin_dashboard') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-globe me-2 text-info"></i> {{ _('Website CMS') }}</a>
-                        {% endif %}
-                        {% if module_enabled('multi_branch') %}
-                        <a href="{{ url_for('superadmin.branches') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-code-branch me-2 text-info"></i> {{ _('Branches') }}</a>
-                        {% endif %}
-                        {% if is_superadmin %}
-                        <a href="{{ url_for('superadmin.tenants') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-building me-2 text-warning"></i> {{ _('Tenants') }}</a>
-                        {% endif %}
-                        <a href="{{ url_for('operations.audit_logs') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-history me-2 text-info"></i> {{ _('Activity Logs') }}</a>
-                        <a href="{{ url_for('main.settings') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-cog me-2"></i> {{ _('Settings & Backup') }}</a>
-                        <a href="{{ url_for('operations.license_page') }}" class="text-white d-block py-2 border-bottom border-secondary text-decoration-none"><i class="fas fa-key me-2 text-warning"></i> {{ _('License & Trial') }}</a>
+                    <a href="{{ url_for('academic.academic_setup') }}" class="sb-nav-link {{ 'active' if ep == 'academic.academic_setup' else '' }}"><i class="fas fa-book"></i> {{ _('Academic Setup') }}</a>
+                    <a href="{{ url_for('main.add_teacher') }}" class="sb-nav-link {{ 'active' if ep == 'main.add_teacher' else '' }}"><i class="fas fa-chalkboard-teacher"></i> {{ _('Manage Teachers') }}</a>
+                    {% if module_enabled('results_cards') %}
+                    <div class="sb-nav-section">{{ _('Reports & Cards') }}</div>
+                    <a href="{{ url_for('reports.tabulation_sheet') }}" class="sb-nav-link {{ 'active' if ep == 'reports.tabulation_sheet' else '' }}"><i class="fas fa-table"></i> {{ _('Tabulation Sheet') }}</a>
+                    <a href="{{ url_for('reports.individual_marksheet') }}" class="sb-nav-link {{ 'active' if ep == 'reports.individual_marksheet' else '' }}"><i class="fas fa-file-invoice"></i> {{ _('Marksheets') }}</a>
+                    <a href="{{ url_for('reports.bulk_marksheets') }}" class="sb-nav-link {{ 'active' if ep == 'reports.bulk_marksheets' else '' }}"><i class="fas fa-layer-group"></i> {{ _('Bulk Class Print') }}</a>
+                    <a href="{{ url_for('reports.admit_cards') }}" class="sb-nav-link {{ 'active' if ep == 'reports.admit_cards' else '' }}"><i class="fas fa-id-badge"></i> {{ _('Admit & Seat Plan') }}</a>
+                    <a href="{{ url_for('reports.id_cards') }}" class="sb-nav-link {{ 'active' if ep == 'reports.id_cards' else '' }}"><i class="fas fa-address-card"></i> {{ _('Student ID Cards') }}</a>
+                    <a href="{{ url_for('operations.certificates') }}" class="sb-nav-link {{ 'active' if ep == 'operations.certificates' else '' }}"><i class="fas fa-certificate"></i> {{ _('Testimonial & TC') }}</a>
                     {% endif %}
-                    <a href="{{ url_for('main.logout') }}" class="btn btn-danger btn-sm w-100 mt-3 fw-bold"><i class="fas fa-sign-out-alt me-1"></i> {{ _('Logout') }}</a>
+                    {% endif %}
+
+                    {% if is_accountant_or_admin and (module_enabled('fees_accounting') or module_enabled('online_payment')) %}
+                    <div class="sb-nav-section">{{ _('Accounting') }} &amp; {{ _('Fees') }}</div>
+                    {% if module_enabled('fees_accounting') %}
+                    <a href="{{ url_for('operations.fees_dashboard') }}" class="sb-nav-link"><i class="fas fa-coins"></i> {{ _('Fees & Receipts') }}</a>
+                    <a href="{{ url_for('accounting.vouchers') }}" class="sb-nav-link"><i class="fas fa-file-invoice-dollar"></i> {{ _('Vouchers') }}</a>
+                    <a href="{{ url_for('accounting.cashbook') }}" class="sb-nav-link"><i class="fas fa-book-reader"></i> {{ _('Cashbook') }}</a>
+                    {% endif %}
+                    {% if module_enabled('online_payment') %}
+                    <a href="{{ url_for('payments.admin_payments') }}" class="sb-nav-link"><i class="fas fa-credit-card"></i> {{ _('Payment Approvals') }}</a>
+                    {% endif %}
+                    {% endif %}
+
+                    {% if is_admin %}
+                    {% if module_enabled('hr_biometric') %}
+                    <div class="sb-nav-section">{{ _('HR & Biometric') }}</div>
+                    <a href="{{ url_for('hr.staff_list') }}" class="sb-nav-link"><i class="fas fa-id-card-alt"></i> {{ _('Staff Directory') }}</a>
+                    <a href="{{ url_for('hr.staff_attendance') }}" class="sb-nav-link"><i class="fas fa-user-clock"></i> {{ _('Staff Attendance') }}</a>
+                    <a href="{{ url_for('hr.payroll') }}" class="sb-nav-link"><i class="fas fa-money-check-alt"></i> {{ _('Payroll & Salary') }}</a>
+                    {% endif %}
+                    {% if module_enabled('website_cms') %}
+                    <div class="sb-nav-section">{{ _('Website CMS') }}</div>
+                    <a href="{{ url_for('website.admin_dashboard') }}" class="sb-nav-link"><i class="fas fa-globe"></i> {{ _('Website CMS') }}</a>
+                    <a href="{{ url_for('website.admin_notices') }}" class="sb-nav-link"><i class="fas fa-bullhorn"></i> {{ _('Notice Board') }}</a>
+                    <a href="{{ url_for('website.admin_admissions') }}" class="sb-nav-link"><i class="fas fa-user-check"></i> {{ _('Online Admission') }}</a>
+                    {% endif %}
+                    <div class="sb-nav-section">{{ _('Administration') }}</div>
+                    <a href="{{ url_for('main.settings') }}" class="sb-nav-link {{ 'active' if ep == 'main.settings' else '' }}"><i class="fas fa-cog"></i> {{ _('Settings & Backup') }}</a>
+                    <a href="{{ url_for('operations.audit_logs') }}" class="sb-nav-link"><i class="fas fa-history"></i> {{ _('Activity Logs') }}</a>
+                    <a href="{{ url_for('operations.license_page') }}" class="sb-nav-link"><i class="fas fa-key"></i> {{ _('License & Trial') }}</a>
+                    {% endif %}
+
+                    <div class="p-2 mt-3 border-top">
+                        <a href="{{ url_for('main.logout') }}" class="sb-nav-link text-danger justify-content-center fw-semibold" style="background: #fef2f2;">
+                            <i class="fas fa-sign-out-alt text-danger"></i> {{ _('Logout') }}
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -484,34 +506,27 @@
     </div>
 </div>
 
-<!-- Mobile Bottom Navigation Bar -->
-<nav class="d-md-none fixed-bottom sb-mobile-bottom-nav d-print-none d-flex align-items-center" aria-label="Mobile Navigation">
-    <a href="{{ url_for('main.index') if (is_admin or is_teacher or is_accountant_or_admin) else url_for('portal.parent_dashboard') }}" class="{{ 'active' if ep in ['main.index', 'portal.parent_dashboard'] else '' }}">
-        <i class="fas fa-home"></i>
-        <span>{{ _('Home') }}</span>
+<!-- Mobile Bottom Navigation Bar (Clean Light + Menu Drawer Trigger) -->
+<nav class="d-md-none fixed-bottom sb-mobile-bottom-nav d-print-none d-flex align-items-center bg-white border-top" style="box-shadow: 0 -2px 12px rgba(15,23,42,0.06); z-index: 1030;" aria-label="Mobile Navigation">
+    <a href="{{ url_for('main.index') if (is_admin or is_teacher or is_accountant_or_admin) else url_for('portal.parent_dashboard') }}" class="flex-fill text-center py-2 text-decoration-none {{ 'text-primary fw-semibold' if ep in ['main.index', 'portal.parent_dashboard'] else 'text-secondary' }}" style="font-size:0.72rem;">
+        <i class="fas fa-home d-block mb-1"></i>{{ _('Home') }}
     </a>
-    <a href="{{ url_for('operations.attendance_entry') if (is_admin or is_teacher) else url_for('portal.parent_dashboard') }}" class="{{ 'active' if ep == 'operations.attendance_entry' else '' }}">
-        <i class="fas fa-clipboard-check"></i>
-        <span>{{ _('Attendance') }}</span>
+    <a href="{{ url_for('operations.attendance_entry') if (is_admin or is_teacher) else url_for('portal.parent_dashboard') }}" class="flex-fill text-center py-2 text-decoration-none {{ 'text-primary fw-semibold' if ep == 'operations.attendance_entry' else 'text-secondary' }}" style="font-size:0.72rem;">
+        <i class="fas fa-clipboard-check d-block mb-1"></i>{{ _('Attendance') }}
     </a>
-    {% if (is_accountant_or_admin and module_enabled('fees_accounting')) or (not is_accountant_or_admin and module_enabled('online_payment')) %}
-    <a href="{{ url_for('operations.fees_dashboard') if is_accountant_or_admin else url_for('payments.pay_portal') }}" class="{{ 'active' if ep in ['operations.fees_dashboard', 'payments.pay_portal'] else '' }}">
-        <i class="fas fa-coins"></i>
-        <span>{{ _('Fees') }}</span>
+    {% if is_admin or is_teacher %}
+    <a href="{{ url_for('questions.list_papers') }}" class="flex-fill text-center py-2 text-decoration-none {{ 'text-primary fw-semibold' if ep.startswith('questions.') else 'text-secondary' }}" style="font-size:0.72rem;">
+        <i class="fas fa-file-signature d-block mb-1"></i>প্রশ্নপত্র
     </a>
     {% endif %}
-    {% if (is_admin and module_enabled('results_cards')) or (not is_admin and module_enabled('website_cms')) %}
-    <a href="{{ url_for('reports.tabulation_sheet') if is_admin else url_for('website.results') }}" class="{{ 'active' if ep in ['reports.tabulation_sheet', 'website.results'] else '' }}">
-        <i class="fas fa-award"></i>
-        <span>{{ _('Results') }}</span>
+    {% if is_accountant_or_admin and module_enabled('fees_accounting') %}
+    <a href="{{ url_for('operations.fees_dashboard') }}" class="flex-fill text-center py-2 text-decoration-none {{ 'text-primary fw-semibold' if ep == 'operations.fees_dashboard' else 'text-secondary' }}" style="font-size:0.72rem;">
+        <i class="fas fa-coins d-block mb-1"></i>{{ _('Fees') }}
     </a>
     {% endif %}
-    {% if module_enabled('website_cms') %}
-    <a href="{{ url_for('website.admin_notices') if is_admin else url_for('website.notices') }}" class="{{ 'active' if ep in ['website.admin_notices', 'website.notices'] else '' }}">
-        <i class="fas fa-bullhorn"></i>
-        <span>{{ _('Notices') }}</span>
+    <a href="#sbMobileDrawer" data-bs-toggle="offcanvas" role="button" aria-controls="sbMobileDrawer" class="flex-fill text-center py-2 text-decoration-none text-dark fw-semibold" style="font-size:0.72rem;">
+        <i class="fas fa-bars d-block mb-1 text-primary"></i>সব মেনু
     </a>
-    {% endif %}
 </nav>
 
 <!-- 100% Offline Local JS Bundles -->
