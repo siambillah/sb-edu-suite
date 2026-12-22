@@ -1,7 +1,7 @@
 {% extends 'public_site/base_public.html' %}
 
 {% set cfg = site_setting or system_settings %}
-{% set school_title = (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB EduSuite')) %}
+{% set school_title = display_school_name or (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB EduSuite')) %}
 {% set cms_on = module_enabled('website_cms') %}
 {% set pay_on = module_enabled('online_payment') %}
 {% set is_bn = (current_lang == 'bn') %}

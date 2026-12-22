@@ -27,22 +27,30 @@
             <div class="card-body p-4">
                 <form method="POST" action="{{ url_for('main.settings') }}" enctype="multipart/form-data">
 
-                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-school me-1"></i> General Information</h6>
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-school me-1"></i> {{ 'সাধারণ তথ্য' if (current_lang == 'bn') else 'General Information' }}</h6>
                     <div class="row g-3 mb-4">
                         <div class="col-md-5">
                             <label class="form-label fw-semibold small">
-                                School Name *
+                                School Name (English) *
                                 {% if license_info and license_info.school_locked %}<span class="badge bg-info text-dark ms-1">License Locked</span>{% endif %}
                             </label>
                             <input type="text" class="form-control" name="school_name" value="{{ setting.school_name }}" {% if license_info and license_info.school_locked %}readonly{% endif %} required>
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label fw-semibold small">School Address *</label>
-                            <input type="text" class="form-control" name="school_address" value="{{ setting.school_address }}" required>
+                            <label class="form-label fw-semibold small">প্রতিষ্ঠানের নাম (বাংলা)</label>
+                            <input type="text" class="form-control" name="school_name_bn" value="{{ setting.school_name_bn or '' }}" placeholder="যেমন: সানরাইজ মডেল স্কুল অ্যান্ড মাদ্রাসা">
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label fw-semibold small">Active Session</label>
+                            <label class="form-label fw-semibold small">{{ _('Session') }}</label>
                             <input type="text" class="form-control fw-bold" name="active_session" value="{{ setting.active_session or '2026' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">School Address (English) *</label>
+                            <input type="text" class="form-control" name="school_address" value="{{ setting.school_address }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">প্রতিষ্ঠানের ঠিকানা (বাংলা)</label>
+                            <input type="text" class="form-control" name="school_address_bn" value="{{ setting.school_address_bn or '' }}" placeholder="যেমন: মিরপুর-১০, ঢাকা-১২১৬, বাংলাদেশ">
                         </div>
                     </div>
 

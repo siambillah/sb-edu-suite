@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
-    <title>{% block title %}{{ (site_setting.school_name if site_setting and site_setting.school_name else (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite')) }}{% endblock %}</title>
+    <title>{% block title %}{{ display_school_name or (site_setting.school_name if site_setting and site_setting.school_name else 'SB EduSuite') }}{% endblock %}</title>
     <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
@@ -166,7 +166,7 @@
 <body class="d-flex flex-column min-vh-100 {{ _font_cls }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 
 {% set cfg = site_setting or system_settings %}
-{% set school_title = (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB EduSuite')) %}
+{% set school_title = display_school_name or (cfg.school_name if cfg and cfg.school_name else (current_tenant.name if current_tenant else 'SB EduSuite')) %}
 {% set ep = request.endpoint or '' %}
 {% set in_demo_preview = session.get('preview_tenant_slug') or (cfg and cfg.is_demo_mode) %}
 {% set cms_on = module_enabled('website_cms') %}
@@ -346,7 +346,7 @@
                     {% endif %}
                     <h6 class="fw-bold text-dark mb-0">{{ school_title }}</h6>
                 </div>
-                <p class="small text-muted mb-2">{{ cfg.school_address if cfg and cfg.school_address else ('আধুনিক ও নৈতিক শিক্ষার সমন্বিত শিক্ষাপ্রতিষ্ঠান।' if is_bn else 'A modern and value-driven educational institution.') }}</p>
+                <p class="small text-muted mb-2">{{ display_school_address if display_school_address else (cfg.school_address if cfg and cfg.school_address else ('আধুনিক ও নৈতিক শিক্ষার সমন্বিত শিক্ষাপ্রতিষ্ঠান।' if is_bn else 'A modern and value-driven educational institution.')) }}</p>
                 <div class="small text-muted">
                     {% if cfg and cfg.phone %}<div><i class="fas fa-phone-alt me-2 text-primary"></i>{{ cfg.phone }}</div>{% endif %}
                     {% if cfg and cfg.email %}<div><i class="fas fa-envelope me-2 text-primary"></i>{{ cfg.email }}</div>{% endif %}

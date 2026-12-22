@@ -770,7 +770,9 @@ def settings():
             setting.school_name = lic['locked_school_name']
         else:
             setting.school_name = new_school_name
+        setting.school_name_bn = (request.form.get('school_name_bn') or '').strip()[:180] or None
         setting.school_address = (request.form.get('school_address') or setting.school_address).strip()
+        setting.school_address_bn = (request.form.get('school_address_bn') or '').strip()[:300] or None
         try:
             pass_pct = float((request.form.get('pass_marks_percentage') or '33').strip())
         except (ValueError, TypeError):

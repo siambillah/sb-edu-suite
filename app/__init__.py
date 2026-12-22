@@ -167,6 +167,8 @@ def ensure_database_schema_for_engine(engine):
             ("letterhead_image", "VARCHAR(255)"),
             ("letterhead_mode", "VARCHAR(20) DEFAULT 'header_only'"),
             ("letterhead_top_margin_mm", "INTEGER DEFAULT 38"),
+            ("school_name_bn", "VARCHAR(180)"),
+            ("school_address_bn", "VARCHAR(300)"),
         ],
         "branch": [
             ("tenant_id", "INTEGER"),
@@ -417,11 +419,19 @@ def create_app():
                 if cf['filename'] == target_fname:
                     custom_font_item = cf
                     break
+        from app.services.i18n import get_current_lang
+        _lang = get_current_lang()
+        _s_en = (getattr(st, 'school_name', None) or '').strip() if st else ''
+        _s_bn = (getattr(st, 'school_name_bn', None) or '').strip() if st else ''
+        _a_en = (getattr(st, 'school_address', None) or '').strip() if st else ''
+        _a_bn = (getattr(st, 'school_address_bn', None) or '').strip() if st else ''
         return {
             'available_custom_fonts': custom_fonts,
             'active_ui_accent': accent,
             'active_bangla_font': font_choice,
             'active_custom_font_item': custom_font_item,
+            'display_school_name': (_s_bn if (_lang == 'bn' and _s_bn) else (_s_en or _s_bn or 'SB EduSuite')),
+            'display_school_address': (_a_bn if (_lang == 'bn' and _a_bn) else (_a_en or _a_bn)),
         }
 
     app.before_request(resolve_tenant_and_branch)

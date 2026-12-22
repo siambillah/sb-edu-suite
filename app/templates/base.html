@@ -59,7 +59,7 @@
                     </div>
                 {% endif %}
                 <div class="sb-brand-name">
-                    {{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}
+                    {{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}
                 </div>
                 <div class="d-flex justify-content-center flex-wrap gap-1 mt-2">
                     <span class="sb-badge-soft" style="font-size: 0.68rem;">
@@ -275,7 +275,7 @@
                     <button class="btn btn-light border text-dark btn-sm px-2 py-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sbMobileDrawer" aria-controls="sbMobileDrawer" aria-label="Open Menu">
                         <i class="fas fa-bars me-1"></i><span class="small fw-semibold">{{ _('Menu') }}</span>
                     </button>
-                    <strong class="text-truncate small text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</strong>
+                    <strong class="text-truncate small text-dark">{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}</strong>
                 </div>
                 <div class="d-flex align-items-center gap-1 flex-shrink-0">
                     <div class="sb-font-sizer">
@@ -293,7 +293,7 @@
                 <div class="offcanvas-header border-bottom py-3">
                     <div class="d-flex align-items-center gap-2 text-truncate">
                         <i class="fas fa-graduation-cap text-primary"></i>
-                        <h6 class="offcanvas-title fw-bold text-truncate mb-0" id="sbMobileDrawerLabel">{{ system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite' }}</h6>
+                        <h6 class="offcanvas-title fw-bold text-truncate mb-0" id="sbMobileDrawerLabel">{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}</h6>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
                 </div>
@@ -495,7 +495,7 @@
             <footer class="py-3 bg-white border-top text-center mt-auto d-print-none">
                 <div class="container">
                     <span class="text-muted small">
-                        &copy; <span id="currentYear"></span> {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Management System' }}. All rights reserved.
+                        &copy; <span id="currentYear"></span> {{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}.
                         &nbsp;|&nbsp; Developed with <i class="fas fa-heart text-danger"></i> by
                         <a href="https://github.com/siambillah" target="_blank" rel="noopener noreferrer" class="text-primary fw-bold text-decoration-none">
                             <i class="fab fa-github me-1"></i>Siam Billah
