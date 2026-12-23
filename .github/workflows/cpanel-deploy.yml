@@ -1,0 +1,59 @@
+name: Deploy to HostSeba cPanel
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  ftp-deploy:
+    name: Upload Code & Restart Passenger
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Touch Passenger restart trigger
+        run: |
+          mkdir -p tmp
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > tmp/restart.txt
+
+      - name: Deploy code via FTP to cPanel
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.github/**
+            **/__pycache__/**
+            **/*.pyc
+            **/venv/**
+            **/.venv/**
+            **/*.db
+            **/*.db-wal
+            **/*.db-shm
+            **/*.sqlite*
+            tenants/**
+            instance/**
+            .env
+            .env.*
+            .secret_key
+            client_secret.json
+            token.json
+            license_private_key.json
+            app/static/uploads/**
+            build/**
+            dist/**
+            installer/**
+            2025 Data/**
+            tests/**
+            tools/**
+            *.bat
+            *.spec
+            Student_Data.xlsx
