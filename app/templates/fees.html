@@ -7,7 +7,10 @@
         <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-coins me-2 text-warning"></i>{{ _('Fees & Receipts') }}</h1>
         <small class="text-muted">ভর্তি ফি, মাসিক বেতন ও পরীক্ষার ফি সংগ্রহ এবং প্রিন্টেবল মানি রসিদ</small>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-warning text-dark fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#classFeeSetupPanel" aria-expanded="true">
+            <i class="fas fa-sliders-h me-1"></i> ক্লাস ভেদে ফি সেটআপ
+        </button>
         <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-outline-primary fw-semibold">
             <i class="fas fa-file-invoice-dollar me-1"></i> {{ _('Vouchers') }}
         </a>
@@ -54,6 +57,72 @@
     </div>
 </div>
 
+<!-- Class-wise Fee Setup (Section 6.1) -->
+<div class="collapse show mb-4" id="classFeeSetupPanel">
+    <div class="card border-0 shadow-sm border-top border-4 border-warning">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-layer-group me-2 text-warning"></i>ক্লাস ভেদে ফি সেটআপ (Class-wise Fee Structure)</h6>
+                <small class="text-muted">প্রতিটি ক্লাসের জন্য মাসিক, পরীক্ষা, ভর্তি, সেশন ও অন্যান্য ফি নির্ধারণ করুন — ফি সংগ্রহ ও অভিভাবক পোর্টালের বকেয়া হিসাবে স্বয়ংক্রিয়ভাবে ব্যবহৃত হবে।</small>
+            </div>
+            <form method="GET" action="{{ url_for('operations.fees_dashboard') }}" class="d-flex align-items-center gap-2">
+                <label class="small fw-semibold text-muted mb-0">সেশন:</label>
+                <select name="fee_session" class="form-select form-select-sm" style="width: 110px;" onchange="this.form.submit()">
+                    {% for s in sessions %}
+                        <option value="{{ s }}" {% if fee_session == s|string %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                    {% if fee_session and fee_session not in sessions %}
+                        <option value="{{ fee_session }}" selected>{{ fee_session }}</option>
+                    {% endif %}
+                </select>
+            </form>
+        </div>
+        <div class="card-body p-0">
+            <form method="POST" action="{{ url_for('operations.save_class_fee_structure') }}">
+                <input type="hidden" name="session_year" value="{{ fee_session }}">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3" style="min-width: 130px;">ক্লাস (Class)</th>
+                                <th>মাসিক ফি (৳)</th>
+                                <th>পরীক্ষার ফি (৳)</th>
+                                <th>ভর্তি ফি (৳)</th>
+                                <th>সেশন ফি (৳)</th>
+                                <th>অন্যান্য ফি (৳)</th>
+                                <th class="pe-3">অন্যান্য ফি বিবরণ (Label)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in classes %}
+                            {% set fs = fee_structures_by_class.get(c.id) %}
+                            <tr>
+                                <td class="ps-3 fw-bold text-dark">{{ c.name }}</td>
+                                <td><input type="number" step="0.01" min="0" name="monthly_fee_{{ c.id }}" class="form-control form-control-sm" value="{{ '%.0f'|format(fs.monthly_fee) if fs and fs.monthly_fee else '' }}" placeholder="0"></td>
+                                <td><input type="number" step="0.01" min="0" name="exam_fee_{{ c.id }}" class="form-control form-control-sm" value="{{ '%.0f'|format(fs.exam_fee) if fs and fs.exam_fee else '' }}" placeholder="0"></td>
+                                <td><input type="number" step="0.01" min="0" name="admission_fee_{{ c.id }}" class="form-control form-control-sm" value="{{ '%.0f'|format(fs.admission_fee) if fs and fs.admission_fee else '' }}" placeholder="0"></td>
+                                <td><input type="number" step="0.01" min="0" name="session_fee_{{ c.id }}" class="form-control form-control-sm" value="{{ '%.0f'|format(fs.session_fee) if fs and fs.session_fee else '' }}" placeholder="0"></td>
+                                <td><input type="number" step="0.01" min="0" name="other_fee_{{ c.id }}" class="form-control form-control-sm" value="{{ '%.0f'|format(fs.other_fee) if fs and fs.other_fee else '' }}" placeholder="0"></td>
+                                <td class="pe-3"><input type="text" name="other_fee_label_{{ c.id }}" class="form-control form-control-sm" value="{{ fs.other_fee_label if fs and fs.other_fee_label else '' }}" placeholder="যেমন: আইডি কার্ড / ডায়েরি"></td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7" class="text-center text-muted py-3">কোনো ক্লাস পাওয়া যায়নি।</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if classes %}
+                <div class="p-3 bg-light border-top d-flex justify-content-end">
+                    <button type="submit" class="btn btn-warning text-dark fw-bold px-4">
+                        <i class="fas fa-save me-1"></i> ক্লাস ফি সেটআপ সেভ করুন
+                    </button>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="row g-4">
     <!-- Collect Fee Form -->
     <div class="col-lg-4">
@@ -65,7 +134,7 @@
                 <form method="POST" action="{{ url_for('operations.fees_dashboard') }}">
                     <div class="mb-3">
                         <label class="form-label fw-semibold small">Class (Optional if entering Student ID)</label>
-                        <select name="class_id" class="form-select form-select-sm">
+                        <select name="class_id" id="feeClassSelect" class="form-select form-select-sm" onchange="autoFillClassFee()">
                             <option value="">Auto-detect by Student ID</option>
                             {% for c in classes %}
                                 <option value="{{ c.id }}">{{ c.name }}</option>
@@ -79,11 +148,12 @@
                     <div class="row g-2 mb-3">
                         <div class="col-7">
                             <label class="form-label fw-semibold small">Fee Type *</label>
-                            <select name="fee_type" class="form-select form-select-sm" required>
+                            <select name="fee_type" id="feeTypeSelect" class="form-select form-select-sm" onchange="autoFillClassFee()" required>
                                 <option value="Monthly Tuition">Monthly Tuition (মাসিক বেতন)</option>
                                 <option value="Admission Fee">Admission Fee (ভর্তি ফি)</option>
                                 <option value="Exam Fee">Exam Fee (পরীক্ষার ফি)</option>
                                 <option value="Session Fee">Session Fee (সেশন চার্জ)</option>
+                                <option value="Due Payment">Due Payment (বকেয়া পরিশোধ)</option>
                                 <option value="ID Card Fee">ID Card / Tie / Diary Fee</option>
                                 <option value="Other">Other (অন্যান্য)</option>
                             </select>
@@ -98,7 +168,8 @@
                             </select>
                         </div>
                     </div>
-                    <div class="row g-2 mb-3">
+                    <div id="autoFeeHint" class="small text-primary mb-2 d-none"><i class="fas fa-magic me-1"></i><span></span></div>
+                    <div class="row g-2 mb-2">
                         <div class="col-4">
                             <label class="form-label fw-semibold small">Fee Amount *</label>
                             <input type="number" step="0.01" min="0" name="amount" id="feeAmount" class="form-control form-control-sm" oninput="calcPaid()" required placeholder="500">
@@ -109,9 +180,10 @@
                         </div>
                         <div class="col-4">
                             <label class="form-label fw-semibold small text-success">Paid (৳) *</label>
-                            <input type="number" step="0.01" min="0" name="paid_amount" id="feePaid" class="form-control form-control-sm border-success fw-bold text-success" required>
+                            <input type="number" step="0.01" min="0" name="paid_amount" id="feePaid" class="form-control form-control-sm border-success fw-bold text-success" oninput="updateDuePreview()" required>
                         </div>
                     </div>
+                    <div id="feeDuePreview" class="small text-danger fw-semibold mb-2 d-none"></div>
                     <div class="row g-2 mb-3">
                         <div class="col-6">
                             <label class="form-label fw-semibold small">Payment Method</label>
@@ -158,7 +230,7 @@
                     <div class="col-md-3">
                         <select name="filter_type" class="form-select form-select-sm">
                             <option value="">All Fee Types</option>
-                            {% for ft in ['Monthly Tuition', 'Admission Fee', 'Exam Fee', 'Session Fee', 'ID Card Fee', 'Other'] %}
+                            {% for ft in ['Monthly Tuition', 'Admission Fee', 'Exam Fee', 'Session Fee', 'Due Payment', 'ID Card Fee', 'Other'] %}
                                 <option value="{{ ft }}" {% if filter_type == ft %}selected{% endif %}>{{ ft }}</option>
                             {% endfor %}
                         </select>
@@ -184,8 +256,15 @@
                         </thead>
                         <tbody>
                             {% for p in payments %}
+                            {% set v = vouchers_by_id.get(p.voucher_id) if vouchers_by_id else None %}
+                            {% set row_due = (p.amount or 0) - (p.discount or 0) - (p.paid_amount or 0) %}
                             <tr>
-                                <td class="ps-3"><span class="badge bg-dark font-monospace">{{ p.receipt_no }}</span></td>
+                                <td class="ps-3">
+                                    <span class="badge bg-dark font-monospace">{{ p.receipt_no }}</span>
+                                    {% if v %}
+                                    <br><a href="{{ url_for('accounting.vouchers') }}" class="badge bg-primary-subtle text-primary border border-primary-subtle text-decoration-none mt-1" title="Auto Credit Voucher"><i class="fas fa-file-invoice me-1"></i>{{ v.voucher_no }}</a>
+                                    {% endif %}
+                                </td>
                                 <td>{{ p.payment_date }}</td>
                                 <td>
                                     <div class="fw-bold">{{ p.student.name_en if p.student else 'N/A' }}</div>
@@ -197,6 +276,7 @@
                                 </td>
                                 <td class="text-end fw-bold text-success">
                                     ৳ {{ "%.2f"|format(p.paid_amount) }}
+                                    {% if row_due > 0.01 %}<br><span class="badge bg-danger-subtle text-danger">বকেয়া: ৳{{ "%.2f"|format(row_due) }}</span>{% endif %}
                                     <br><span class="badge bg-light text-dark border">{{ p.payment_method }}</span>
                                 </td>
                                 <td class="text-end pe-3">
@@ -222,11 +302,58 @@
 </div>
 
 <script>
+const CLASS_FEE_STRUCTURES = {{ fee_structures_json|safe if fee_structures_json else '{}' }};
+
+function autoFillClassFee() {
+    const clsId = document.getElementById('feeClassSelect').value;
+    const feeType = document.getElementById('feeTypeSelect').value;
+    const hintEl = document.getElementById('autoFeeHint');
+    if (!clsId || !CLASS_FEE_STRUCTURES[clsId]) {
+        if (hintEl) hintEl.classList.add('d-none');
+        return;
+    }
+    const fs = CLASS_FEE_STRUCTURES[clsId];
+    let val = 0;
+    if (feeType === 'Monthly Tuition') val = fs.monthly_fee || 0;
+    else if (feeType === 'Exam Fee') val = fs.exam_fee || 0;
+    else if (feeType === 'Admission Fee') val = fs.admission_fee || 0;
+    else if (feeType === 'Session Fee') val = fs.session_fee || 0;
+    else if (feeType === 'Other' || feeType === 'ID Card Fee') val = fs.other_fee || 0;
+
+    if (val > 0) {
+        document.getElementById('feeAmount').value = val.toFixed(2);
+        calcPaid();
+        if (hintEl) {
+            hintEl.querySelector('span').textContent = 'ক্লাস ফি সেটআপ থেকে স্বয়ংক্রিয়ভাবে ৳' + val.toFixed(0) + ' বসানো হয়েছে';
+            hintEl.classList.remove('d-none');
+        }
+    } else if (hintEl) {
+        hintEl.classList.add('d-none');
+    }
+}
+
 function calcPaid() {
     var amt = parseFloat(document.getElementById('feeAmount').value || '0');
     var disc = parseFloat(document.getElementById('feeDiscount').value || '0');
     var net = Math.max(0, amt - disc);
     document.getElementById('feePaid').value = net.toFixed(2);
+    updateDuePreview();
+}
+
+function updateDuePreview() {
+    var amt = parseFloat(document.getElementById('feeAmount').value || '0');
+    var disc = parseFloat(document.getElementById('feeDiscount').value || '0');
+    var paid = parseFloat(document.getElementById('feePaid').value || '0');
+    var due = Math.max(0, amt - disc - paid);
+    var dueEl = document.getElementById('feeDuePreview');
+    if (dueEl) {
+        if (due > 0.01) {
+            dueEl.textContent = '⚠️ এই রসিদে বকেয়া (Due) থাকবে: ৳' + due.toFixed(2);
+            dueEl.classList.remove('d-none');
+        } else {
+            dueEl.classList.add('d-none');
+        }
+    }
 }
 </script>
 {% endblock %}

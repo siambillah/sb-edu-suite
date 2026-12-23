@@ -33,8 +33,15 @@ def _tint_rgb(rgb, factor=0.88):
     return tuple(min(255, int(c + (255 - c) * factor)) for c in rgb)
 
 
-def _load_font(size: int, bold: bool = False):
+def _load_font(size: int, bold: bool = False, card_font: str = ''):
     candidates = []
+    cf = (card_font or '').strip()
+    if cf.startswith('custom:'):
+        fname = os.path.basename(cf.split(':', 1)[1].strip())
+        if fname.lower().endswith(('.ttf', '.otf')):
+            custom_path = os.path.join(get_bundle_root(), 'app', 'static', 'fonts', 'custom', fname)
+            if os.path.isfile(custom_path):
+                candidates.append(custom_path)
     if os.name == 'nt':
         win_fonts = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
         if bold:
@@ -189,14 +196,17 @@ def render_id_card_front(student, setting, opts: dict) -> Image.Image:
     img = Image.new('RGB', (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(img)
 
-    school_name = (setting.school_name if setting and setting.school_name else 'School Name').upper()
-    f_school = _load_font(26 if is_land else 24, bold=True)
-    f_badge = _load_font(20, bold=True)
-    f_name = _load_font(34 if is_land else 32, bold=True)
-    f_uid = _load_font(24, bold=True)
-    f_info = _load_font(24 if is_land else 25, bold=False)
-    f_info_b = _load_font(24 if is_land else 25, bold=True)
-    f_small = _load_font(20, bold=True)
+    is_bn = opts.get('lang') == 'bn'
+    cf_opt = opts.get('card_font', '')
+    raw_school_name = (setting.school_name_bn if (is_bn and setting and getattr(setting, 'school_name_bn', None)) else (setting.school_name if setting and setting.school_name else 'School Name'))
+    school_name = raw_school_name if is_bn else raw_school_name.upper()
+    f_school = _load_font(26 if is_land else 24, bold=True, card_font=cf_opt)
+    f_badge = _load_font(20, bold=True, card_font=cf_opt)
+    f_name = _load_font(34 if is_land else 32, bold=True, card_font=cf_opt)
+    f_uid = _load_font(24, bold=True, card_font=cf_opt)
+    f_info = _load_font(24 if is_land else 25, bold=False, card_font=cf_opt)
+    f_info_b = _load_font(24 if is_land else 25, bold=True, card_font=cf_opt)
+    f_small = _load_font(20, bold=True, card_font=cf_opt)
 
     # Frame header & border styling
     header_h = 128 if is_land else 175
@@ -341,13 +351,16 @@ def render_id_card_back(student, setting, opts: dict, verify_url: str = '') -> I
     img = Image.new('RGB', (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(img)
 
-    school_name = (setting.school_name if setting and setting.school_name else 'School Name').upper()
-    school_addr = setting.school_address if setting and setting.school_address else 'School Office'
+    is_bn = opts.get('lang') == 'bn'
+    cf_opt = opts.get('card_font', '')
+    raw_school_name = (setting.school_name_bn if (is_bn and setting and getattr(setting, 'school_name_bn', None)) else (setting.school_name if setting and setting.school_name else 'School Name'))
+    school_name = raw_school_name if is_bn else raw_school_name.upper()
+    school_addr = (setting.school_address_bn if (is_bn and setting and getattr(setting, 'school_address_bn', None)) else (setting.school_address if setting and setting.school_address else 'School Office'))
 
-    f_hdr = _load_font(24, bold=True)
-    f_row_b = _load_font(23, bold=True)
-    f_row = _load_font(23, bold=False)
-    f_small = _load_font(19, bold=False)
+    f_hdr = _load_font(24, bold=True, card_font=cf_opt)
+    f_row_b = _load_font(23, bold=True, card_font=cf_opt)
+    f_row = _load_font(23, bold=False, card_font=cf_opt)
+    f_small = _load_font(19, bold=False, card_font=cf_opt)
 
     draw.rectangle([0, 0, W, 88], fill=accent)
     _draw_centered_text(draw, _truncate_text(draw, school_name, f_hdr, W - 40), W // 2, 28, f_hdr, (255, 255, 255))

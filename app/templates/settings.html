@@ -394,6 +394,27 @@
             </div>
         </div>
 
+        <!-- Notice Board, Online Admission & Fee Setup Quick Status -->
+        <div class="card border-0 mb-4">
+            <div class="card-header bg-dark text-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-tasks me-2 text-warning"></i>Notice Board, Admission &amp; Finance</h6>
+            </div>
+            <div class="card-body d-grid gap-2">
+                <a href="{{ url_for('website.admin_notices') }}" class="btn btn-outline-primary btn-sm fw-semibold d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-bullhorn me-2"></i> নোটিশ বোর্ড (Notice Board)</span>
+                    <span class="badge bg-primary">{{ active_notices_count or 0 }} Active</span>
+                </a>
+                <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-outline-success btn-sm fw-semibold d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-user-graduate me-2"></i> অনলাইন ভর্তি (Online Admission)</span>
+                    <span class="badge bg-warning text-dark">{{ pending_admissions_count or 0 }} Pending</span>
+                </a>
+                <a href="{{ url_for('operations.fees_dashboard') }}" class="btn btn-outline-dark btn-sm fw-semibold d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-coins me-2"></i> ক্লাস ফি সেটআপ ও ভাউচার</span>
+                    <span class="badge bg-success">Auto-Voucher</span>
+                </a>
+            </div>
+        </div>
+
         <!-- One-Click Backup & Restore -->
         <div class="card border-0 mb-4">
             <div class="card-header bg-success text-white py-3">
@@ -408,6 +429,21 @@
                         <i class="fas fa-save me-1"></i> Save Local Auto-Snapshot (Keep 7)
                     </button>
                 </form>
+                {% if recent_backups %}
+                <div class="mb-3 p-2 bg-light rounded border">
+                    <div class="small fw-bold text-dark mb-1"><i class="fas fa-history me-1 text-success"></i>সংরক্ষিত অটো-ব্যাকআপ ({{ recent_backups|length }}/7)</div>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.74rem;">
+                        {% for bk in recent_backups %}
+                        <li class="d-flex justify-content-between text-muted py-1 border-bottom">
+                            <span class="text-truncate" style="max-width: 170px;" title="{{ bk.name }}">{{ bk.mtime }}</span>
+                            <span class="fw-semibold">{{ bk.size_kb }} KB</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% else %}
+                <div class="small text-muted mb-3"><i class="fas fa-info-circle me-1"></i>এখনো কোনো লোকাল অটো-স্ন্যাপশট নেওয়া হয়নি। উপরের বাটনে ক্লিক করে প্রথম ব্যাকআপ নিন।</div>
+                {% endif %}
                 <hr class="my-2">
                 <form action="{{ url_for('operations.restore_backup') }}" method="POST" enctype="multipart/form-data" onsubmit="return confirm('আপনি কি নিশ্চিতভাবে এই ব্যাকআপ থেকে ডাটাবেজ রিস্টোর করতে চান?');">
                     <label class="form-label small fw-semibold text-muted">Restore from `.zip` Backup</label>

@@ -80,27 +80,64 @@
         .sb-mobile-bottom-nav {
             background: rgba(255, 255, 255, 0.98);
             border-top: 1px solid #e5e7eb;
-            box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.05);
+            box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
             z-index: 1030;
+            min-height: 62px;
+            padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            align-items: center;
+            gap: 2px;
         }
         .sb-mobile-bottom-nav a {
-            flex: 1;
+            min-width: 0;
             text-align: center;
-            padding: 7px 4px;
-            font-size: 0.72rem;
+            padding: 6px 2px;
+            border-radius: 10px;
+            font-size: 0.68rem;
+            line-height: 1.15;
             font-weight: 600;
-            color: #64748b;
+            color: #475569;
             text-decoration: none;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 2px;
+            justify-content: center;
+            gap: 3px;
+            overflow: hidden;
+        }
+        .sb-mobile-bottom-nav a span {
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .sb-mobile-bottom-nav a.active {
             color: var(--sb-accent);
+            background: var(--sb-accent-soft);
         }
         .sb-mobile-bottom-nav a i {
-            font-size: 0.98rem;
+            font-size: 1.05rem;
+            line-height: 1;
+        }
+        @media (max-width: 991.98px) {
+            .sb-pub-navbar .navbar-nav {
+                gap: 6px !important;
+                padding-top: 0.5rem;
+            }
+            .sb-pub-navbar .sb-nav-cta-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 6px;
+            }
+            .sb-pub-navbar .sb-nav-cta-row .btn {
+                flex: 1 1 auto;
+                justify-content: center;
+                padding: 8px 14px;
+            }
         }
         /* Subtle Dark Mode Override */
         [data-theme="dark"] body,
@@ -141,7 +178,8 @@
             color: #94a3b8 !important;
         }
         @media (max-width: 767.98px) {
-            body { padding-bottom: 64px; }
+            body { padding-bottom: 76px; }
+            .pub-footer-light { padding-bottom: 4.5rem !important; }
         }
     </style>
     <script>
@@ -259,44 +297,28 @@
 
         <div class="collapse navbar-collapse" id="pubNavbar">
             <ul class="navbar-nav ms-auto align-items-lg-center gap-1 mt-2 mt-lg-0">
+                {% for nav_item in public_header_main %}
+                {% set item_url = nav_item.url or '#' %}
                 <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'main.public_home' else '' }}" href="{{ url_for('main.public_home') }}">{{ _('Home') }}</a>
+                    <a class="nav-link sb-pub-nav-link {{ 'active' if request.path == item_url else '' }}" href="{{ item_url }}">{{ nav_item.label_bn if (is_bn and nav_item.label_bn) else nav_item.label_en }}</a>
                 </li>
-                {% if cms_on %}
-                <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.notices', 'website.notice_detail'] else '' }}" href="{{ url_for('website.notices') }}">{{ _('Notices') }}</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep in ['website.admission', 'website.admission_status'] else '' }}" href="{{ url_for('website.admission') }}">{{ _('Admission') }}</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link sb-pub-nav-link {{ 'active' if ep == 'website.results' else '' }}" href="{{ url_for('website.results') }}">{{ _('Results') }}</a>
-                </li>
+                {% endfor %}
+                {% if public_header_more %}
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle sb-pub-nav-link {{ 'active' if ep in ['website.teachers', 'website.downloads', 'website.page_view', 'website.committee', 'website.events', 'website.donate', 'website.gallery'] else '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ 'আরও' if is_bn else 'More' }}</a>
+                    <a class="nav-link dropdown-toggle sb-pub-nav-link" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ 'আরও' if is_bn else 'More' }}</a>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-2">
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.teachers') }}">{{ inst_terms.teacher_label }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.downloads') }}">{{ _('Download Corner') }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.events') }}">{{ _('Upcoming Events') }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.gallery') }}">{{ _('Gallery') }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.donate') }}">{{ _('Donate & Zakat') }}</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='about') }}">{{ inst_terms.about_title }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='principal') }}">{{ inst_terms.head_msg_title }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.committee') }}">{{ inst_terms.committee_title }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='history') }}">{{ _('History') }}</a></li>
-                        <li><a class="dropdown-item py-2" href="{{ url_for('website.page_view', slug='contact') }}">{{ _('Contact') }}</a></li>
+                        {% for more_item in public_header_more %}
+                        <li><a class="dropdown-item py-2" href="{{ more_item.url or '#' }}">{{ more_item.label_bn if (is_bn and more_item.label_bn) else more_item.label_en }}</a></li>
+                        {% endfor %}
                     </ul>
                 </li>
                 {% endif %}
-                {% if pay_on %}
-                <li class="nav-item ms-lg-1">
+                <li class="nav-item ms-lg-1 sb-nav-cta-row">
+                    {% if pay_on %}
                     <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
                         <i class="fas fa-wallet"></i><span>{{ _('Pay Online') }}</span>
                     </a>
-                </li>
-                {% endif %}
-                <li class="nav-item ms-lg-1">
+                    {% endif %}
                     {% if current_user.is_authenticated %}
                     <a class="btn btn-sm btn-primary rounded-pill" href="{{ url_for('main.index') }}">
                         <i class="fas fa-th-large"></i><span>{{ _('Dashboard') }}</span>
@@ -351,30 +373,28 @@
             <div class="col-6 col-lg-3">
                 <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">{{ _('Quick Links') }}</h6>
                 <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                    {% if cms_on %}
-                    <li><a href="{{ url_for('website.notices') }}" class="text-decoration-none text-muted">{{ _('Notice Board') }}</a></li>
-                    <li><a href="{{ url_for('website.admission') }}" class="text-decoration-none text-muted">{{ _('Online Admission') }}</a></li>
-                    <li><a href="{{ url_for('website.downloads') }}" class="text-decoration-none text-muted">{{ _('Download Corner') }}</a></li>
-                    <li><a href="{{ url_for('website.results') }}" class="text-decoration-none text-muted">{{ _('Results') }}</a></li>
-                    <li><a href="{{ url_for('website.donate') }}" class="text-decoration-none text-muted">{{ _('Donate & Zakat') }}</a></li>
-                    {% endif %}
+                    {% for f_item in public_footer_quick %}
+                    <li><a href="{{ f_item.url or '#' }}" class="text-decoration-none text-muted">{{ f_item.label_bn if (is_bn and f_item.label_bn) else f_item.label_en }}</a></li>
+                    {% endfor %}
                 </ul>
             </div>
             <div class="col-6 col-lg-2">
                 <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">{{ _('Institution') }}</h6>
                 <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                    {% if cms_on %}
-                    <li><a href="{{ url_for('website.page_view', slug='about') }}" class="text-decoration-none text-muted">{{ inst_terms.about_title }}</a></li>
-                    <li><a href="{{ url_for('website.teachers') }}" class="text-decoration-none text-muted">{{ inst_terms.teacher_label }}</a></li>
-                    <li><a href="{{ url_for('website.committee') }}" class="text-decoration-none text-muted">{{ inst_terms.committee_title }}</a></li>
-                    <li><a href="{{ url_for('website.events') }}" class="text-decoration-none text-muted">{{ _('Upcoming Events') }}</a></li>
-                    <li><a href="{{ url_for('website.gallery') }}" class="text-decoration-none text-muted">{{ _('Gallery') }}</a></li>
-                    {% endif %}
+                    {% for f_item in public_footer_inst %}
+                    <li><a href="{{ f_item.url or '#' }}" class="text-decoration-none text-muted">{{ f_item.label_bn if (is_bn and f_item.label_bn) else f_item.label_en }}</a></li>
+                    {% endfor %}
                 </ul>
             </div>
             <div class="col-lg-3">
                 <h6 class="fw-semibold text-dark small text-uppercase mb-3" style="letter-spacing:0.05em;">{{ _('Office Hours') }}</h6>
+                {% if is_bn and cfg and cfg.office_hours_bn %}
+                <p class="small text-muted mb-2">{{ cfg.office_hours_bn }}</p>
+                {% elif (not is_bn) and cfg and cfg.office_hours_en %}
+                <p class="small text-muted mb-2">{{ cfg.office_hours_en }}</p>
+                {% else %}
                 <p class="small text-muted mb-2">{{ 'শনিবার – বৃহস্পতিবার' if is_bn else 'Saturday – Thursday' }}<br>{{ 'সকাল ৮:০০টা – দুপুর ২:৩০টা' if is_bn else '8:00 AM – 2:30 PM' }}</p>
+                {% endif %}
                 <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="small text-decoration-none text-primary">
                     <i class="fas fa-cubes me-1"></i>{{ 'SB EduSuite প্ল্যাটফর্ম' if is_bn else 'SB EduSuite Platform' }}
                 </a>
@@ -387,8 +407,8 @@
     </div>
 </footer>
 
-<!-- Mobile Bottom Navigation Bar (Clean White) -->
-<nav class="d-md-none fixed-bottom sb-mobile-bottom-nav d-print-none d-flex align-items-center" aria-label="Mobile Navigation">
+<!-- Mobile Bottom Navigation Bar (Grid-Aligned, Zero Overlap) -->
+<nav class="d-md-none fixed-bottom sb-mobile-bottom-nav d-print-none" aria-label="Mobile Navigation">
     <a href="{{ url_for('main.public_home') }}" class="{{ 'active' if ep == 'main.public_home' else '' }}">
         <i class="fas fa-home"></i><span>{{ _('Home') }}</span>
     </a>
@@ -405,7 +425,7 @@
     {% endif %}
     {% if pay_on %}
     <a href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}" class="{{ 'active' if ep.startswith('payments.') or ep.startswith('portal.') else '' }}">
-        <i class="fas fa-wallet"></i><span>{{ _('Pay Online') }}</span>
+        <i class="fas fa-wallet"></i><span>{{ 'অনলাইন ফি' if is_bn else 'Pay Fee' }}</span>
     </a>
     {% endif %}
 </nav>

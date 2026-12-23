@@ -8,6 +8,7 @@ Operations Blueprint — Phase 2 & Phase 3 Modules:
 """
 
 import io
+import json
 import math
 import os
 from datetime import datetime
@@ -23,7 +24,7 @@ from app import db
 from app.models import (
     ClassLevel, Section, Exam, Student, Mark, SystemSetting,
     TeacherSubject, Attendance, AuditLog, FeePayment, User,
-    PaymentTransaction, Voucher,
+    PaymentTransaction, Voucher, ClassFeeStructure,
     format_roll_2digit, get_student_attendance_summary, log_activity
 )
 from app.paths import get_uploads_dir
@@ -77,7 +78,7 @@ def _get_allowed_classes_for_user(user):
 def _distinct_sessions():
     rows = scope_model_query(Student.query, Student).with_entities(Student.session_year).distinct().all()
     vals = sorted({str(r[0]).strip() for r in rows if r[0] and str(r[0]).strip()}, reverse=True)
-    for y in ('2026', '2025'):
+    for y in ('2027', '2026', '2025'):
         if y not in vals:
             vals.append(y)
     return sorted(set(vals), reverse=True)
@@ -460,15 +461,16 @@ def fees_dashboard():
         db.session.commit()
 
         # Auto-create Credit Voucher (idempotent)
-        create_credit_voucher_for_fee(payment, created_by=current_user.name)
+        voucher = create_credit_voucher_for_fee(payment, created_by=current_user.name)
+        voucher_note = f" | Auto-Voucher: {voucher.voucher_no}" if voucher else ""
 
         log_activity(
             "FEE_COLLECTED",
             "FeePayment",
             receipt_no,
-            f"Collected ৳{paid_amount:.2f} ({fee_type}) from {student.name_en} ({student.student_uid})"
+            f"Collected ৳{paid_amount:.2f} ({fee_type}) from {student.name_en} ({student.student_uid}){voucher_note}"
         )
-        flash(f"✅ ফি রসিদ {receipt_no} সফলভাবে সংরক্ষিত হয়েছে (৳{paid_amount:.2f})!", "success")
+        flash(f"✅ ফি রসিদ {receipt_no} সফলভাবে সংরক্ষিত হয়েছে (৳{paid_amount:.2f}){voucher_note}!", "success")
         return redirect(url_for('operations.fee_receipt', payment_id=payment.id))
 
     # Filters for Fee History
@@ -533,10 +535,49 @@ def fees_dashboard():
             download_name=f"Fee_Collection_{today_str}.xlsx"
         )
 
+    setting = get_tenant_setting()
+    fee_session = (request.args.get('fee_session') or (setting.active_session if setting and setting.active_session else str(datetime.now().year))).strip()
+    fee_structs = scope_model_query(
+        ClassFeeStructure.query.filter_by(session_year=fee_session),
+        ClassFeeStructure,
+    ).all()
+    fee_structures_by_class = {fs.class_id: fs for fs in fee_structs}
+    # Fallback to latest session structure if current session has none for a class
+    for c in classes:
+        if c.id not in fee_structures_by_class:
+            fallback_fs = scope_model_query(
+                ClassFeeStructure.query.filter_by(class_id=c.id),
+                ClassFeeStructure,
+            ).order_by(ClassFeeStructure.id.desc()).first()
+            if fallback_fs:
+                fee_structures_by_class[c.id] = fallback_fs
+
+    fee_structures_payload = {
+        str(cid): {
+            'monthly_fee': round(float(fs.monthly_fee or 0.0), 2),
+            'exam_fee': round(float(fs.exam_fee or 0.0), 2),
+            'admission_fee': round(float(fs.admission_fee or 0.0), 2),
+            'session_fee': round(float(fs.session_fee or 0.0), 2),
+            'other_fee': round(float(fs.other_fee or 0.0), 2),
+            'other_fee_label': fs.other_fee_label or '',
+        }
+        for cid, fs in fee_structures_by_class.items()
+    }
+
+    voucher_ids = [p.voucher_id for p in payments if getattr(p, 'voucher_id', None)]
+    vouchers_by_id = {}
+    if voucher_ids:
+        for v in Voucher.query.filter(Voucher.id.in_(voucher_ids)).all():
+            vouchers_by_id[v.id] = v
+
     return render_template(
         'fees.html',
         classes=classes,
         sessions=sessions,
+        fee_session=fee_session,
+        fee_structures_by_class=fee_structures_by_class,
+        fee_structures_json=json.dumps(fee_structures_payload, ensure_ascii=False),
+        vouchers_by_id=vouchers_by_id,
         payments=payments,
         total_collected=total_collected,
         today_collected=today_collected,
@@ -548,6 +589,61 @@ def fees_dashboard():
     )
 
 
+@operations_bp.route('/fees/class-structure', methods=['POST'])
+@login_required
+@accountant_or_admin_required
+@module_required('fees_accounting')
+def save_class_fee_structure():
+    setting = get_tenant_setting()
+    session_year = (request.form.get('session_year') or (setting.active_session if setting and setting.active_session else str(datetime.now().year))).strip()[:10]
+    classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
+    tid = getattr(g, 'current_tenant_id', None)
+    bid = getattr(g, 'current_branch_id', None)
+
+    updated_count = 0
+    for c in classes:
+        monthly_fee = max(0.0, safe_float(request.form.get(f'monthly_fee_{c.id}'), 0.0))
+        exam_fee = max(0.0, safe_float(request.form.get(f'exam_fee_{c.id}'), 0.0))
+        admission_fee = max(0.0, safe_float(request.form.get(f'admission_fee_{c.id}'), 0.0))
+        session_fee = max(0.0, safe_float(request.form.get(f'session_fee_{c.id}'), 0.0))
+        other_fee = max(0.0, safe_float(request.form.get(f'other_fee_{c.id}'), 0.0))
+        other_fee_label = (request.form.get(f'other_fee_label_{c.id}') or '').strip()[:120]
+
+        fs = scope_model_query(
+            ClassFeeStructure.query.filter_by(class_id=c.id, session_year=session_year),
+            ClassFeeStructure,
+        ).first()
+        if not fs:
+            if any(v > 0 for v in (monthly_fee, exam_fee, admission_fee, session_fee, other_fee)) or other_fee_label:
+                fs = ClassFeeStructure(
+                    tenant_id=tid,
+                    branch_id=bid,
+                    class_id=c.id,
+                    session_year=session_year,
+                )
+                db.session.add(fs)
+            else:
+                continue
+
+        fs.monthly_fee = round(monthly_fee, 2)
+        fs.exam_fee = round(exam_fee, 2)
+        fs.admission_fee = round(admission_fee, 2)
+        fs.session_fee = round(session_fee, 2)
+        fs.other_fee = round(other_fee, 2)
+        fs.other_fee_label = other_fee_label or None
+        updated_count += 1
+
+    db.session.commit()
+    log_activity(
+        "CLASS_FEE_STRUCTURE_UPDATED",
+        "ClassFeeStructure",
+        session_year,
+        f"Updated class-wise fee structure for {updated_count} class(es) in session {session_year}"
+    )
+    flash(f"✅ সেশন {session_year}-এর ক্লাস-ভিত্তিক ফি সেটআপ সফলভাবে সংরক্ষিত হয়েছে ({updated_count}টি ক্লাস)!", "success")
+    return redirect(url_for('operations.fees_dashboard', fee_session=session_year))
+
+
 @operations_bp.route('/fees/receipt/<int:payment_id>')
 @login_required
 @accountant_or_admin_required
@@ -555,7 +651,15 @@ def fees_dashboard():
 def fee_receipt(payment_id):
     payment = get_scoped_or_404(FeePayment, payment_id)
     words = amount_to_words(payment.paid_amount)
-    return render_template('fee_receipt.html', payment=payment, amount_words=words)
+    linked_voucher = Voucher.query.get(payment.voucher_id) if getattr(payment, 'voucher_id', None) else None
+    due_amount = max(0.0, round(float(payment.amount or 0.0) - float(payment.discount or 0.0) - float(payment.paid_amount or 0.0), 2))
+    return render_template(
+        'fee_receipt.html',
+        payment=payment,
+        amount_words=words,
+        linked_voucher=linked_voucher,
+        due_amount=due_amount,
+    )
 
 
 @operations_bp.route('/fees/delete/<int:payment_id>', methods=['POST'])

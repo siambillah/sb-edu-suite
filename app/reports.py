@@ -1,6 +1,6 @@
 import io
 from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file
-from flask_login import login_required
+from flask_login import login_required, current_user
 from sqlalchemy.orm import joinedload
 from app import db
 from app.models import (
@@ -999,7 +999,7 @@ def id_cards():
 
     classes, sections, _ = _get_scoped_academic_context()
     session_rows = scope_model_query(Student.query, Student).with_entities(Student.session_year).distinct().all()
-    sessions = sorted({str(r[0]).strip() for r in session_rows if r[0]}, reverse=True)
+    sessions = sorted({str(r[0]).strip() for r in session_rows if r[0]} | {'2027', '2026', '2025'}, reverse=True)
     setting = get_tenant_setting()
     lic = get_license_status(setting=setting, db_ext=db)
 
@@ -1016,6 +1016,7 @@ def id_cards():
     default_ori = (setting.id_card_orientation if setting and setting.id_card_orientation in ('portrait', 'landscape') else 'portrait')
     default_lang = (setting.id_card_language if setting and setting.id_card_language in ('en', 'bn') else 'en')
     default_tpl = (setting.id_card_template if setting and setting.id_card_template in ('classic', 'wave', 'royal', 'minimal') else 'classic')
+    default_font = (getattr(setting, 'id_card_font_choice', None) or getattr(setting, 'bangla_font_choice', None) or 'standard').strip()
 
     card_color = (request.args.get('card_color') or default_color).strip()
     if not card_color.startswith('#') or len(card_color) not in (4, 7):
@@ -1029,6 +1030,11 @@ def id_cards():
     card_template = request.args.get('card_template', default_tpl)
     if card_template not in ('classic', 'wave', 'royal', 'minimal'):
         card_template = 'classic'
+    card_font = (request.args.get('card_font') or default_font).strip()
+    if request.args.get('submitted') == '1' and setting and getattr(current_user, 'role', None) in ('admin', 'superadmin'):
+        if getattr(setting, 'id_card_font_choice', None) != card_font:
+            setting.id_card_font_choice = card_font[:120]
+            db.session.commit()
 
     # Field visibility toggles (default all ON when form first opened)
     submitted = request.args.get('submitted') == '1'
@@ -1053,7 +1059,7 @@ def id_cards():
     students = []
     class_obj = get_scoped_or_404(ClassLevel, c_id) if c_id else None
 
-    if c_id or student_query:
+    if submitted or c_id or student_query:
         query = scope_model_query(Student.query, Student).options(
             joinedload(Student.class_info),
             joinedload(Student.section),
@@ -1097,6 +1103,8 @@ def id_cards():
             'orientation': orientation,
             'template': card_template,
             'card_color': card_color,
+            'lang': lang,
+            'card_font': card_font,
             'side_mode': side_mode,
             'valid_thru': valid_thru,
             'show_blood': show_blood,
@@ -1150,6 +1158,7 @@ def id_cards():
         orientation=orientation,
         lang=lang,
         card_template=card_template,
+        card_font=card_font,
         show_blood=show_blood,
         show_section=show_section,
         show_dob=show_dob,

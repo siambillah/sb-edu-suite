@@ -63,8 +63,11 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold">বিষয়সমূহ টিক দিন *</label>
-                        <div class="border rounded p-2 bg-light" style="max-height: 180px; overflow-y: auto;" id="subjectCheckboxes">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label fw-bold mb-0">বিষয়সমূহ টিক দিন *</label>
+                            <button type="button" id="toggleAllSubsBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none" onclick="toggleAllVisibleSubjects()">সব সিলেক্ট / আনসিলেক্ট</button>
+                        </div>
+                        <div class="border rounded p-2 bg-light" style="max-height: 200px; overflow-y: auto;" id="subjectCheckboxes">
                             {% for sub in subjects %}
                             <div class="form-check sub-item" data-class="{{ sub.class_id }}" style="display: none;">
                                 <input class="form-check-input" type="checkbox" name="subject_ids" value="{{ sub.id }}" id="subCheck{{ sub.id }}">
@@ -74,6 +77,7 @@
                             </div>
                             {% endfor %}
                             <div id="noClassSelectedMsg" class="text-muted small py-2 text-center">প্রথমে উপরে একটি ক্লাস সিলেক্ট করুন</div>
+                            <div id="noSubjectsInClassMsg" class="text-warning small py-2 text-center d-none">এই ক্লাসে এখনো কোনো বিষয় যুক্ত করা হয়নি।</div>
                         </div>
                     </div>
 
@@ -158,16 +162,30 @@ function filterAssignSubjects() {
     const classId = document.getElementById('assignClassSelect').value;
     const items = document.querySelectorAll('.sub-item');
     const msg = document.getElementById('noClassSelectedMsg');
+    const emptyMsg = document.getElementById('noSubjectsInClassMsg');
+    const toggleBtn = document.getElementById('toggleAllSubsBtn');
     msg.style.display = classId ? 'none' : 'block';
+    let visibleCount = 0;
     items.forEach(item => {
         const cb = item.querySelector('input[type="checkbox"]');
-        if (item.getAttribute('data-class') === classId) {
+        if (classId && item.getAttribute('data-class') === classId) {
             item.style.display = 'block';
+            visibleCount++;
         } else {
             item.style.display = 'none';
             if (cb) cb.checked = false;
         }
     });
+    if (emptyMsg) emptyMsg.classList.toggle('d-none', !(classId && visibleCount === 0));
+    if (toggleBtn) toggleBtn.classList.toggle('d-none', !(classId && visibleCount > 0));
+}
+function toggleAllVisibleSubjects() {
+    const visibleBoxes = Array.from(document.querySelectorAll('.sub-item'))
+        .filter(el => el.style.display !== 'none')
+        .map(el => el.querySelector('input[type="checkbox"]'))
+        .filter(Boolean);
+    const allChecked = visibleBoxes.every(cb => cb.checked);
+    visibleBoxes.forEach(cb => cb.checked = !allChecked);
 }
 </script>
 {% endblock %}

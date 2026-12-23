@@ -80,8 +80,16 @@
         </tbody>
     </table>
 
-    <div class="small mb-4">
-        <strong>In Words:</strong> <span class="fst-italic">{{ amount_words }}</span>
+    <div class="d-flex flex-wrap justify-content-between align-items-center small mb-4 gap-2">
+        <div><strong>In Words:</strong> <span class="fst-italic">{{ amount_words }}</span></div>
+        <div class="d-flex gap-2 align-items-center">
+            {% if due_amount and due_amount > 0.01 %}
+            <span class="badge bg-danger text-white">Due (বকেয়া): ৳ {{ format_num("%.2f"|format(due_amount)) }}</span>
+            {% endif %}
+            {% if linked_voucher %}
+            <span class="badge bg-light text-dark border font-monospace">Auto-Voucher: {{ linked_voucher.voucher_no }}</span>
+            {% endif %}
+        </div>
     </div>
 
     <div class="row pt-2 text-center align-items-end small">

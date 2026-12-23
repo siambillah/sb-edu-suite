@@ -78,12 +78,20 @@
                     </td>
                     <td class="text-end text-nowrap">
                         {% if a.status == 'Pending' %}
-                        <form method="POST" action="{{ url_for('website.approve_admission', id=a.id) }}" class="d-inline">
+                        {% set default_adm_fee = admission_fees_by_class.get(a.class_id) if admission_fees_by_class else '' %}
+                        <form method="POST" action="{{ url_for('website.approve_admission', id=a.id) }}" class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
+                            <input type="number" step="1" min="0" name="admission_fee_paid" class="form-control form-control-sm" style="width: 96px;" value="{{ '%.0f'|format(default_adm_fee) if default_adm_fee else '' }}" placeholder="ভর্তি ফি (৳)" title="ভর্তি ফি (দিলে অটো-রসিদ ও ভাউচার তৈরি হবে)">
+                            <select name="payment_method" class="form-select form-select-sm" style="width: 82px;" title="পেমেন্ট মাধ্যম">
+                                <option value="Cash">Cash</option>
+                                <option value="bKash">bKash</option>
+                                <option value="Nagad">Nagad</option>
+                                <option value="Bank">Bank</option>
+                            </select>
                             <button type="submit" class="btn btn-sm btn-success fw-semibold">
                                 <i class="fas fa-check me-1"></i> {{ _('Approve') }}
                             </button>
                         </form>
-                        <form method="POST" action="{{ url_for('website.reject_admission', id=a.id) }}" class="d-inline" onsubmit="return confirm('Reject this application?');">
+                        <form method="POST" action="{{ url_for('website.reject_admission', id=a.id) }}" class="d-inline ms-1" onsubmit="return confirm('Reject this application?');">
                             <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">
                                 <i class="fas fa-times me-1"></i> {{ _('Reject') }}
                             </button>

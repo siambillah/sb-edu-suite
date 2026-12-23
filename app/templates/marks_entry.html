@@ -193,26 +193,67 @@
 {% endif %}
 
 <script>
-    function filterDropdowns() {
+    const ALL_SECTIONS = [
+        {% for s in sections %}
+        { id: "{{ s.id }}", classId: "{{ s.class_id }}", name: {{ s.name|tojson }} },
+        {% endfor %}
+    ];
+    const ALL_SUBJECTS = [
+        {% for sub in subjects %}
+        {
+            id: "{{ sub.id }}",
+            classId: "{{ sub.class_id }}",
+            name: {{ sub.name|tojson }},
+            label: {{ (sub.name ~ ' (Full: ' ~ sub.full_marks ~ (', No Monthly' if not sub.has_monthly_exam else '') ~ ')')|tojson }}
+        },
+        {% endfor %}
+    ];
+    let initialSectionVal = "{{ selected_section or '' }}";
+    let initialSubjectVal = "{{ selected_subject or '' }}";
+
+    function filterDropdowns(isInit) {
         const classId = document.getElementById('classSelect').value;
         const sectionSelect = document.getElementById('sectionSelect');
         const subjectSelect = document.getElementById('subjectSelect');
 
-        Array.from(sectionSelect.options).forEach(opt => {
-            if(opt.value === "") return;
-            opt.style.display = (opt.getAttribute('data-class') === classId || !classId) ? 'block' : 'none';
-        });
-        
-        Array.from(subjectSelect.options).forEach(opt => {
-            if(opt.value === "") return;
-            opt.style.display = (opt.getAttribute('data-class') === classId || !classId) ? 'block' : 'none';
-        });
+        const prevSec = isInit ? initialSectionVal : sectionSelect.value;
+        const prevSub = isInit ? initialSubjectVal : subjectSelect.value;
 
-        if(!classId) {
-            sectionSelect.value = "";
-            subjectSelect.value = "";
+        // Rebuild sections for selected class
+        sectionSelect.innerHTML = '<option value="">All/No Section</option>';
+        if (classId) {
+            const seenSec = new Set();
+            ALL_SECTIONS.forEach(s => {
+                if (s.classId === classId && !seenSec.has(s.name.trim().toLowerCase())) {
+                    seenSec.add(s.name.trim().toLowerCase());
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    if (s.id === prevSec) opt.selected = true;
+                    sectionSelect.appendChild(opt);
+                }
+            });
+        }
+
+        // Rebuild subjects strictly for selected class (zero duplicates)
+        subjectSelect.innerHTML = classId
+            ? '<option value="">Select Subject...</option>'
+            : '<option value="">প্রথমে ক্লাস সিলেক্ট করুন (Select Class First)</option>';
+        if (classId) {
+            const seenSub = new Set();
+            ALL_SUBJECTS.forEach(sub => {
+                const key = sub.name.trim().toLowerCase();
+                if (sub.classId === classId && !seenSub.has(key)) {
+                    seenSub.add(key);
+                    const opt = document.createElement('option');
+                    opt.value = sub.id;
+                    opt.textContent = sub.label;
+                    if (sub.id === prevSub) opt.selected = true;
+                    subjectSelect.appendChild(opt);
+                }
+            });
         }
     }
-    window.onload = function() { filterDropdowns(); };
+    window.addEventListener('DOMContentLoaded', function() { filterDropdowns(true); });
 </script>
 {% endblock %}

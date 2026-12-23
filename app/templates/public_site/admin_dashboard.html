@@ -6,7 +6,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h4 class="fw-bold mb-1"><i class="fas fa-globe text-primary me-2"></i>{{ _('Website CMS') }}</h4>
-        <p class="text-muted small mb-0">{{ _('Manage school public website info, principal message, and informational pages.') }}</p>
+        <p class="text-muted small mb-0">{{ _('Manage school public website info, principal photo, navigation menus, hero slider, academic programs, and pages.') }}</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Website CMS') }}</a>
@@ -17,26 +17,53 @@
     </div>
 </div>
 
-<div class="row g-4">
-    <!-- School Website Info & Principal Message -->
+<!-- Quick Section Jump Links -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a href="#cms-general-section" class="btn btn-sm btn-light border"><i class="fas fa-user-tie me-1 text-primary"></i>হেডমাস্টার ও সাধারণ তথ্য</a>
+    <a href="#cms-nav-section" class="btn btn-sm btn-light border"><i class="fas fa-bars me-1 text-success"></i>হেডার ও ফুটার মেনু</a>
+    <a href="#cms-hero-section" class="btn btn-sm btn-light border"><i class="fas fa-images me-1 text-info"></i>হিরো স্লাইডার ({{ format_num(hero_slides|length) }})</a>
+    <a href="#cms-programs-section" class="btn btn-sm btn-light border"><i class="fas fa-graduation-cap me-1 text-warning"></i>একাডেমিক প্রোগ্রাম ও শিফট ({{ format_num(academic_programs|length) }})</a>
+</div>
+
+<div class="row g-4 mb-4" id="cms-general-section">
+    <!-- School Website Info & Principal Photo/Message -->
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white fw-bold py-3">
                 <i class="fas fa-sliders-h text-primary me-2"></i>{{ _('Public Website') }} &amp; {{ _("Principal's Message") }}
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('website.admin_dashboard') }}">
+                <form method="POST" action="{{ url_for('website.admin_dashboard') }}" enctype="multipart/form-data">
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Website Tagline</label>
                         <input type="text" name="website_tagline" class="form-control" value="{{ setting.website_tagline or '' }}" placeholder="Quality Education for Future Leaders">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Principal Name</label>
+                        <label class="form-label fw-semibold">প্রধান শিক্ষক / মুহতামিমের নাম (Principal Name)</label>
                         <input type="text" name="principal_name" class="form-control" value="{{ setting.principal_name or '' }}">
                     </div>
                     <div class="mb-3">
+                        <label class="form-label fw-semibold">প্রধান শিক্ষক / মুহতামিমের ছবি (Headmaster Photo)</label>
+                        {% set principal_page = pages.get('principal') if pages else None %}
+                        {% set current_p_img = media_url(setting.principal_photo) if (setting and setting.principal_photo) else (media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.jpg')) %}
+                        <div class="d-flex align-items-center gap-3 mb-2 p-2 border rounded-3 bg-light">
+                            <img src="{{ current_p_img }}" alt="Principal Photo" class="rounded-3 border bg-white" style="width: 68px; height: 68px; object-fit: cover; object-position: top;">
+                            <div class="flex-grow-1 small">
+                                <div class="fw-semibold text-dark">{{ 'কাস্টম ছবি আপলোড করা আছে' if (setting and setting.principal_photo) else 'বর্তমানে ডেমো ছবি দেখানো হচ্ছে' }}</div>
+                                <div class="text-muted">PNG, JPG, WEBP (স্বয়ংক্রিয়ভাবে কম্প্রেস হবে)</div>
+                                {% if setting and setting.principal_photo %}
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input" type="checkbox" name="remove_principal_photo" value="1" id="removePrincipalPhoto">
+                                    <label class="form-check-label text-danger" for="removePrincipalPhoto">বর্তমান ছবি মুছে ফেলুন</label>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <input type="file" name="principal_photo" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label fw-semibold">{{ _("Principal's Message") }}</label>
-                        <textarea name="principal_message" class="form-control" rows="5">{{ setting.principal_message or '' }}</textarea>
+                        <textarea name="principal_message" class="form-control" rows="4">{{ setting.principal_message or '' }}</textarea>
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
@@ -46,6 +73,16 @@
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">{{ _('Email') }}</label>
                             <input type="email" name="email" class="form-control" value="{{ setting.email or '' }}">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">অফিস সময় (বাংলা)</label>
+                            <input type="text" name="office_hours_bn" class="form-control form-control-sm" value="{{ setting.office_hours_bn or '' }}" placeholder="শনি – বৃহস্পতি, সকাল ৮:০০ – দুপুর ২:৩০">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Office Hours (English)</label>
+                            <input type="text" name="office_hours_en" class="form-control form-control-sm" value="{{ setting.office_hours_en or '' }}" placeholder="Sat – Thu, 8:00 AM – 2:30 PM">
                         </div>
                     </div>
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
@@ -58,7 +95,7 @@
 
     <!-- Website Pages (About, Principal, History, Contact) -->
     <div class="col-lg-7">
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white fw-bold py-3">
                 <i class="fas fa-file-alt text-success me-2"></i>Website Pages (About / Principal / History / Contact)
             </div>
@@ -113,4 +150,394 @@
         </div>
     </div>
 </div>
+
+<!-- Header & Footer Navigation Customization -->
+<div class="card border-0 shadow-sm mb-4" id="cms-nav-section">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-bold"><i class="fas fa-bars text-success me-2"></i>হেডার ও ফুটার মেনু কাস্টমাইজেশন (Header &amp; Footer Navigation)</div>
+        <span class="badge bg-light text-muted border">পাবলিক ওয়েবসাইটের মেনু, রাউটিং ও লিংক নিয়ন্ত্রণ করুন</span>
+    </div>
+    <div class="card-body">
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#navHeaderPane" type="button">হেডার মেনু (Header Menu)</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#navFooterPane" type="button">ফুটার মেনু (Footer Menu)</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Header Menu Editor -->
+            <div class="tab-pane fade show active" id="navHeaderPane">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" id="headerMenuTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>নাম (বাংলা)</th>
+                                <th>Label (English)</th>
+                                <th>লিঙ্ক / রাউট (URL)</th>
+                                <th style="width:130px;">অবস্থান</th>
+                                <th style="width:75px;" class="text-center">দৃশ্যমান</th>
+                                <th style="width:110px;" class="text-end">অ্যাকশন</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="sbAddNavRow('header')">
+                        <i class="fas fa-plus me-1"></i>নতুন হেডার লিংক যোগ করুন
+                    </button>
+                    <div class="d-flex gap-2">
+                        <form method="POST" action="{{ url_for('website.admin_save_navigation') }}" onsubmit="return confirm('হেডার মেনু ডিফল্ট অবস্থায় ফিরিয়ে আনবেন?')">
+                            <input type="hidden" name="target" value="header">
+                            <input type="hidden" name="action" value="reset">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">ডিফল্ট রিসেট</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('website.admin_save_navigation') }}" onsubmit="return sbSerializeNav('header')">
+                            <input type="hidden" name="target" value="header">
+                            <input type="hidden" name="action" value="save">
+                            <input type="hidden" name="menu_json" id="headerMenuJsonInput">
+                            <button type="submit" class="btn btn-sm btn-success fw-bold px-3"><i class="fas fa-save me-1"></i>হেডার মেনু সংরক্ষণ করুন</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Menu Editor -->
+            <div class="tab-pane fade" id="navFooterPane">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" id="footerMenuTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>নাম (বাংলা)</th>
+                                <th>Label (English)</th>
+                                <th>লিঙ্ক / রাউট (URL)</th>
+                                <th style="width:140px;">কলাম</th>
+                                <th style="width:75px;" class="text-center">দৃশ্যমান</th>
+                                <th style="width:110px;" class="text-end">অ্যাকশন</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="sbAddNavRow('footer')">
+                        <i class="fas fa-plus me-1"></i>নতুন ফুটার লিংক যোগ করুন
+                    </button>
+                    <div class="d-flex gap-2">
+                        <form method="POST" action="{{ url_for('website.admin_save_navigation') }}" onsubmit="return confirm('ফুটার মেনু ডিফল্ট অবস্থায় ফিরিয়ে আনবেন?')">
+                            <input type="hidden" name="target" value="footer">
+                            <input type="hidden" name="action" value="reset">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">ডিফল্ট রিসেট</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('website.admin_save_navigation') }}" onsubmit="return sbSerializeNav('footer')">
+                            <input type="hidden" name="target" value="footer">
+                            <input type="hidden" name="action" value="save">
+                            <input type="hidden" name="menu_json" id="footerMenuJsonInput">
+                            <button type="submit" class="btn btn-sm btn-success fw-bold px-3"><i class="fas fa-save me-1"></i>ফুটার মেনু সংরক্ষণ করুন</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dynamic Hero Slider Manager -->
+<div class="card border-0 shadow-sm mb-4" id="cms-hero-section">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-bold"><i class="fas fa-images text-info me-2"></i>হিরো স্লাইডার ম্যানেজমেন্ট (Hero Slider)</div>
+        <form method="POST" action="{{ url_for('website.admin_save_hero_slides') }}" onsubmit="return confirm('হিরো স্লাইডার ডিফল্ট অবস্থায় ফিরিয়ে আনবেন?')">
+            <input type="hidden" name="action" value="reset">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">ডিফল্ট স্লাইড রিসেট</button>
+        </form>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 mb-4">
+            {% for sl in hero_slides %}
+            <div class="col-12">
+                <div class="border rounded-3 p-3 bg-light-subtle">
+                    <form method="POST" action="{{ url_for('website.admin_save_hero_slides') }}" enctype="multipart/form-data">
+                        <input type="hidden" name="action" value="save">
+                        <input type="hidden" name="slide_index" value="{{ loop.index0 }}">
+                        <div class="row g-3 align-items-start">
+                            <div class="col-md-3">
+                                <img src="{{ media_url(sl.image) if sl.image else url_for('static', filename='img/demo/hero_campus.jpg') }}" alt="Slide {{ loop.index }}" class="img-fluid rounded-3 border mb-2" style="height: 120px; width: 100%; object-fit: cover;">
+                                <label class="form-label small fw-semibold mb-1">নতুন ছবি পরিবর্তন করুন</label>
+                                <input type="file" name="image" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
+                            </div>
+                            <div class="col-md-9">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-primary">স্লাইড #{{ format_num(loop.index) }}</span>
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-sm btn-primary fw-semibold"><i class="fas fa-save me-1"></i>আপডেট</button>
+                                        <button type="submit" name="action" value="delete" class="btn btn-sm btn-outline-danger" onclick="return confirm('এই স্লাইডটি মুছে ফেলবেন?')"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <input type="text" name="title_bn" class="form-control form-control-sm" value="{{ sl.title_bn or '' }}" placeholder="শিরোনাম (বাংলা)">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="text" name="title_en" class="form-control form-control-sm" value="{{ sl.title_en or '' }}" placeholder="Title (English)">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="text" name="badge_bn" class="form-control form-control-sm" value="{{ sl.badge_bn or '' }}" placeholder="ব্যাজ লেখা (বাংলা)">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="text" name="badge_en" class="form-control form-control-sm" value="{{ sl.badge_en or '' }}" placeholder="Badge Text (English)">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <textarea name="subtitle_bn" class="form-control form-control-sm" rows="2" placeholder="বিবরণ (বাংলা)">{{ sl.subtitle_bn or '' }}</textarea>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <textarea name="subtitle_en" class="form-control form-control-sm" rows="2" placeholder="Subtitle (English)">{{ sl.subtitle_en or '' }}</textarea>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input type="text" name="cta_label_bn" class="form-control form-control-sm" value="{{ sl.cta_label_bn or '' }}" placeholder="বাটন লেখা (বাংলা)">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input type="text" name="cta_label_en" class="form-control form-control-sm" value="{{ sl.cta_label_en or '' }}" placeholder="Button Label (English)">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input type="text" name="cta_url" class="form-control form-control-sm" value="{{ sl.cta_url or '' }}" placeholder="বাটন লিংক (যেমন: /admission)">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Add New Hero Slide -->
+        <div class="border rounded-3 p-3 bg-light">
+            <h6 class="fw-bold mb-3"><i class="fas fa-plus-circle text-primary me-1"></i>নতুন হিরো স্লাইড যোগ করুন</h6>
+            <form method="POST" action="{{ url_for('website.admin_save_hero_slides') }}" enctype="multipart/form-data">
+                <input type="hidden" name="action" value="add">
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">স্লাইডের ছবি</label>
+                        <input type="file" name="image" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">শিরোনাম (বাংলা)</label>
+                        <input type="text" name="title_bn" class="form-control form-control-sm" placeholder="যেমন: আধুনিক ক্যাম্পাস ও পাঠদান" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Title (English)</label>
+                        <input type="text" name="title_en" class="form-control form-control-sm" placeholder="e.g. Modern Campus & Care">
+                    </div>
+                    <div class="col-md-6">
+                        <input type="text" name="subtitle_bn" class="form-control form-control-sm" placeholder="সংক্ষিপ্ত বিবরণ (বাংলা)">
+                    </div>
+                    <div class="col-md-6">
+                        <input type="text" name="subtitle_en" class="form-control form-control-sm" placeholder="Short Subtitle (English)">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="badge_bn" class="form-control form-control-sm" placeholder="ব্যাজ (বাংলা)">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="cta_label_bn" class="form-control form-control-sm" placeholder="বাটন লেখা (বাংলা)">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="cta_url" class="form-control form-control-sm" placeholder="লিংক (যেমন: /admission)">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-sm btn-success w-100 fw-bold"><i class="fas fa-plus me-1"></i>স্লাইড যোগ করুন</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Academic Programs & Shifts (Demo Content Management) -->
+<div class="card border-0 shadow-sm mb-4" id="cms-programs-section">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-bold"><i class="fas fa-graduation-cap text-warning me-2"></i>একাডেমিক প্রোগ্রাম ও শিফট ম্যানেজমেন্ট (Demo Content Management)</div>
+        <div class="d-flex gap-2">
+            <form method="POST" action="{{ url_for('website.admin_save_programs') }}" onsubmit="return confirm('সব ডেমো একাডেমিক প্রোগ্রাম ও শিফট মুছে ফেলবেন?')">
+                <input type="hidden" name="action" value="clear_all">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt me-1"></i>সব ডেমো মুছুন</button>
+            </form>
+            <form method="POST" action="{{ url_for('website.admin_save_programs') }}" onsubmit="return confirm('ডিফল্ট প্রোগ্রামগুলো ফিরিয়ে আনবেন?')">
+                <input type="hidden" name="action" value="reset">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">ডিফল্ট রিসেট</button>
+            </form>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if academic_programs %}
+        <div class="row g-3 mb-4">
+            {% for prog in academic_programs %}
+            <div class="col-lg-4">
+                <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+                    <form method="POST" action="{{ url_for('website.admin_save_programs') }}">
+                        <input type="hidden" name="action" value="save">
+                        <input type="hidden" name="program_index" value="{{ loop.index0 }}">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-warning text-dark">প্রোগ্রাম #{{ format_num(loop.index) }}</span>
+                            <button type="submit" name="action" value="delete" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="return confirm('এই প্রোগ্রামটি মুছে ফেলবেন?')"><i class="fas fa-trash"></i></button>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-0">শিফট (বাংলা / English)</label>
+                            <div class="row g-1">
+                                <div class="col-6"><input type="text" name="shift_bn" class="form-control form-control-sm" value="{{ prog.shift_bn or '' }}" placeholder="প্রভাতি শিফট"></div>
+                                <div class="col-6"><input type="text" name="shift_en" class="form-control form-control-sm" value="{{ prog.shift_en or '' }}" placeholder="Morning Shift"></div>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-0">প্রোগ্রামের নাম (বাংলা / English)</label>
+                            <input type="text" name="title_bn" class="form-control form-control-sm mb-1" value="{{ prog.title_bn or '' }}" placeholder="প্রোগ্রামের নাম (বাংলা)">
+                            <input type="text" name="title_en" class="form-control form-control-sm" value="{{ prog.title_en or '' }}" placeholder="Program Title (English)">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-0">বিবরণ (বাংলা / English)</label>
+                            <textarea name="desc_bn" class="form-control form-control-sm mb-1" rows="2" placeholder="বিবরণ (বাংলা)">{{ prog.desc_bn or '' }}</textarea>
+                            <textarea name="desc_en" class="form-control form-control-sm" rows="2" placeholder="Description (English)">{{ prog.desc_en or '' }}</textarea>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-0">পয়েন্ট তালিকা (প্রতি লাইনে ১টি)</label>
+                            <textarea name="bullets_bn" class="form-control form-control-sm mb-1" rows="2" placeholder="বাংলা পয়েন্ট (প্রতি লাইনে ১টি)">{{ (prog.bullets_bn or [])|join('\n') }}</textarea>
+                            <textarea name="bullets_en" class="form-control form-control-sm" rows="2" placeholder="English bullets (one per line)">{{ (prog.bullets_en or [])|join('\n') }}</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary w-100 fw-semibold"><i class="fas fa-save me-1"></i>সংরক্ষণ করুন</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-light border text-center text-muted small mb-4">
+            কোনো একাডেমিক প্রোগ্রাম বা শিফট কার্ড নেই (হোমপেজ থেকে ডেমো সেকশন লুকানো আছে)। নিচ থেকে নতুন প্রোগ্রাম যোগ করতে পারেন।
+        </div>
+        {% endif %}
+
+        <!-- Add New Program -->
+        <div class="border rounded-3 p-3 bg-light">
+            <h6 class="fw-bold mb-3"><i class="fas fa-plus-circle text-warning me-1"></i>নতুন একাডেমিক প্রোগ্রাম / শিফট যোগ করুন</h6>
+            <form method="POST" action="{{ url_for('website.admin_save_programs') }}">
+                <input type="hidden" name="action" value="add">
+                <div class="row g-2">
+                    <div class="col-md-3"><input type="text" name="shift_bn" class="form-control form-control-sm" placeholder="শিফট (বাংলা, যেমন: প্রভাতি শিফট)"></div>
+                    <div class="col-md-3"><input type="text" name="shift_en" class="form-control form-control-sm" placeholder="Shift (English)"></div>
+                    <div class="col-md-3"><input type="text" name="title_bn" class="form-control form-control-sm" placeholder="প্রোগ্রামের নাম (বাংলা)" required></div>
+                    <div class="col-md-3"><input type="text" name="title_en" class="form-control form-control-sm" placeholder="Program Title (English)"></div>
+                    <div class="col-md-6"><textarea name="desc_bn" class="form-control form-control-sm" rows="2" placeholder="বিবরণ (বাংলা)"></textarea></div>
+                    <div class="col-md-6"><textarea name="desc_en" class="form-control form-control-sm" rows="2" placeholder="Description (English)"></textarea></div>
+                    <div class="col-md-5"><textarea name="bullets_bn" class="form-control form-control-sm" rows="2" placeholder="পয়েন্ট (বাংলা, প্রতি লাইনে ১টি)"></textarea></div>
+                    <div class="col-md-5"><textarea name="bullets_en" class="form-control form-control-sm" rows="2" placeholder="Bullets (English, one per line)"></textarea></div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-sm btn-success w-100 fw-bold"><i class="fas fa-plus me-1"></i>যোগ করুন</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var headerItems = {{ header_menu|tojson }};
+    var footerItems = {{ footer_menu|tojson }};
+
+    function escapeAttr(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderTable(kind, items) {
+        var tbody = document.querySelector('#' + kind + 'MenuTable tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        items.forEach(function (item, idx) {
+            var tr = document.createElement('tr');
+            var locCol = (kind === 'header')
+                ? '<select class="form-select form-select-sm nav-loc">'
+                    + '<option value="main"' + ((item.location || 'main') === 'main' ? ' selected' : '') + '>মূল বার (Main)</option>'
+                    + '<option value="more"' + (item.location === 'more' ? ' selected' : '') + '>আরও (More)</option>'
+                  + '</select>'
+                : '<select class="form-select form-select-sm nav-col">'
+                    + '<option value="quick"' + ((item.column || 'quick') === 'quick' ? ' selected' : '') + '>Quick Links</option>'
+                    + '<option value="institution"' + (item.column === 'institution' ? ' selected' : '') + '>Institution</option>'
+                  + '</select>';
+            tr.innerHTML = ''
+                + '<td><input type="text" class="form-control form-control-sm nav-bn" value="' + escapeAttr(item.label_bn) + '" placeholder="বাংলা নাম"></td>'
+                + '<td><input type="text" class="form-control form-control-sm nav-en" value="' + escapeAttr(item.label_en) + '" placeholder="English Label"></td>'
+                + '<td><input type="text" class="form-control form-control-sm nav-url" value="' + escapeAttr(item.url) + '" placeholder="/notices"></td>'
+                + '<td>' + locCol + '</td>'
+                + '<td class="text-center"><input type="checkbox" class="form-check-input nav-vis"' + (item.visible !== false ? ' checked' : '') + '></td>'
+                + '<td class="text-end">'
+                    + '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 me-1" onclick="sbMoveNavRow(\'' + kind + '\',' + idx + ',-1)" title="Up"><i class="fas fa-arrow-up"></i></button>'
+                    + '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 me-1" onclick="sbMoveNavRow(\'' + kind + '\',' + idx + ',1)" title="Down"><i class="fas fa-arrow-down"></i></button>'
+                    + '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="sbDeleteNavRow(\'' + kind + '\',' + idx + ')" title="Remove"><i class="fas fa-times"></i></button>'
+                + '</td>';
+            tbody.appendChild(tr);
+        });
+    }
+
+    function readTable(kind) {
+        var rows = document.querySelectorAll('#' + kind + 'MenuTable tbody tr');
+        var list = [];
+        rows.forEach(function (tr) {
+            var obj = {
+                label_bn: tr.querySelector('.nav-bn').value.trim(),
+                label_en: tr.querySelector('.nav-en').value.trim(),
+                url: tr.querySelector('.nav-url').value.trim(),
+                visible: tr.querySelector('.nav-vis').checked
+            };
+            if (kind === 'header') {
+                obj.location = tr.querySelector('.nav-loc').value;
+            } else {
+                obj.column = tr.querySelector('.nav-col').value;
+            }
+            list.push(obj);
+        });
+        return list;
+    }
+
+    window.sbAddNavRow = function (kind) {
+        var list = readTable(kind);
+        if (kind === 'header') {
+            list.push({ label_bn: '', label_en: '', url: '/', location: 'main', visible: true });
+            headerItems = list;
+        } else {
+            list.push({ label_bn: '', label_en: '', url: '/', column: 'quick', visible: true });
+            footerItems = list;
+        }
+        renderTable(kind, list);
+    };
+
+    window.sbDeleteNavRow = function (kind, idx) {
+        var list = readTable(kind);
+        list.splice(idx, 1);
+        if (kind === 'header') headerItems = list; else footerItems = list;
+        renderTable(kind, list);
+    };
+
+    window.sbMoveNavRow = function (kind, idx, delta) {
+        var list = readTable(kind);
+        var ni = idx + delta;
+        if (ni < 0 || ni >= list.length) return;
+        var tmp = list[idx];
+        list[idx] = list[ni];
+        list[ni] = tmp;
+        if (kind === 'header') headerItems = list; else footerItems = list;
+        renderTable(kind, list);
+    };
+
+    window.sbSerializeNav = function (kind) {
+        var list = readTable(kind);
+        var inp = document.getElementById(kind + 'MenuJsonInput');
+        if (inp) inp.value = JSON.stringify(list);
+        return true;
+    };
+
+    renderTable('header', headerItems);
+    renderTable('footer', footerItems);
+})();
+</script>
 {% endblock %}

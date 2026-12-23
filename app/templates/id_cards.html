@@ -82,14 +82,14 @@
                 <input type="text" name="valid_thru" class="form-control form-control-sm border-primary" placeholder="e.g. Dec 2026" value="{{ valid_thru }}">
             </div>
 
-            <!-- Row 2: Design Frame, Orientation, Language & Color -->
-            <div class="col-md-3">
+            <!-- Row 2: Design Frame, Orientation, Language, Font & Color -->
+            <div class="col-md-2">
                 <label class="form-label fw-semibold small text-secondary">Design Frame</label>
                 <select name="card_template" class="form-select form-select-sm border-primary fw-semibold">
-                    <option value="classic" {% if card_template == 'classic' %}selected{% endif %}>1. Classic Institutional</option>
-                    <option value="wave" {% if card_template == 'wave' %}selected{% endif %}>2. Modern Wave Banner</option>
-                    <option value="royal" {% if card_template == 'royal' %}selected{% endif %}>3. Royal Gold Border</option>
-                    <option value="minimal" {% if card_template == 'minimal' %}selected{% endif %}>4. Minimal Clean White</option>
+                    <option value="classic" {% if card_template == 'classic' %}selected{% endif %}>1. Classic</option>
+                    <option value="wave" {% if card_template == 'wave' %}selected{% endif %}>2. Modern Wave</option>
+                    <option value="royal" {% if card_template == 'royal' %}selected{% endif %}>3. Royal Gold</option>
+                    <option value="minimal" {% if card_template == 'minimal' %}selected{% endif %}>4. Minimal White</option>
                 </select>
             </div>
             <div class="col-md-2">
@@ -106,14 +106,26 @@
                     <option value="bn" {% if is_bn %}selected{% endif %}>বাংলা (Bangla)</option>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-secondary">Card Font (ফন্ট)</label>
+                <select name="card_font" class="form-select form-select-sm border-primary">
+                    <option value="standard" {% if card_font == 'standard' %}selected{% endif %}>Standard (Inter / UI)</option>
+                    <option value="hind_siliguri" {% if card_font == 'hind_siliguri' %}selected{% endif %}>Hind Siliguri</option>
+                    <option value="tiro_bangla" {% if card_font == 'tiro_bangla' %}selected{% endif %}>Tiro Bangla</option>
+                    <option value="noto_sans_bengali" {% if card_font == 'noto_sans_bengali' %}selected{% endif %}>Noto Sans Bengali</option>
+                    {% for cf in available_custom_fonts %}
+                    <option value="custom:{{ cf.filename }}" {% if card_font == ('custom:' ~ cf.filename) %}selected{% endif %}>★ {{ cf.label }} (Custom)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label class="form-label fw-semibold small text-secondary">Theme Color</label>
                 <div class="d-flex align-items-center gap-1">
                     <input type="color" name="card_color" id="cardColorInput" class="form-control form-control-color form-control-sm" value="{{ card_color }}">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setColor('#0d3b66')">Navy</button>
-                    <button type="button" class="btn btn-sm btn-outline-success" onclick="setColor('#0f5132')">Green</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="setColor('#7f1d1d')">Maroon</button>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="setColor('#312e81')">Indigo</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary px-1" onclick="setColor('#0d3b66')" title="Navy">N</button>
+                    <button type="button" class="btn btn-sm btn-outline-success px-1" onclick="setColor('#0f5132')" title="Green">G</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger px-1" onclick="setColor('#7f1d1d')" title="Maroon">M</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary px-1" onclick="setColor('#312e81')" title="Indigo">I</button>
                 </div>
             </div>
             <div class="col-md-2 text-end">
@@ -174,7 +186,7 @@
                             <div class="id-logo-fallback"><i class="fas fa-graduation-cap"></i></div>
                         {% endif %}
                         <div class="id-school-title">
-                            {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}
+                            {{ (system_settings.school_name_bn if (is_bn and system_settings and system_settings.school_name_bn) else (system_settings.school_name if system_settings and system_settings.school_name else 'School Name')) }}
                         </div>
                     </div>
                     <div class="id-badge">{{ 'শিক্ষার্থী পরিচয়পত্র' if is_bn else 'STUDENT ID CARD' }}</div>
@@ -268,7 +280,7 @@
             <!-- BACK SIDE -->
             <div class="id-card id-card-back {{ 'card-landscape' if is_land else 'card-portrait' }}">
                 <div class="id-back-header">
-                    {{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}
+                    {{ (system_settings.school_name_bn if (is_bn and system_settings and system_settings.school_name_bn) else (system_settings.school_name if system_settings and system_settings.school_name else 'School Name')) }}
                 </div>
 
                 <div class="{{ 'id-back-land-wrap' if is_land else 'id-back-port-wrap' }}">
@@ -302,23 +314,40 @@
 
                 <div class="id-back-footer">
                     <div class="fw-bold">{{ 'কার্ডটি হারিয়ে গেলে স্কুল অফিসে জমা দিন:' if is_bn else 'If found, please return to:' }}</div>
-                    <div>{{ system_settings.school_address if system_settings and system_settings.school_address else 'School Office' }}</div>
+                    <div>{{ (system_settings.school_address_bn if (is_bn and system_settings and system_settings.school_address_bn) else (system_settings.school_address if system_settings and system_settings.school_address else 'School Office')) }}</div>
                 </div>
             </div>
             {% endif %}
         </div>
         {% endfor %}
     </div>
-{% elif selected_class or student_query %}
-    <div class="alert alert-warning text-center">কোনো শিক্ষার্থী পাওয়া যায়নি। Class বা Roll/ID ঠিক আছে কিনা যাচাই করুন।</div>
+{% elif selected_class or student_query or request.args.get('submitted') == '1' %}
+    <div class="alert alert-warning text-center">কোনো শিক্ষার্থী পাওয়া যায়নি। Session, Class বা Roll/ID ঠিক আছে কিনা যাচাই করুন।</div>
 {% else %}
     <div class="alert alert-light border text-center text-muted py-5">
         <i class="fas fa-address-card fa-3x mb-3 text-primary opacity-50"></i>
-        <h5>স্টুডেন্ট আইডি কার্ড তৈরি করতে উপরে Class (অথবা Roll / Student ID) নির্বাচন করে Generate ক্লিক করুন।</h5>
+        <h5>স্টুডেন্ট আইডি কার্ড তৈরি করতে উপরে Session / Class (অথবা Roll / Student ID) নির্বাচন করে Generate ক্লিক করুন।</h5>
     </div>
 {% endif %}
 
+{% set _font_ns = namespace(cf=None) %}
+{% if card_font and card_font.startswith('custom:') %}
+    {% set _id_cf_name = card_font.split(':', 1)[1] %}
+    {% for cf in available_custom_fonts %}
+        {% if cf.filename == _id_cf_name %}{% set _font_ns.cf = cf %}{% endif %}
+    {% endfor %}
+{% endif %}
+{% set _id_custom_font = _font_ns.cf %}
 <style>
+{% if _id_custom_font %}
+@font-face {
+    font-family: 'SBIdCardCustomFont';
+    src: url("{{ url_for('static', filename='fonts/custom/' + _id_custom_font.filename) }}") format('{{ _id_custom_font.format }}');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+{% endif %}
 .id-cards-sheet {
     display: flex;
     flex-wrap: wrap;
@@ -343,7 +372,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    font-family: 'Inter', 'Segoe UI', 'Nirmala UI', Arial, sans-serif;
+    font-family: {% if _id_custom_font %}'SBIdCardCustomFont', 'Hind Siliguri', sans-serif{% elif card_font == 'tiro_bangla' %}'Tiro Bangla', serif{% elif card_font == 'noto_sans_bengali' %}'Noto Sans Bengali', sans-serif{% elif card_font == 'hind_siliguri' %}'Hind Siliguri', sans-serif{% else %}'Inter', 'Segoe UI', 'Nirmala UI', Arial, sans-serif{% endif %};
     color: #0f172a;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

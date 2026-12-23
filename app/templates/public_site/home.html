@@ -37,114 +37,65 @@
 </div>
 {% endif %}
 
-<!-- 1. Full-Bleed Edge-to-Edge Hero Slider (Zero Wasted Space Above) -->
+<!-- 1. Full-Bleed Edge-to-Edge Dynamic Hero Slider -->
+{% if hero_slides %}
 <section class="pub-hero-fullbleed">
     <div id="sbHeroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="4800">
+        {% if hero_slides|length > 1 %}
         <div class="carousel-indicators">
-            <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Campus"></button>
-            <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="1" aria-label="Classroom"></button>
-            <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="2" aria-label="Madrasa & Hifz"></button>
-            <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="3" aria-label="Computer Lab"></button>
-            <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="4" aria-label="Library"></button>
+            {% for sl in hero_slides %}
+            <button type="button" data-bs-target="#sbHeroCarousel" data-bs-slide-to="{{ loop.index0 }}" class="{{ 'active' if loop.first else '' }}" {% if loop.first %}aria-current="true"{% endif %} aria-label="Slide {{ loop.index }}"></button>
+            {% endfor %}
         </div>
+        {% endif %}
 
         <div class="carousel-inner">
-            <div class="carousel-item active position-relative">
-                <img src="{{ url_for('static', filename='img/demo/hero_campus.jpg') }}" class="d-block w-100 pub-slide-img" alt="{{ school_title }}">
+            {% for sl in hero_slides %}
+            {% set sl_img = media_url(sl.image) if sl.image else url_for('static', filename='img/demo/hero_campus.jpg') %}
+            {% set sl_badge = sl.badge_bn if (is_bn and sl.badge_bn) else (sl.badge_en or '') %}
+            {% set sl_title = sl.title_bn if (is_bn and sl.title_bn) else (sl.title_en or school_title) %}
+            {% set sl_sub = sl.subtitle_bn if (is_bn and sl.subtitle_bn) else (sl.subtitle_en or '') %}
+            {% set sl_cta = sl.cta_label_bn if (is_bn and sl.cta_label_bn) else (sl.cta_label_en or '') %}
+            {% set sl_cta2 = sl.cta2_label_bn if (is_bn and sl.cta2_label_bn) else (sl.cta2_label_en or '') %}
+            <div class="carousel-item {{ 'active' if loop.first else '' }} position-relative">
+                <img src="{{ sl_img }}" class="d-block w-100 pub-slide-img" alt="{{ sl_title }}">
                 <div class="pub-hero-scrim"></div>
                 <div class="pub-hero-overlay">
                     <div class="container">
                         <div class="pub-hero-content">
-                            <span class="pub-hero-pill mb-2">
-                                <i class="fas fa-graduation-cap"></i>
-                                {{ 'শিক্ষাবর্ষ' if is_bn else 'Session' }} {{ format_num(cfg.active_session if cfg and cfg.active_session else '2026') }} &middot; {{ 'সবুজ ও মনোরম ক্যাম্পাস' if is_bn else 'Green Academic Campus' }}
-                            </span>
-                            <h1 class="pub-hero-title mb-2">{{ school_title }}</h1>
-                            <p class="pub-hero-sub mb-3">
-                                {% if is_bn %}
-                                    {{ cfg.website_tagline if (cfg and cfg.website_tagline) else 'আধুনিক শিক্ষা, নৈতিক মূল্যবোধ এবং প্রযুক্তিনির্ভর সুশৃঙ্খল পাঠদানের মাধ্যমে গড়ে উঠুক আগামী দিনের আলোকিত প্রজন্ম।' }}
-                                {% else %}
-                                    {{ cfg.website_tagline if (cfg and cfg.website_tagline) else 'Building a bright, disciplined, and value-driven generation through modern education and digital campus care.' }}
-                                {% endif %}
-                            </p>
-                            {% if cms_on %}
+                            {% if sl_badge %}
+                            <span class="pub-hero-pill mb-2"><i class="fas fa-graduation-cap"></i> {{ sl_badge }}</span>
+                            {% endif %}
+                            {% if loop.first %}
+                            <h1 class="pub-hero-title mb-2">{{ sl_title }}</h1>
+                            {% else %}
+                            <h2 class="pub-hero-title mb-2">{{ sl_title }}</h2>
+                            {% endif %}
+                            {% if sl_sub %}
+                            <p class="pub-hero-sub mb-3">{{ sl_sub }}</p>
+                            {% endif %}
+                            {% if sl_cta or sl_cta2 %}
                             <div class="d-flex flex-wrap gap-2">
-                                <a href="{{ url_for('website.admission') }}" class="btn btn-primary rounded-pill px-4 fw-semibold">
-                                    {{ 'অনলাইন ভর্তি আবেদন' if is_bn else 'Apply for Admission' }} <i class="fas fa-arrow-right ms-1"></i>
+                                {% if sl_cta and sl.cta_url %}
+                                <a href="{{ sl.cta_url }}" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                                    {{ sl_cta }} <i class="fas fa-arrow-right ms-1"></i>
                                 </a>
-                                <a href="{{ url_for('website.page_view', slug='about') }}" class="btn btn-light rounded-pill px-4 fw-semibold">
-                                    {{ 'প্রতিষ্ঠান পরিচিতি' if is_bn else 'About Us' }}
+                                {% endif %}
+                                {% if sl_cta2 and sl.cta2_url %}
+                                <a href="{{ sl.cta2_url }}" class="btn btn-light rounded-pill px-4 fw-semibold">
+                                    {{ sl_cta2 }}
                                 </a>
+                                {% endif %}
                             </div>
                             {% endif %}
                         </div>
                     </div>
                 </div>
             </div>
-
-            <div class="carousel-item position-relative">
-                <img src="{{ url_for('static', filename='img/demo/hero_classroom.jpg') }}" class="d-block w-100 pub-slide-img" alt="Smart Classroom">
-                <div class="pub-hero-scrim"></div>
-                <div class="pub-hero-overlay">
-                    <div class="container">
-                        <div class="pub-hero-content">
-                            <span class="pub-hero-pill mb-2"><i class="fas fa-chalkboard-teacher"></i> {{ 'স্মার্ট ক্লাসরুম' if is_bn else 'Smart Classrooms' }}</span>
-                            <h2 class="pub-hero-title mb-2">{{ 'আধুনিক ও আনন্দময় শ্রেণিকক্ষ' if is_bn else 'Modern & Interactive Classrooms' }}</h2>
-                            <p class="pub-hero-sub mb-3">{{ 'অভিজ্ঞ শিক্ষকমণ্ডলীর নিবিড় তত্ত্বাবধানে প্রতিটি শিক্ষার্থীর জন্য যত্নশীল ও মানসম্মত পাঠদান।' if is_bn else 'Guided learning under experienced and caring teachers for every learner.' }}</p>
-                            {% if cms_on %}
-                            <a href="{{ url_for('website.teachers') }}" class="btn btn-light rounded-pill px-4 fw-semibold">{{ inst_terms.teacher_label }} <i class="fas fa-arrow-right ms-1"></i></a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="carousel-item position-relative">
-                <img src="{{ url_for('static', filename='img/demo/hero_madrasa.jpg') }}" class="d-block w-100 pub-slide-img" alt="Islamic & Hifz Education">
-                <div class="pub-hero-scrim"></div>
-                <div class="pub-hero-overlay">
-                    <div class="container">
-                        <div class="pub-hero-content">
-                            <span class="pub-hero-pill mb-2"><i class="fas fa-book-open"></i> {{ 'দ্বীনি ও নৈতিক শিক্ষা' if is_bn else 'Islamic & Hifz Wing' }}</span>
-                            <h2 class="pub-hero-title mb-2">{{ 'নূরানী, নাজেরা ও হিফজুল কুরআন বিভাগ' if is_bn else 'Noorani, Nazera & Hifzul Quran' }}</h2>
-                            <p class="pub-hero-sub mb-3">{{ 'বিশুদ্ধ তাজবিদ, মাখরাজ ও উত্তম চরিত্র গঠনের সমন্বয়ে নিরিবিলি আবাসিক ও অনাবাসিক শিক্ষা।' if is_bn else 'Authentic Tajweed paired with strong moral character in a serene residential environment.' }}</p>
-                            {% if cms_on %}
-                            <a href="{{ url_for('website.admission') }}" class="btn btn-primary rounded-pill px-4 fw-semibold">{{ 'ভর্তি তথ্য দেখুন' if is_bn else 'Admission Info' }}</a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="carousel-item position-relative">
-                <img src="{{ url_for('static', filename='img/demo/gallery_lab.jpg') }}" class="d-block w-100 pub-slide-img" alt="Computer & Science Lab">
-                <div class="pub-hero-scrim"></div>
-                <div class="pub-hero-overlay">
-                    <div class="container">
-                        <div class="pub-hero-content">
-                            <span class="pub-hero-pill mb-2"><i class="fas fa-laptop-code"></i> {{ 'প্রযুক্তি ও বিজ্ঞান' if is_bn else 'Science & ICT' }}</span>
-                            <h2 class="pub-hero-title mb-2">{{ 'আধুনিক কম্পিউটার ও বিজ্ঞান ল্যাব' if is_bn else 'Modern Computer & Science Lab' }}</h2>
-                            <p class="pub-hero-sub mb-3">{{ 'হাতে-কলমে প্রযুক্তিনির্ভর ব্যবহারিক শিক্ষা ও ভবিষ্যৎ প্রজন্মের দক্ষতা উন্নয়ন।' if is_bn else 'Hands-on practical science experiments and modern digital literacy.' }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="carousel-item position-relative">
-                <img src="{{ url_for('static', filename='img/demo/gallery_library.jpg') }}" class="d-block w-100 pub-slide-img" alt="School Library">
-                <div class="pub-hero-scrim"></div>
-                <div class="pub-hero-overlay">
-                    <div class="container">
-                        <div class="pub-hero-content">
-                            <span class="pub-hero-pill mb-2"><i class="fas fa-book"></i> {{ 'সমৃদ্ধ পাঠাগার' if is_bn else 'Central Library' }}</span>
-                            <h2 class="pub-hero-title mb-2">{{ 'সমৃদ্ধ কেন্দ্রীয় লাইব্রেরি ও পাঠাগার' if is_bn else 'Rich Central Library & Reading Room' }}</h2>
-                            <p class="pub-hero-sub mb-3">{{ 'বাংলা, ইংরেজি ও ইসলামি জ্ঞানচর্চার উন্মুক্ত ভুবন এবং শান্ত পাঠ-পরিবেশ।' if is_bn else 'Open access to academic, literary, and Islamic books in a calm reading hall.' }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {% endfor %}
         </div>
 
+        {% if hero_slides|length > 1 %}
         <button class="carousel-control-prev" type="button" data-bs-target="#sbHeroCarousel" data-bs-slide="prev">
             <span class="carousel-control-prev-icon" aria-hidden="true"></span>
             <span class="visually-hidden">Previous</span>
@@ -153,8 +104,10 @@
             <span class="carousel-control-next-icon" aria-hidden="true"></span>
             <span class="visually-hidden">Next</span>
         </button>
+        {% endif %}
     </div>
 </section>
+{% endif %}
 
 <!-- Floating Quick Service Dock (6 Clean Links) -->
 <div class="container pub-quick-dock-wrap">
@@ -271,14 +224,15 @@
     </div>
 </section>
 
-<!-- 3. Academic Programs -->
+<!-- 3. Dynamic Academic Programs & Shifts -->
+{% if academic_programs %}
 <section class="pub-section bg-white border-top border-bottom">
     <div class="container">
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-5">
             <div style="max-width: 560px;">
                 <span class="pub-eyebrow mb-2">{{ 'শিক্ষাবিভাগ' if is_bn else 'Departments' }}</span>
                 <h2 class="h3 fw-bold text-dark mb-1">{{ inst_terms.program_label }}</h2>
-                <p class="text-muted small mb-0">{{ 'শিশুর প্রাথমিক ভিত্তি থেকে শুরু করে মাধ্যমিক ও হিফজুল কুরআন পর্যন্ত সমন্বিত পাঠ্যক্রম।' if is_bn else 'Integrated curriculum spanning early childhood, secondary science, and Hifzul Quran.' }}</p>
+                <p class="text-muted small mb-0">{{ 'আমাদের প্রতিষ্ঠানের একাডেমিক বিভাগ ও শিফটসমূহ।' if is_bn else 'Explore our academic wings, shifts, and curriculum.' }}</p>
             </div>
             {% if cms_on %}
             <a href="{{ url_for('website.admission') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">{{ 'ভর্তি তথ্য দেখুন' if is_bn else 'Admission Info' }}</a>
@@ -286,51 +240,33 @@
         </div>
 
         <div class="row g-4">
+            {% for prog in academic_programs %}
+            {% set p_shift = prog.shift_bn if (is_bn and prog.shift_bn) else (prog.shift_en or '') %}
+            {% set p_title = prog.title_bn if (is_bn and prog.title_bn) else (prog.title_en or '') %}
+            {% set p_desc = prog.desc_bn if (is_bn and prog.desc_bn) else (prog.desc_en or '') %}
+            {% set p_bullets = prog.bullets_bn if (is_bn and prog.bullets_bn) else (prog.bullets_en or []) %}
             <div class="col-md-4">
                 <div class="pub-program-card h-100 d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="sb-badge-soft">{{ 'প্রভাতি শিফট' if is_bn else 'Morning Shift' }}</span>
-                        <span class="text-muted small fw-bold">{{ format_num('01') }}</span>
+                        {% if p_shift %}<span class="sb-badge-soft">{{ p_shift }}</span>{% else %}<span></span>{% endif %}
+                        <span class="text-muted small fw-bold">{{ format_num('%02d'|format(loop.index)) }}</span>
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">{{ 'প্রাক-প্রাথমিক ও প্রাথমিক' if is_bn else 'Pre-Primary & Primary' }}</h5>
-                    <p class="small text-muted mb-3">{{ 'প্লে থেকে ৫ম শ্রেণি পর্যন্ত আনন্দময় পরিবেশে ভাষা, গণিত, বিজ্ঞান ও সুন্দর হাতের লেখার দৃঢ় ভিত্তি।' if is_bn else 'Strong foundations in language, mathematics, science, and handwriting from Play to Class 5.' }}</p>
+                    <h5 class="fw-bold text-dark mb-2">{{ p_title }}</h5>
+                    {% if p_desc %}<p class="small text-muted mb-3">{{ p_desc }}</p>{% endif %}
+                    {% if p_bullets %}
                     <ul class="list-unstyled small text-secondary d-flex flex-column gap-1 mt-auto mb-0 pt-3 border-top">
-                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ 'প্লে, নার্সারি ও কেজি' if is_bn else 'Play, Nursery & KG' }}</li>
-                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ '১ম থেকে ৫ম শ্রেণি' if is_bn else 'Class 1 to Class 5' }}</li>
+                        {% for b in p_bullets %}
+                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ b }}</li>
+                        {% endfor %}
                     </ul>
+                    {% endif %}
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="pub-program-card h-100 d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="sb-badge-soft">{{ 'দিবা শিফট' if is_bn else 'Day Shift' }}</span>
-                        <span class="text-muted small fw-bold">{{ format_num('02') }}</span>
-                    </div>
-                    <h5 class="fw-bold text-dark mb-2">{{ 'মাধ্যমিক ও বিজ্ঞান বিভাগ' if is_bn else 'Secondary & Science Wing' }}</h5>
-                    <p class="small text-muted mb-3">{{ '৬ষ্ঠ থেকে ১০ম শ্রেণিতে সৃজনশীল পাঠদান, ব্যবহারিক বিজ্ঞান ও কম্পিউটার ল্যাব এবং নিয়মিত মডেল টেস্ট।' if is_bn else 'Creative instruction for Classes 6–10 with practical science labs, ICT, and regular model tests.' }}</p>
-                    <ul class="list-unstyled small text-secondary d-flex flex-column gap-1 mt-auto mb-0 pt-3 border-top">
-                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ 'বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা' if is_bn else 'Science, Humanities & Business' }}</li>
-                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ 'নিয়মিত সাপ্তাহিক মূল্যায়ন' if is_bn else 'Weekly Progress Assessments' }}</li>
-                    </ul>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="pub-program-card h-100 d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="sb-badge-soft">{{ 'আবাসিক ও অনাবাসিক' if is_bn else 'Residential & Day' }}</span>
-                        <span class="text-muted small fw-bold">{{ format_num('03') }}</span>
-                    </div>
-                    <h5 class="fw-bold text-dark mb-2">{{ 'নূরানী, নাজেরা ও হিফজ' if is_bn else 'Noorani, Nazera & Hifz' }}</h5>
-                    <p class="small text-muted mb-3">{{ 'বিশুদ্ধ তাজবিদসহ কুরআন শিক্ষা, হিফজুল কুরআন এবং আরবি ভাষা ও ইসলামি আদব-কায়দার নিবিড় প্রশিক্ষণ।' if is_bn else 'Authentic Tajweed, Quran memorization, Arabic language, and Islamic etiquette with dedicated care.' }}</p>
-                    <ul class="list-unstyled small text-secondary d-flex flex-column gap-1 mt-auto mb-0 pt-3 border-top">
-                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ 'তাজবিদ ও মাখরাজ প্রশিক্ষণ' if is_bn else 'Tajweed & Makhraj Training' }}</li>
-                        <li><i class="fas fa-angle-right text-primary me-1"></i>{{ 'নিরিবিলি আবাসিক বোর্ডিং' if is_bn else 'Peaceful Residential Boarding' }}</li>
-                    </ul>
-                </div>
-            </div>
+            {% endfor %}
         </div>
     </div>
 </section>
+{% endif %}
 
 <!-- 4. Notice Board & Upcoming Events -->
 <section class="pub-section">
@@ -405,7 +341,7 @@
 <section class="pub-section pub-quote-band">
     <div class="container">
         {% set principal_page = pages.get('principal') if pages else None %}
-        {% set principal_img = media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.jpg') %}
+        {% set principal_img = media_url(cfg.principal_photo) if (cfg and cfg.principal_photo) else (media_url(principal_page.image_path) if (principal_page and principal_page.image_path) else url_for('static', filename='img/demo/principal_portrait.jpg')) %}
         <div class="row align-items-center g-5 mx-auto" style="max-width: 980px;">
             <div class="col-md-4 text-center">
                 <img src="{{ principal_img }}" alt="{{ inst_terms.head_title }}" class="rounded-4 border bg-white p-1" style="width: 215px; height: 215px; object-fit: cover; object-position: top; box-shadow: var(--sb-shadow-hover);">

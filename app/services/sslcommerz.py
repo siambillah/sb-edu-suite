@@ -169,9 +169,15 @@ def _gateway_payment_method_label(gateway: str | None) -> str:
     gw = (gateway or '').strip().lower()
     mapping = {
         'sslcommerz': 'SSLCommerz',
+        'bkash': 'bKash',
         'bkash_manual': 'bKash',
+        'manual_bkash': 'bKash',
+        'nagad': 'Nagad',
         'nagad_manual': 'Nagad',
+        'manual_nagad': 'Nagad',
+        'rocket': 'Rocket',
         'rocket_manual': 'Rocket',
+        'manual_rocket': 'Rocket',
     }
     return mapping.get(gw, gateway or 'Online')
 

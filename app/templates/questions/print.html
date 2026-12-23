@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="{{ 'ar' if paper.language_mode == 'ar' else 'bn' }}" dir="{{ 'rtl' if paper.language_mode == 'ar' else 'ltr' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
+<html lang="{{ 'ar' if paper.language_mode == 'ar' else 'bn' }}" dir="{{ 'rtl' if paper.language_mode == 'ar' else 'ltr' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}" data-font="{{ 'custom' if (active_bangla_font or '').startswith('custom:') else 'standard' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ paper.title }} - প্রিন্ট</title>
+    <title>{{ paper.title }}{{ ' - শিক্ষক উত্তরমালা' if show_answer_key else ' - প্রিন্ট' }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
@@ -12,7 +12,8 @@
         @font-face {
             font-family: 'SBCustomBangla';
             src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
-            font-weight: 100 900;
+            font-weight: 400;
+            font-style: normal;
             font-display: swap;
         }
     </style>
@@ -21,6 +22,14 @@
         body {
             background: #f1f5f9;
             color: #0f172a;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .qp-header-logo {
+            width: 58px;
+            height: 58px;
+            object-fit: contain;
+            flex-shrink: 0;
         }
         .qp-page {
             max-width: {{ '216mm' if paper.paper_size == 'Legal' else '210mm' }};
@@ -60,7 +69,8 @@
                 margin: 10mm;
             }
             body { background: #ffffff !important; }
-            .qp-page { margin: 0 !important; max-width: none !important; }
+            .qp-page { margin: 0 !important; max-width: none !important; box-shadow: none !important; border: none !important; }
+            .qp-ans-box { background: #f0fdf4 !important; border: 1px dashed #16a34a !important; color: #166534 !important; }
         }
     </style>
 </head>
@@ -122,10 +132,18 @@
             {% endif %}
 
             {% if lh_mode == 'default' %}
-            <h4 class="fw-bold mb-0">{{ setting.school_name if setting and setting.school_name else 'SB EduSuite' }}</h4>
-            {% if setting and setting.school_address %}
-            <div class="small text-muted">{{ setting.school_address }}</div>
-            {% endif %}
+            <div class="d-flex align-items-center justify-content-center gap-3 mb-1">
+                {% if setting and setting.school_logo %}
+                <img src="{{ url_for('static', filename=setting.school_logo) }}" alt="Logo" class="qp-header-logo">
+                {% endif %}
+                <div class="text-center">
+                    <h4 class="fw-bold mb-0">{{ display_school_name or (setting.school_name if setting and setting.school_name else 'SB EduSuite') }}</h4>
+                    {% set _addr = display_school_address or (setting.school_address if setting and setting.school_address else '') %}
+                    {% if _addr %}
+                    <div class="small text-muted">{{ _addr }}</div>
+                    {% endif %}
+                </div>
+            </div>
             {% endif %}
 
             <div class="fw-bold mt-1" style="font-size: 1.05rem;">

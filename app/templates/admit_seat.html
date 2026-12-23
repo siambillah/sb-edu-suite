@@ -77,11 +77,12 @@
         {% for st in students %}
         <div class="admit-card-box sb-print-frame p-3 mb-4 mx-auto shadow-sm" style="max-width: 850px;">
             {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
-                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" style="width: 190px; height: 190px;" alt="">
+                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" alt="">
             {% endif %}
             {% if license_info and license_info.is_trial %}
                 <div class="sb-trial-watermark">TRIAL / DEMO VERSION</div>
             {% endif %}
+            <div class="admit-inner-content">
             <div class="row align-items-center border-bottom border-2 border-dark pb-2 mb-2">
                 <div class="col-2 text-start">
                     {% if system_settings and system_settings.school_logo %}
@@ -91,8 +92,8 @@
                     {% endif %}
                 </div>
                 <div class="col-8 text-center">
-                    <h4 class="fw-bolder text-uppercase mb-0 text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}</h4>
-                    <small class="fw-bold text-muted d-block">{{ system_settings.school_address if system_settings and system_settings.school_address else '' }}</small>
+                    <h4 class="fw-bolder mb-0 text-dark">{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'School Name') }}</h4>
+                    <small class="fw-bold text-muted d-block">{{ display_school_address or (system_settings.school_address if system_settings and system_settings.school_address else '') }}</small>
                     <span class="badge bg-dark fs-6 mt-1 px-3">{{ _('Admit Card') }} - {{ exam_obj.name if exam_obj else '' }} ({{ format_num(exam_obj.year if exam_obj else st.session_year) }})</span>
                 </div>
                 <div class="col-2 text-end">
@@ -139,6 +140,7 @@
                     <span class="fw-bold">Headmaster</span>
                 </div>
             </div>
+            </div>
         </div>
         {% if loop.index is divisibleby(2) and not loop.last %}
         <div class="html2pdf__page-break" style="page-break-after: always; break-after: page; height: 0;"></div>
@@ -183,15 +185,52 @@
 </script>
 
 <style>
+    .admit-card-box.sb-print-frame {
+        position: relative;
+        overflow: hidden;
+        background: #ffffff;
+        border: 2px solid #1e293b;
+        border-radius: 6px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .admit-card-box .sb-print-watermark {
+        position: absolute;
+        top: 52%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 210px;
+        height: 210px;
+        object-fit: contain;
+        opacity: 0.085;
+        pointer-events: none;
+        user-select: none;
+        z-index: 0;
+    }
+    .admit-card-box .admit-inner-content {
+        position: relative;
+        z-index: 1;
+    }
     @media print {
-        .navbar, .sidebar, .d-print-none { display: none !important; }
-        body { background: white; padding: 0; margin: 0; }
-        .admit-card-box {
+        @page {
+            size: A4 portrait;
+            margin: 8mm;
+        }
+        .navbar, .sidebar, .sb-sidebar, .sb-topbar, .d-print-none { display: none !important; }
+        body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+        .admit-card-box.sb-print-frame {
             page-break-inside: avoid;
             break-inside: avoid;
+            max-width: 100% !important;
             border: 2px solid #000 !important;
             box-shadow: none !important;
-            margin-bottom: 18px !important;
+            margin-bottom: 14px !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .admit-card-box .sb-print-watermark {
+            opacity: 0.085 !important;
+            display: block !important;
         }
         .seat-slip-col {
             width: 33.333% !important;

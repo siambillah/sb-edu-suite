@@ -13,7 +13,7 @@ from app.models import (
     ClassLevel, Section, Subject, Exam, Student, TeacherSubject,
     StaffProfile, StaffAttendance, StaffLeave, FeePayment,
     WebsiteNotice, ClassRoutine, ExamRoutine, Homework,
-    get_student_attendance_summary, log_activity
+    get_student_attendance_summary, calculate_student_due_summary, log_activity
 )
 from app.paths import get_uploads_dir
 from app.services.module_service import module_required
@@ -214,6 +214,7 @@ def parent_dashboard():
 
     attendance_summary = None
     fee_payments = []
+    due_summary = None
     class_routines = []
     exam_routines = []
     homeworks = []
@@ -221,11 +222,13 @@ def parent_dashboard():
 
     if student:
         attendance_summary = get_student_attendance_summary(student.id, session_year=student.session_year)
-        fee_payments = scope_model_query(
+        all_student_fees = scope_model_query(
             FeePayment.query.filter(FeePayment.student_id == student.id),
             FeePayment,
             include_branch=False,
-        ).order_by(FeePayment.payment_date.desc(), FeePayment.id.desc()).limit(25).all()
+        ).order_by(FeePayment.payment_date.desc(), FeePayment.id.desc()).all()
+        due_summary = calculate_student_due_summary(student, payments=all_student_fees)
+        fee_payments = all_student_fees[:25]
 
         cr_q = scope_model_query(
             ClassRoutine.query.filter(ClassRoutine.class_id == student.class_id),
@@ -290,6 +293,7 @@ def parent_dashboard():
         results_published=results_published,
         attendance_summary=attendance_summary,
         fee_payments=fee_payments,
+        due_summary=due_summary,
         class_routines=class_routines,
         exam_routines=exam_routines,
         homeworks=homeworks,

@@ -269,9 +269,9 @@ def _get_or_create_head(head_name: str, head_type: str, tenant_id=None, branch_i
 
 def _resolve_fee_head_name(fee_type: str | None) -> str:
     ft = (fee_type or '').strip().lower()
-    if 'admission' in ft:
+    if 'admission' in ft or 'ভর্তি' in ft:
         return 'Admission Fee'
-    if 'exam' in ft:
+    if 'exam' in ft or 'পরীক্ষা' in ft:
         return 'Exam Fee'
     return 'Tuition & Student Fees'
 

@@ -63,9 +63,9 @@
                 </a>
                 <div>
                     <div class="fw-bold small">{{ 'প্রশ্নপত্র সম্পাদনা' if is_edit else 'নতুন প্রশ্নপত্র বিল্ডার' }}</div>
-                    <div class="text-muted" style="font-size: 0.74rem;">
-                        প্রশ্নের মোট নম্বর: <strong id="liveTotalMarks" class="text-primary">0</strong> /
-                        <span id="targetFullMarks">{{ paper.full_marks|int }}</span>
+                    <div class="text-muted d-flex flex-wrap align-items-center gap-2" style="font-size: 0.76rem;">
+                        <span>প্রশ্নের মোট নম্বর: <strong id="liveTotalMarks" class="text-primary">0</strong> / <span id="targetFullMarks">{{ paper.full_marks|int }}</span></span>
+                        <span id="marksBalanceBadge" class="badge bg-secondary-subtle text-dark"></span>
                     </div>
                 </div>
             </div>
@@ -188,6 +188,19 @@
             </div>
         </div>
 
+        <!-- Dynamic Internal Mark Distribution Summary Bar -->
+        <div class="card mb-3 border-primary border-opacity-25">
+            <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <span class="fw-bold text-primary"><i class="fas fa-balance-scale me-1"></i>মার্ক ডিস্ট্রিবিউশন:</span>
+                    <div id="sectionMarksSummary" class="d-flex flex-wrap gap-1"></div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="autoDistributeAllSections()" title="পূর্ণমান অনুযায়ী সকল প্রশ্নে সমানভাবে নম্বর বণ্টন করুন">
+                    <i class="fas fa-magic me-1"></i>পূর্ণমান সমান বণ্টন করুন
+                </button>
+            </div>
+        </div>
+
         <!-- Sections Container -->
         <div id="sectionsContainer"></div>
 
@@ -298,18 +311,116 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
+function fmtMarkVal(v) {
+    const n = Math.round((parseFloat(v || 0) || 0) * 100) / 100;
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
 function recalcMarks() {
     let total = 0;
-    sectionsState.forEach(sec => {
+    const summaryBox = document.getElementById('sectionMarksSummary');
+    const chips = [];
+    sectionsState.forEach((sec, idx) => {
+        let secTotal = 0;
         (sec.questions || []).forEach(q => {
-            total += parseFloat(q.marks || 0) || 0;
+            secTotal += parseFloat(q.marks || 0) || 0;
         });
+        total += secTotal;
+        const badge = document.getElementById('secTotalBadge_' + idx);
+        if (badge) badge.textContent = 'মোট: ' + fmtMarkVal(secTotal);
+        chips.push(`<span class="badge bg-light text-dark border">বিভাগ ${idx + 1}: <strong>${fmtMarkVal(secTotal)}</strong></span>`);
     });
+    if (summaryBox) summaryBox.innerHTML = chips.join('') || '<span class="text-muted">কোনো বিভাগ নেই</span>';
+
     const el = document.getElementById('liveTotalMarks');
-    if (el) el.textContent = Number.isInteger(total) ? total : total.toFixed(1);
+    if (el) el.textContent = fmtMarkVal(total);
     const fullEl = document.getElementById('fullMarksInput');
     const targetEl = document.getElementById('targetFullMarks');
-    if (fullEl && targetEl) targetEl.textContent = fullEl.value || '0';
+    const fullVal = parseFloat((fullEl && fullEl.value) || 0) || 0;
+    if (targetEl) targetEl.textContent = fmtMarkVal(fullVal);
+
+    const balEl = document.getElementById('marksBalanceBadge');
+    if (balEl) {
+        const diff = Math.round((fullVal - total) * 100) / 100;
+        if (Math.abs(diff) < 0.01) {
+            balEl.className = 'badge bg-success-subtle text-success border border-success-subtle';
+            balEl.textContent = '✓ পূর্ণমানের সাথে মিলেছে';
+        } else if (diff > 0) {
+            balEl.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+            balEl.textContent = 'বাকি: ' + fmtMarkVal(diff) + ' নম্বর';
+        } else {
+            balEl.className = 'badge bg-danger-subtle text-danger border border-danger-subtle';
+            balEl.textContent = 'অতিরিক্ত: ' + fmtMarkVal(Math.abs(diff)) + ' নম্বর';
+        }
+    }
+}
+
+function distributeSectionMarks(sIdx) {
+    const sec = sectionsState[sIdx];
+    const qs = (sec && sec.questions) || [];
+    if (!qs.length) return;
+    const inp = document.getElementById('secDistInput_' + sIdx);
+    const targetTotal = parseFloat(inp && inp.value);
+    if (isNaN(targetTotal) || targetTotal <= 0) return;
+    const perQ = Math.round((targetTotal / qs.length) * 2) / 2;
+    let assigned = 0;
+    qs.forEach((q, idx) => {
+        const m = (idx === qs.length - 1) ? Math.max(0.5, Math.round((targetTotal - assigned) * 2) / 2) : perQ;
+        q.marks = m;
+        assigned += m;
+        if (sec.q_type === 'cq' && q.sub_questions && q.sub_questions.length) {
+            const sqPer = Math.round((m / q.sub_questions.length) * 2) / 2;
+            let sqAssigned = 0;
+            q.sub_questions.forEach((sq, si) => {
+                sq.marks = (si === q.sub_questions.length - 1) ? Math.max(0.5, Math.round((m - sqAssigned) * 2) / 2) : sqPer;
+                sqAssigned += sq.marks;
+            });
+        }
+    });
+    renderSections();
+}
+
+function autoDistributeAllSections() {
+    const fullVal = parseFloat((document.getElementById('fullMarksInput') || {}).value || 0) || 0;
+    const allQs = [];
+    sectionsState.forEach(sec => (sec.questions || []).forEach(q => allQs.push({ sec, q })));
+    if (!allQs.length || fullVal <= 0) return;
+    const perQ = Math.round((fullVal / allQs.length) * 2) / 2;
+    let assigned = 0;
+    allQs.forEach((item, idx) => {
+        const m = (idx === allQs.length - 1) ? Math.max(0.5, Math.round((fullVal - assigned) * 2) / 2) : perQ;
+        item.q.marks = m;
+        assigned += m;
+    });
+    renderSections();
+}
+
+function updateSubMark(sIdx, qIdx, sqIdx, val) {
+    const q = sectionsState[sIdx].questions[qIdx];
+    q.sub_questions[sqIdx].marks = parseFloat(val || 0) || 0;
+    const sum = (q.sub_questions || []).reduce((acc, sq) => acc + (parseFloat(sq.marks || 0) || 0), 0);
+    q.marks = Math.round(sum * 100) / 100;
+    const qInp = document.getElementById(`qMarkInput_${sIdx}_${qIdx}`);
+    if (qInp) qInp.value = q.marks;
+    recalcMarks();
+}
+
+function addSubQuestion(sIdx, qIdx) {
+    const q = sectionsState[sIdx].questions[qIdx];
+    const labels = ['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ'];
+    q.sub_questions = q.sub_questions || [];
+    const nextLbl = labels[q.sub_questions.length] || String(q.sub_questions.length + 1);
+    q.sub_questions.push({ label: nextLbl, text: '', marks: 1 });
+    q.marks = q.sub_questions.reduce((acc, sq) => acc + (parseFloat(sq.marks || 0) || 0), 0);
+    renderSections();
+}
+
+function removeSubQuestion(sIdx, qIdx, sqIdx) {
+    const q = sectionsState[sIdx].questions[qIdx];
+    if (!q.sub_questions || q.sub_questions.length <= 1) return;
+    q.sub_questions.splice(sqIdx, 1);
+    q.marks = q.sub_questions.reduce((acc, sq) => acc + (parseFloat(sq.marks || 0) || 0), 0);
+    renderSections();
 }
 
 function renderSections() {
@@ -353,13 +464,14 @@ function renderSections() {
                                 <input type="text" class="form-control form-control-sm ${rtlClass}" value="${escapeHtml(sq.text)}"
                                        oninput="sectionsState[${sIdx}].questions[${qIdx}].sub_questions[${sqIdx}].text=this.value" placeholder="উপ-প্রশ্ন লিখুন...">
                             </div>
-                            <div class="col-3 col-md-2">
+                            <div class="col-3 col-md-2 d-flex gap-1">
                                 <input type="number" step="0.5" class="form-control form-control-sm text-center" value="${sq.marks}"
-                                       oninput="sectionsState[${sIdx}].questions[${qIdx}].sub_questions[${sqIdx}].marks=parseFloat(this.value||0)" placeholder="নম্বর">
+                                       oninput="updateSubMark(${sIdx}, ${qIdx}, ${sqIdx}, this.value)" placeholder="নম্বর">
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeSubQuestion(${sIdx}, ${qIdx}, ${sqIdx})" title="মুছুন">&times;</button>
                             </div>
                         </div>`;
                 });
-                extraHtml += `</div>`;
+                extraHtml += `<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none mt-1" onclick="addSubQuestion(${sIdx}, ${qIdx})"><i class="fas fa-plus me-1"></i>উপ-প্রশ্ন যোগ করুন</button></div>`;
             }
 
             questionsHtml += `
@@ -367,9 +479,9 @@ function renderSections() {
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span class="badge bg-white text-dark border">প্রশ্ন #${qIdx + 1}</span>
                         <div class="d-flex align-items-center gap-2">
-                            <div class="input-group input-group-sm" style="width: 115px;">
+                            <div class="input-group input-group-sm" style="width: 120px;">
                                 <span class="input-group-text">নম্বর</span>
-                                <input type="number" step="0.5" class="form-control text-center fw-semibold" value="${q.marks}"
+                                <input type="number" step="0.5" id="qMarkInput_${sIdx}_${qIdx}" class="form-control text-center fw-semibold" value="${q.marks}"
                                        oninput="sectionsState[${sIdx}].questions[${qIdx}].marks=parseFloat(this.value||0); recalcMarks();">
                             </div>
                             <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeQuestion(${sIdx}, ${qIdx})" title="প্রশ্ন মুছুন">
@@ -389,19 +501,27 @@ function renderSections() {
                 </div>`;
         });
 
+        const secInitTotal = (sec.questions || []).reduce((acc, q) => acc + (parseFloat(q.marks || 0) || 0), 0);
         card.innerHTML = `
             <div class="row g-2 align-items-center pb-2 mb-3 border-bottom">
-                <div class="col-md-5">
+                <div class="col-md-4">
                     <input type="text" class="form-control form-control-sm fw-bold ${rtlClass}" value="${escapeHtml(sec.title)}"
                            oninput="sectionsState[${sIdx}].title=this.value" placeholder="বিভাগের শিরোনাম">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <input type="text" class="form-control form-control-sm ${rtlClass}" value="${escapeHtml(sec.instruction)}"
                            oninput="sectionsState[${sIdx}].instruction=this.value" placeholder="বিভাগের নির্দেশনা (যেমন: যেকোনো ৫টি)">
                 </div>
-                <div class="col-md-3 d-flex justify-content-end gap-1 flex-wrap">
+                <div class="col-md-3">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light fw-semibold" id="secTotalBadge_${sIdx}">মোট: ${fmtMarkVal(secInitTotal)}</span>
+                        <input type="number" step="0.5" min="1" id="secDistInput_${sIdx}" class="form-control text-center" value="${fmtMarkVal(secInitTotal)}" placeholder="লক্ষ্য নম্বর" title="এই বিভাগের মোট নম্বর">
+                        <button type="button" class="btn btn-outline-success" onclick="distributeSectionMarks(${sIdx})" title="এই বিভাগের প্রশ্নগুলোতে সমানভাবে নম্বর বণ্টন করুন">বণ্টন</button>
+                    </div>
+                </div>
+                <div class="col-md-2 d-flex justify-content-end gap-1 flex-wrap">
                     <button type="button" class="btn btn-sm ${isRtl ? 'btn-primary' : 'btn-outline-secondary'}" onclick="toggleSectionDir(${sIdx})" title="LTR / RTL বদলান">
-                        ${isRtl ? 'RTL আরবি' : 'LTR বাংলা'}
+                        ${isRtl ? 'RTL' : 'LTR'}
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeSection(${sIdx})" title="বিভাগ মুছুন">
                         <i class="fas fa-trash"></i>

@@ -724,13 +724,14 @@ def approve_payment(id):
 
     verifier = getattr(current_user, 'name', None) or getattr(current_user, 'username', 'Admin')
     tx, _fp, _voucher = finalize_valid_transaction(tx, verified_by=verifier)
+    v_note = f" | Auto-Voucher: {_voucher.voucher_no}" if _voucher else ""
     log_activity(
         'PAYMENT_APPROVED',
         'PaymentTransaction',
         tx.tran_id,
-        f"Approved {tx.gateway} payment of ৳{tx.amount:.2f}",
+        f"Approved {tx.gateway} payment of ৳{tx.amount:.2f}{v_note}",
     )
-    flash(f"✅ {_('Payment approved')}: {tx.tran_id}", 'success')
+    flash(f"✅ {_('Payment approved')}: {tx.tran_id}{v_note}", 'success')
     return redirect(url_for('payments.admin_payments'))
 
 

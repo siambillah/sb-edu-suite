@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from datetime import datetime, timedelta
@@ -19,8 +20,10 @@ from werkzeug.utils import secure_filename
 from app import db
 from app.models import (
     Branch,
+    ClassFeeStructure,
     ClassLevel,
     Exam,
+    FeePayment,
     OnlineAdmission,
     StaffProfile,
     Student,
@@ -32,6 +35,8 @@ from app.models import (
     generate_student_uid,
     log_activity,
 )
+from app.services.accounting_service import create_credit_voucher_for_fee
+from app.services.sslcommerz import generate_receipt_no
 from app.paths import get_uploads_dir
 from app.services.auth_service import admin_required
 from app.services.calendar_service import get_header_calendar_dates
@@ -383,15 +388,224 @@ def _build_upcoming_events(inst_type='school'):
     return events
 
 
+def _parse_json_list(raw_text):
+    if raw_text is None:
+        return None
+    txt = str(raw_text).strip()
+    if not txt:
+        return None
+    try:
+        data = json.loads(txt)
+        if isinstance(data, list):
+            return data
+    except Exception:
+        pass
+    return None
+
+
+def _get_default_header_menu(inst_terms=None):
+    terms = inst_terms or _INSTITUTION_TERMS['en']['school']
+    return [
+        {'label_en': 'Home', 'label_bn': 'হোম', 'url': '/', 'location': 'main', 'visible': True},
+        {'label_en': 'Notices', 'label_bn': 'নোটিশ', 'url': '/notices', 'location': 'main', 'visible': True},
+        {'label_en': 'Admission', 'label_bn': 'ভর্তি', 'url': '/admission', 'location': 'main', 'visible': True},
+        {'label_en': 'Results', 'label_bn': 'ফলাফল', 'url': '/results', 'location': 'main', 'visible': True},
+        {'label_en': 'Teacher Portal', 'label_bn': 'শিক্ষক পোর্টাল', 'url': '/portal/teacher', 'location': 'main', 'visible': True},
+        {'label_en': 'Parent Portal', 'label_bn': 'অভিভাবক পোর্টাল', 'url': '/portal/parent', 'location': 'main', 'visible': True},
+        {'label_en': terms.get('teacher_label', 'Teachers'), 'label_bn': 'শিক্ষকমণ্ডলী', 'url': '/teachers', 'location': 'more', 'visible': True},
+        {'label_en': 'Download Corner', 'label_bn': 'ডাউনলোড কর্নার', 'url': '/downloads', 'location': 'more', 'visible': True},
+        {'label_en': 'Upcoming Events', 'label_bn': 'আসন্ন ইভেন্ট', 'url': '/events', 'location': 'more', 'visible': True},
+        {'label_en': 'Gallery', 'label_bn': 'গ্যালারি', 'url': '/gallery', 'location': 'more', 'visible': True},
+        {'label_en': 'Donate & Zakat', 'label_bn': 'দান ও যাকাত', 'url': '/donate', 'location': 'more', 'visible': True},
+        {'label_en': 'About Us', 'label_bn': 'প্রতিষ্ঠান পরিচিতি', 'url': '/page/about', 'location': 'more', 'visible': True},
+        {'label_en': 'Principal Message', 'label_bn': 'প্রধান শিক্ষকের বাণী', 'url': '/page/principal', 'location': 'more', 'visible': True},
+        {'label_en': 'Committee', 'label_bn': 'পরিচালনা কমিটি', 'url': '/committee', 'location': 'more', 'visible': True},
+        {'label_en': 'History', 'label_bn': 'ইতিহাস', 'url': '/page/history', 'location': 'more', 'visible': True},
+        {'label_en': 'Contact', 'label_bn': 'যোগাযোগ', 'url': '/page/contact', 'location': 'more', 'visible': True},
+    ]
+
+
+def _get_default_footer_menu(inst_terms=None):
+    return [
+        {'label_en': 'Notice Board', 'label_bn': 'নোটিশ বোর্ড', 'url': '/notices', 'column': 'quick', 'visible': True},
+        {'label_en': 'Online Admission', 'label_bn': 'অনলাইন ভর্তি', 'url': '/admission', 'column': 'quick', 'visible': True},
+        {'label_en': 'Results', 'label_bn': 'ফলাফল', 'url': '/results', 'column': 'quick', 'visible': True},
+        {'label_en': 'Teacher Portal', 'label_bn': 'শিক্ষক পোর্টাল', 'url': '/portal/teacher', 'column': 'quick', 'visible': True},
+        {'label_en': 'Parent Portal', 'label_bn': 'অভিভাবক পোর্টাল', 'url': '/portal/parent', 'column': 'quick', 'visible': True},
+        {'label_en': 'Download Corner', 'label_bn': 'ডাউনলোড কর্নার', 'url': '/downloads', 'column': 'quick', 'visible': True},
+        {'label_en': 'About Us', 'label_bn': 'প্রতিষ্ঠান পরিচিতি', 'url': '/page/about', 'column': 'institution', 'visible': True},
+        {'label_en': 'Teachers', 'label_bn': 'শিক্ষকমণ্ডলী', 'url': '/teachers', 'column': 'institution', 'visible': True},
+        {'label_en': 'Committee', 'label_bn': 'পরিচালনা কমিটি', 'url': '/committee', 'column': 'institution', 'visible': True},
+        {'label_en': 'Upcoming Events', 'label_bn': 'আসন্ন ইভেন্ট', 'url': '/events', 'column': 'institution', 'visible': True},
+        {'label_en': 'Gallery', 'label_bn': 'ফটো গ্যালারি', 'url': '/gallery', 'column': 'institution', 'visible': True},
+        {'label_en': 'Donate & Zakat', 'label_bn': 'দান ও যাকাত', 'url': '/donate', 'column': 'institution', 'visible': True},
+    ]
+
+
+def _get_public_header_menu(setting, inst_terms=None):
+    parsed = _parse_json_list(getattr(setting, 'public_header_menu', None) if setting else None)
+    if parsed is None:
+        return _get_default_header_menu(inst_terms)
+    return parsed
+
+
+def _get_public_footer_menu(setting, inst_terms=None):
+    parsed = _parse_json_list(getattr(setting, 'public_footer_menu', None) if setting else None)
+    if parsed is None:
+        return _get_default_footer_menu(inst_terms)
+    return parsed
+
+
+def _get_default_hero_slides(setting=None):
+    sess = (getattr(setting, 'active_session', None) or '2026') if setting else '2026'
+    tagline = (getattr(setting, 'website_tagline', None) or '').strip() if setting else ''
+    return [
+        {
+            'image': 'img/demo/hero_campus.jpg',
+            'badge_en': f'Session {sess} · Green Academic Campus',
+            'badge_bn': f'শিক্ষাবর্ষ {sess} · সবুজ ও মনোরম ক্যাম্পাস',
+            'title_en': (getattr(setting, 'school_name', None) or 'SB EduSuite') if setting else 'SB EduSuite',
+            'title_bn': (getattr(setting, 'school_name_bn', None) or getattr(setting, 'school_name', None) or 'SB EduSuite') if setting else 'SB EduSuite',
+            'subtitle_en': tagline or 'Building a bright, disciplined, and value-driven generation through modern education and digital campus care.',
+            'subtitle_bn': tagline or 'আধুনিক শিক্ষা, নৈতিক মূল্যবোধ এবং প্রযুক্তিনির্ভর সুশৃঙ্খল পাঠদানের মাধ্যমে গড়ে উঠুক আগামী দিনের আলোকিত প্রজন্ম।',
+            'cta_label_en': 'Apply for Admission',
+            'cta_label_bn': 'অনলাইন ভর্তি আবেদন',
+            'cta_url': '/admission',
+            'cta2_label_en': 'About Us',
+            'cta2_label_bn': 'প্রতিষ্ঠান পরিচিতি',
+            'cta2_url': '/page/about',
+        },
+        {
+            'image': 'img/demo/hero_classroom.jpg',
+            'badge_en': 'Smart Classrooms',
+            'badge_bn': 'স্মার্ট ক্লাসরুম',
+            'title_en': 'Modern & Interactive Classrooms',
+            'title_bn': 'আধুনিক ও আনন্দময় শ্রেণিকক্ষ',
+            'subtitle_en': 'Guided learning under experienced and caring teachers for every learner.',
+            'subtitle_bn': 'অভিজ্ঞ শিক্ষকমণ্ডলীর নিবিড় তত্ত্বাবধানে প্রতিটি শিক্ষার্থীর জন্য যত্নশীল ও মানসম্মত পাঠদান।',
+            'cta_label_en': 'Faculty & Teachers',
+            'cta_label_bn': 'শিক্ষকমণ্ডলী',
+            'cta_url': '/teachers',
+            'cta2_label_en': '',
+            'cta2_label_bn': '',
+            'cta2_url': '',
+        },
+        {
+            'image': 'img/demo/hero_madrasa.jpg',
+            'badge_en': 'Islamic & Hifz Wing',
+            'badge_bn': 'দ্বীনি ও নৈতিক শিক্ষা',
+            'title_en': 'Noorani, Nazera & Hifzul Quran',
+            'title_bn': 'নূরানী, নাজেরা ও হিফজুল কুরআন বিভাগ',
+            'subtitle_en': 'Authentic Tajweed paired with strong moral character in a serene residential environment.',
+            'subtitle_bn': 'বিশুদ্ধ তাজবিদ, মাখরাজ ও উত্তম চরিত্র গঠনের সমন্বয়ে নিরিবিলি আবাসিক ও অনাবাসিক শিক্ষা।',
+            'cta_label_en': 'Admission Info',
+            'cta_label_bn': 'ভর্তি তথ্য দেখুন',
+            'cta_url': '/admission',
+            'cta2_label_en': '',
+            'cta2_label_bn': '',
+            'cta2_url': '',
+        },
+        {
+            'image': 'img/demo/gallery_lab.jpg',
+            'badge_en': 'Science & ICT',
+            'badge_bn': 'প্রযুক্তি ও বিজ্ঞান',
+            'title_en': 'Modern Computer & Science Lab',
+            'title_bn': 'আধুনিক কম্পিউটার ও বিজ্ঞান ল্যাব',
+            'subtitle_en': 'Hands-on practical science experiments and modern digital literacy.',
+            'subtitle_bn': 'হাতে-কলমে প্রযুক্তিনির্ভর ব্যবহারিক শিক্ষা ও ভবিষ্যৎ প্রজন্মের দক্ষতা উন্নয়ন।',
+            'cta_label_en': '',
+            'cta_label_bn': '',
+            'cta_url': '',
+            'cta2_label_en': '',
+            'cta2_label_bn': '',
+            'cta2_url': '',
+        },
+        {
+            'image': 'img/demo/gallery_library.jpg',
+            'badge_en': 'Central Library',
+            'badge_bn': 'সমৃদ্ধ পাঠাগার',
+            'title_en': 'Rich Central Library & Reading Room',
+            'title_bn': 'সমৃদ্ধ কেন্দ্রীয় লাইব্রেরি ও পাঠাগার',
+            'subtitle_en': 'Open access to academic, literary, and Islamic books in a calm reading hall.',
+            'subtitle_bn': 'বাংলা, ইংরেজি ও ইসলামি জ্ঞানচর্চার উন্মুক্ত ভুবন এবং শান্ত পাঠ-পরিবেশ।',
+            'cta_label_en': '',
+            'cta_label_bn': '',
+            'cta_url': '',
+            'cta2_label_en': '',
+            'cta2_label_bn': '',
+            'cta2_url': '',
+        },
+    ]
+
+
+def _get_hero_slides(setting):
+    parsed = _parse_json_list(getattr(setting, 'hero_slides_json', None) if setting else None)
+    if parsed is None:
+        return _get_default_hero_slides(setting)
+    return parsed
+
+
+def _get_default_academic_programs():
+    return [
+        {
+            'shift_en': 'Morning Shift',
+            'shift_bn': 'প্রভাতি শিফট',
+            'title_en': 'Pre-Primary & Primary',
+            'title_bn': 'প্রাক-প্রাথমিক ও প্রাথমিক',
+            'desc_en': 'Strong foundations in language, mathematics, science, and handwriting from Play to Class 5.',
+            'desc_bn': 'প্লে থেকে ৫ম শ্রেণি পর্যন্ত আনন্দময় পরিবেশে ভাষা, গণিত, বিজ্ঞান ও সুন্দর হাতের লেখার দৃঢ় ভিত্তি।',
+            'bullets_en': ['Play, Nursery & KG', 'Class 1 to Class 5'],
+            'bullets_bn': ['প্লে, নার্সারি ও কেজি', '১ম থেকে ৫ম শ্রেণি'],
+        },
+        {
+            'shift_en': 'Day Shift',
+            'shift_bn': 'দিবা শিফট',
+            'title_en': 'Secondary & Science Wing',
+            'title_bn': 'মাধ্যমিক ও বিজ্ঞান বিভাগ',
+            'desc_en': 'Creative instruction for Classes 6–10 with practical science labs, ICT, and regular model tests.',
+            'desc_bn': '৬ষ্ঠ থেকে ১০ম শ্রেণিতে সৃজনশীল পাঠদান, ব্যবহারিক বিজ্ঞান ও কম্পিউটার ল্যাব এবং নিয়মিত মডেল টেস্ট।',
+            'bullets_en': ['Science, Humanities & Business', 'Weekly Progress Assessments'],
+            'bullets_bn': ['বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা', 'নিয়মিত সাপ্তাহিক মূল্যায়ন'],
+        },
+        {
+            'shift_en': 'Residential & Day',
+            'shift_bn': 'আবাসিক ও অনাবাসিক',
+            'title_en': 'Noorani, Nazera & Hifz',
+            'title_bn': 'নূরানী, নাজেরা ও হিফজ',
+            'desc_en': 'Authentic Tajweed, Quran memorization, Arabic language, and Islamic etiquette with dedicated care.',
+            'desc_bn': 'বিশুদ্ধ তাজবিদসহ কুরআন শিক্ষা, হিফজুল কুরআন এবং আরবি ভাষা ও ইসলামি আদব-কায়দার নিবিড় প্রশিক্ষণ।',
+            'bullets_en': ['Tajweed & Makhraj Training', 'Peaceful Residential Boarding'],
+            'bullets_bn': ['তাজবিদ ও মাখরাজ প্রশিক্ষণ', 'নিরিবিলি আবাসিক বোর্ডিং'],
+        },
+    ]
+
+
+def _get_academic_programs(setting):
+    raw = getattr(setting, 'academic_programs_json', None) if setting else None
+    if raw is None:
+        return _get_default_academic_programs()
+    parsed = _parse_json_list(raw)
+    if parsed is None:
+        return _get_default_academic_programs()
+    return parsed
+
+
 @website_bp.app_context_processor
 def inject_website_helpers():
     site_setting = get_tenant_setting()
+    inst_terms = _get_institution_terms(site_setting)
+    header_items = _get_public_header_menu(site_setting, inst_terms)
+    footer_items = _get_public_footer_menu(site_setting, inst_terms)
     return {
         'safe_url_for': _safe_url_for,
         'media_url': _media_url,
         'site_setting': site_setting,
-        'inst_terms': _get_institution_terms(site_setting),
+        'inst_terms': inst_terms,
         'calendar_dates': get_header_calendar_dates(),
+        'public_header_main': [i for i in header_items if i.get('visible', True) and i.get('location', 'main') == 'main'],
+        'public_header_more': [i for i in header_items if i.get('visible', True) and i.get('location') == 'more'],
+        'public_footer_quick': [i for i in footer_items if i.get('visible', True) and i.get('column', 'quick') == 'quick'],
+        'public_footer_inst': [i for i in footer_items if i.get('visible', True) and i.get('column') == 'institution'],
     }
 
 
@@ -494,6 +708,8 @@ def build_public_site_home_context():
         'leadership_cards': leadership_cards,
         'upcoming_events': upcoming_events,
         'top_performers': top_performers,
+        'hero_slides': _get_hero_slides(setting),
+        'academic_programs': _get_academic_programs(setting),
         'stats': {
             'students': students_count,
             'teachers': teachers_count,
@@ -924,8 +1140,11 @@ def admin_dashboard():
     if request.method == 'POST':
         updated_anything = False
 
-        setting_fields = ('website_tagline', 'principal_name', 'principal_message', 'phone', 'email')
-        if any(f in request.form for f in setting_fields):
+        setting_fields = (
+            'website_tagline', 'principal_name', 'principal_message',
+            'phone', 'email', 'office_hours_en', 'office_hours_bn', 'remove_principal_photo',
+        )
+        if any(f in request.form for f in setting_fields) or ('principal_photo' in request.files):
             if 'website_tagline' in request.form:
                 setting.website_tagline = (request.form.get('website_tagline') or '').strip()[:200] or None
             if 'principal_name' in request.form:
@@ -936,6 +1155,29 @@ def admin_dashboard():
                 setting.phone = (request.form.get('phone') or '').strip()[:30] or None
             if 'email' in request.form:
                 setting.email = (request.form.get('email') or '').strip()[:120] or None
+            if 'office_hours_en' in request.form:
+                setting.office_hours_en = (request.form.get('office_hours_en') or '').strip()[:180] or None
+            if 'office_hours_bn' in request.form:
+                setting.office_hours_bn = (request.form.get('office_hours_bn') or '').strip()[:180] or None
+            if request.form.get('remove_principal_photo') == '1':
+                setting.principal_photo = None
+                principal_pg = scope_model_query(
+                    WebsitePage.query.filter_by(slug='principal'), WebsitePage, include_branch=False
+                ).first()
+                if principal_pg:
+                    principal_pg.image_path = None
+            p_photo = request.files.get('principal_photo')
+            if p_photo and p_photo.filename:
+                saved_photo, err = _save_uploaded_file(p_photo, 'principal_photo', _IMAGE_EXTS)
+                if err:
+                    flash(err, 'danger')
+                    return redirect(url_for('website.admin_dashboard'))
+                setting.principal_photo = f"uploads/{saved_photo}"
+                principal_pg = scope_model_query(
+                    WebsitePage.query.filter_by(slug='principal'), WebsitePage, include_branch=False
+                ).first()
+                if principal_pg:
+                    principal_pg.image_path = f"uploads/{saved_photo}"
             updated_anything = True
 
         # Single-page upsert via explicit slug field
@@ -967,6 +1209,8 @@ def admin_dashboard():
                     flash(err, 'danger')
                     return redirect(url_for('website.admin_dashboard'))
                 page.image_path = f"uploads/{saved_img}"
+                if single_slug == 'principal':
+                    setting.principal_photo = f"uploads/{saved_img}"
             page.updated_at = datetime.utcnow()
             updated_anything = True
 
@@ -1015,6 +1259,7 @@ def admin_dashboard():
         .filter_by(status='Pending')
         .count(),
     }
+    inst_terms = _get_institution_terms(setting)
 
     return render_template(
         'public_site/admin_dashboard.html',
@@ -1022,7 +1267,220 @@ def admin_dashboard():
         pages=existing_pages,
         standard_slugs=_STANDARD_PAGE_SLUGS,
         stats=stats,
+        header_menu=_get_public_header_menu(setting, inst_terms),
+        footer_menu=_get_public_footer_menu(setting, inst_terms),
+        hero_slides=_get_hero_slides(setting),
+        academic_programs=_get_academic_programs(setting),
     )
+
+
+@website_bp.route('/admin/website/navigation', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_save_navigation():
+    setting = _get_or_create_tenant_setting()
+    action = (request.form.get('action') or 'save').strip().lower()
+    target = (request.form.get('target') or 'header').strip().lower()
+
+    if action == 'reset':
+        if target == 'footer':
+            setting.public_footer_menu = None
+        else:
+            setting.public_header_menu = None
+        db.session.commit()
+        log_activity('WEBSITE_NAV_RESET', 'SystemSetting', setting.id, f'Reset public {target} menu to defaults')
+        flash(_('Navigation menu reset to default.'), 'info')
+        return redirect(url_for('website.admin_dashboard') + '#cms-nav-section')
+
+    raw_json = (request.form.get('menu_json') or '').strip()
+    try:
+        items = json.loads(raw_json)
+        if not isinstance(items, list):
+            raise ValueError('Menu must be a list')
+    except Exception:
+        flash(_('Invalid navigation menu data.'), 'danger')
+        return redirect(url_for('website.admin_dashboard') + '#cms-nav-section')
+
+    cleaned = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        label_en = str(item.get('label_en') or '').strip()[:80]
+        label_bn = str(item.get('label_bn') or '').strip()[:80]
+        url_val = str(item.get('url') or '').strip()[:250]
+        if not url_val or (not label_en and not label_bn):
+            continue
+        if not url_val.startswith(('/', 'http://', 'https://', '#')):
+            url_val = '/' + url_val
+        entry = {
+            'label_en': label_en or label_bn,
+            'label_bn': label_bn or label_en,
+            'url': url_val,
+            'visible': bool(item.get('visible', True)),
+        }
+        if target == 'footer':
+            col = str(item.get('column') or 'quick').strip().lower()
+            entry['column'] = col if col in ('quick', 'institution') else 'quick'
+        else:
+            loc = str(item.get('location') or 'main').strip().lower()
+            entry['location'] = loc if loc in ('main', 'more') else 'main'
+        cleaned.append(entry)
+
+    if target == 'footer':
+        setting.public_footer_menu = json.dumps(cleaned, ensure_ascii=False)
+    else:
+        setting.public_header_menu = json.dumps(cleaned, ensure_ascii=False)
+    db.session.commit()
+    log_activity('WEBSITE_NAV_UPDATED', 'SystemSetting', setting.id, f'Updated public {target} navigation ({len(cleaned)} items)')
+    flash(_('Navigation menu saved successfully!'), 'success')
+    return redirect(url_for('website.admin_dashboard') + '#cms-nav-section')
+
+
+@website_bp.route('/admin/website/hero-slides', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_save_hero_slides():
+    setting = _get_or_create_tenant_setting()
+    action = (request.form.get('action') or 'save').strip().lower()
+
+    if action == 'reset':
+        setting.hero_slides_json = None
+        db.session.commit()
+        flash(_('Hero slider reset to default slides.'), 'info')
+        return redirect(url_for('website.admin_dashboard') + '#cms-hero-section')
+
+    slides = list(_get_hero_slides(setting))
+
+    if action == 'delete':
+        idx = _safe_int(request.form.get('slide_index'))
+        if idx is not None and 0 <= idx < len(slides):
+            slides.pop(idx)
+            setting.hero_slides_json = json.dumps(slides, ensure_ascii=False)
+            db.session.commit()
+            flash(_('Hero slide removed.'), 'warning')
+        return redirect(url_for('website.admin_dashboard') + '#cms-hero-section')
+
+    if action == 'add':
+        img_path = 'img/demo/hero_campus.jpg'
+        img_file = request.files.get('image')
+        if img_file and img_file.filename:
+            saved_img, err = _save_uploaded_file(img_file, 'hero_slide', _IMAGE_EXTS)
+            if err:
+                flash(err, 'danger')
+                return redirect(url_for('website.admin_dashboard') + '#cms-hero-section')
+            img_path = f"uploads/{saved_img}"
+        slides.append({
+            'image': img_path,
+            'badge_en': (request.form.get('badge_en') or '').strip()[:100],
+            'badge_bn': (request.form.get('badge_bn') or '').strip()[:100],
+            'title_en': (request.form.get('title_en') or '').strip()[:160],
+            'title_bn': (request.form.get('title_bn') or '').strip()[:160],
+            'subtitle_en': (request.form.get('subtitle_en') or '').strip()[:300],
+            'subtitle_bn': (request.form.get('subtitle_bn') or '').strip()[:300],
+            'cta_label_en': (request.form.get('cta_label_en') or '').strip()[:60],
+            'cta_label_bn': (request.form.get('cta_label_bn') or '').strip()[:60],
+            'cta_url': (request.form.get('cta_url') or '').strip()[:200],
+            'cta2_label_en': (request.form.get('cta2_label_en') or '').strip()[:60],
+            'cta2_label_bn': (request.form.get('cta2_label_bn') or '').strip()[:60],
+            'cta2_url': (request.form.get('cta2_url') or '').strip()[:200],
+        })
+        setting.hero_slides_json = json.dumps(slides, ensure_ascii=False)
+        db.session.commit()
+        log_activity('WEBSITE_HERO_ADDED', 'SystemSetting', setting.id, 'Added new hero slider item')
+        flash(_('New hero slide added!'), 'success')
+        return redirect(url_for('website.admin_dashboard') + '#cms-hero-section')
+
+    # Update single slide by index
+    idx = _safe_int(request.form.get('slide_index'))
+    if idx is not None and 0 <= idx < len(slides):
+        sl = dict(slides[idx])
+        img_file = request.files.get('image')
+        if img_file and img_file.filename:
+            saved_img, err = _save_uploaded_file(img_file, f'hero_slide_{idx}', _IMAGE_EXTS)
+            if err:
+                flash(err, 'danger')
+                return redirect(url_for('website.admin_dashboard') + '#cms-hero-section')
+            sl['image'] = f"uploads/{saved_img}"
+        for field in (
+            'badge_en', 'badge_bn', 'title_en', 'title_bn',
+            'subtitle_en', 'subtitle_bn', 'cta_label_en', 'cta_label_bn',
+            'cta_url', 'cta2_label_en', 'cta2_label_bn', 'cta2_url',
+        ):
+            if field in request.form:
+                sl[field] = (request.form.get(field) or '').strip()[:300]
+        slides[idx] = sl
+        setting.hero_slides_json = json.dumps(slides, ensure_ascii=False)
+        db.session.commit()
+        log_activity('WEBSITE_HERO_UPDATED', 'SystemSetting', setting.id, f'Updated hero slide #{idx + 1}')
+        flash(_('Hero slide updated successfully!'), 'success')
+    return redirect(url_for('website.admin_dashboard') + '#cms-hero-section')
+
+
+@website_bp.route('/admin/website/programs', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_save_programs():
+    setting = _get_or_create_tenant_setting()
+    action = (request.form.get('action') or 'save').strip().lower()
+
+    if action == 'reset':
+        setting.academic_programs_json = None
+        db.session.commit()
+        flash(_('Academic programs reset to default.'), 'info')
+        return redirect(url_for('website.admin_dashboard') + '#cms-programs-section')
+
+    if action == 'clear_all':
+        setting.academic_programs_json = json.dumps([], ensure_ascii=False)
+        db.session.commit()
+        log_activity('WEBSITE_PROGRAMS_CLEARED', 'SystemSetting', setting.id, 'Cleared all academic program demo items')
+        flash(_('All demo academic programs cleared!'), 'warning')
+        return redirect(url_for('website.admin_dashboard') + '#cms-programs-section')
+
+    programs = list(_get_academic_programs(setting))
+
+    if action == 'delete':
+        idx = _safe_int(request.form.get('program_index'))
+        if idx is not None and 0 <= idx < len(programs):
+            programs.pop(idx)
+            setting.academic_programs_json = json.dumps(programs, ensure_ascii=False)
+            db.session.commit()
+            flash(_('Academic program deleted.'), 'warning')
+        return redirect(url_for('website.admin_dashboard') + '#cms-programs-section')
+
+    def _split_lines(val):
+        return [line.strip() for line in (val or '').splitlines() if line.strip()]
+
+    entry = {
+        'shift_en': (request.form.get('shift_en') or '').strip()[:80],
+        'shift_bn': (request.form.get('shift_bn') or '').strip()[:80],
+        'title_en': (request.form.get('title_en') or '').strip()[:120],
+        'title_bn': (request.form.get('title_bn') or '').strip()[:120],
+        'desc_en': (request.form.get('desc_en') or '').strip()[:400],
+        'desc_bn': (request.form.get('desc_bn') or '').strip()[:400],
+        'bullets_en': _split_lines(request.form.get('bullets_en')),
+        'bullets_bn': _split_lines(request.form.get('bullets_bn')),
+    }
+
+    if action == 'add':
+        if entry['title_en'] or entry['title_bn']:
+            programs.append(entry)
+            setting.academic_programs_json = json.dumps(programs, ensure_ascii=False)
+            db.session.commit()
+            log_activity('WEBSITE_PROGRAM_ADDED', 'SystemSetting', setting.id, 'Added academic program card')
+            flash(_('Academic program added!'), 'success')
+        return redirect(url_for('website.admin_dashboard') + '#cms-programs-section')
+
+    idx = _safe_int(request.form.get('program_index'))
+    if idx is not None and 0 <= idx < len(programs):
+        programs[idx] = entry
+        setting.academic_programs_json = json.dumps(programs, ensure_ascii=False)
+        db.session.commit()
+        log_activity('WEBSITE_PROGRAM_UPDATED', 'SystemSetting', setting.id, f'Updated academic program #{idx + 1}')
+        flash(_('Academic program updated!'), 'success')
+    return redirect(url_for('website.admin_dashboard') + '#cms-programs-section')
 
 
 @website_bp.route('/admin/website/notices', methods=['GET', 'POST'])
@@ -1175,12 +1633,17 @@ def admin_admissions():
         admissions = all_rows
 
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
+    admission_fees_by_class = {}
+    for fs in scope_model_query(ClassFeeStructure.query, ClassFeeStructure).order_by(ClassFeeStructure.id.asc()).all():
+        if fs.admission_fee and fs.admission_fee > 0:
+            admission_fees_by_class[fs.class_id] = round(float(fs.admission_fee), 2)
     return render_template(
         'public_site/admin_admissions.html',
         admissions=admissions,
         counts=counts,
         status_filter=status_filter,
         classes=classes,
+        admission_fees_by_class=admission_fees_by_class,
     )
 
 
@@ -1269,15 +1732,52 @@ def approve_admission(id):
     if remarks:
         adm.remarks = remarks[:250]
 
-    db.session.commit()
+    # Optional Admission Fee collection + Auto Credit Voucher
+    voucher_msg = ''
+    raw_adm_fee = (request.form.get('admission_fee_paid') or '').strip()
+    try:
+        adm_fee_paid = round(float(raw_adm_fee), 2) if raw_adm_fee else 0.0
+    except (ValueError, TypeError):
+        adm_fee_paid = 0.0
+
+    if adm_fee_paid > 0:
+        pay_method = (request.form.get('payment_method') or 'Cash').strip()[:30]
+        fs = scope_model_query(
+            ClassFeeStructure.query.filter_by(class_id=cls.id, session_year=session_yr),
+            ClassFeeStructure,
+        ).first()
+        expected_adm_fee = round(float(fs.admission_fee), 2) if (fs and fs.admission_fee and fs.admission_fee > 0) else adm_fee_paid
+        receipt_no = generate_receipt_no(tenant_id=eff_tenant_id, session_year=session_yr)
+        fee_payment = FeePayment(
+            tenant_id=eff_tenant_id,
+            branch_id=eff_branch_id,
+            receipt_no=receipt_no,
+            student_id=student.id,
+            session_year=session_yr,
+            fee_type='Admission Fee',
+            amount=max(expected_adm_fee, adm_fee_paid),
+            discount=0.0,
+            paid_amount=adm_fee_paid,
+            payment_method=pay_method,
+            payment_date=datetime.now().strftime('%Y-%m-%d'),
+            remarks=f"Online Admission {adm.tracking_no}",
+            collected_by=getattr(current_user, 'name', None) or adm.reviewed_by,
+        )
+        db.session.add(fee_payment)
+        db.session.flush()
+        voucher = create_credit_voucher_for_fee(fee_payment, created_by=getattr(current_user, 'name', None) or adm.reviewed_by)
+        voucher_msg = f" | Admission Fee ৳{adm_fee_paid:.0f} ({pay_method}) -> Receipt {receipt_no}, Auto-Voucher {voucher.voucher_no}"
+    else:
+        db.session.commit()
+
     log_activity(
         'ADMISSION_APPROVED',
         'OnlineAdmission',
         adm.id,
-        f"Approved {adm.tracking_no} -> Student {student.student_uid} (Roll {next_roll})",
+        f"Approved {adm.tracking_no} -> Student {student.student_uid} (Roll {next_roll}){voucher_msg}",
     )
     flash(
-        f"Approved {adm.tracking_no}! Student created: {student.name_en} (ID: {student.student_uid}, Roll: {next_roll})",
+        f"Approved {adm.tracking_no}! Student created: {student.name_en} (ID: {student.student_uid}, Roll: {next_roll}){voucher_msg}",
         'success',
     )
     return redirect(url_for('website.admin_admissions'))

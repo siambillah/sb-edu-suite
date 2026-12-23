@@ -1,32 +1,74 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang if current_lang else 'en' }}">
+<html lang="{{ current_lang if current_lang else 'en' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}" data-font="{{ 'custom' if (active_bangla_font or '').startswith('custom:') else 'standard' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ _('Parent Portal') }} - {{ setting.school_name if setting and setting.school_name else 'SB School ERP' }}</title>
+    <title>{{ _('Parent Portal') }} - {{ display_school_name or (setting.school_name if setting and setting.school_name else 'SB EduSuite') }}</title>
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#0d3b66">
+    <meta name="theme-color" content="#ffffff">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    {% if active_custom_font_item %}
+    <style>
+        @font-face {
+            font-family: 'SBCustomBangla';
+            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+    </style>
+    {% endif %}
+    <style>
+        .sb-portal-navbar {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid #e5e7eb;
+            padding: 0.65rem 0;
+        }
+        .sb-portal-logo {
+            width: 42px;
+            height: 42px;
+            object-fit: contain;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            padding: 3px;
+        }
+    </style>
 </head>
-<body class="bg-light pb-5">
+{% set _fc = active_bangla_font or 'hind_siliguri' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+{% set is_bn = (current_lang == 'bn') %}
+<body class="bg-light pb-5 {{ _font_cls }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
 
-<nav class="navbar navbar-expand-lg navbar-dark shadow-sm" style="background: #0d3b66;">
+<nav class="navbar navbar-expand-lg sb-portal-navbar sticky-top">
     <div class="container">
-        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('portal.parent_dashboard') }}">
-            <i class="fas fa-user-graduate text-info"></i>
-            <span>{{ setting.school_name if setting and setting.school_name else 'SB School Portal' }}</span>
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-dark text-decoration-none" href="{{ url_for('portal.parent_dashboard') }}">
+            {% if setting and setting.school_logo %}
+                <img src="{{ url_for('static', filename=setting.school_logo) }}" alt="Logo" class="sb-portal-logo">
+            {% else %}
+                <div class="d-inline-flex align-items-center justify-content-center rounded-3" style="width:40px;height:40px;background:var(--sb-accent-soft);color:var(--sb-accent);">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+            {% endif %}
+            <div class="min-w-0">
+                <div class="fw-bold lh-sm" style="font-size: 1.05rem;">{{ display_school_name or (setting.school_name if setting and setting.school_name else 'SB EduSuite') }}</div>
+                <div class="text-muted small fw-normal" style="font-size: 0.78rem;">{{ 'অভিভাবক ও শিক্ষার্থী পোর্টাল' if is_bn else 'Guardian & Student Portal' }}</div>
+            </div>
         </a>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <a href="{{ safe_url('main.set_lang', '/set-lang/en', lang='en') }}" class="btn btn-sm {{ 'btn-light text-dark fw-bold' if current_lang != 'bn' else 'btn-outline-light' }}">EN</a>
-            <a href="{{ safe_url('main.set_lang', '/set-lang/bn', lang='bn') }}" class="btn btn-sm {{ 'btn-light text-dark fw-bold' if current_lang == 'bn' else 'btn-outline-light' }}">বাংলা</a>
+            <div class="btn-group btn-group-sm" role="group">
+                <a href="{{ safe_url('main.set_lang', '/set-lang/en', lang='en') }}" class="btn {{ 'btn-primary' if current_lang != 'bn' else 'btn-outline-secondary' }}">EN</a>
+                <a href="{{ safe_url('main.set_lang', '/set-lang/bn', lang='bn') }}" class="btn {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-secondary' }}">বাংলা</a>
+            </div>
             {% if student %}
-                <a href="{{ url_for('portal.parent_dashboard', reset=1) }}" class="btn btn-sm btn-warning text-dark fw-semibold">
+                <a href="{{ url_for('portal.parent_dashboard', reset=1) }}" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill">
                     <i class="fas fa-exchange-alt me-1"></i>{{ _('Switch Child') }}
                 </a>
             {% endif %}
-            <a href="{{ url_for('main.public_home') }}" class="btn btn-sm btn-outline-light">
+            <a href="{{ url_for('main.public_home') }}" class="btn btn-sm btn-outline-primary rounded-pill fw-semibold">
                 <i class="fas fa-home me-1"></i>{{ _('Home') }}
             </a>
         </div>
@@ -149,22 +191,57 @@
         </div>
 
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card border-0 shadow-sm h-100 {{ 'border-start border-4 border-danger' if (due_summary and due_summary.total_due > 0) else 'border-start border-4 border-success' }}">
                 <div class="card-body">
-                    <h6 class="text-muted text-uppercase small fw-bold mb-2">{{ _('Fees & Receipts') }}</h6>
-                    <h4 class="fw-bold mb-1">{{ format_num(fee_payments|length) }} {{ _('Payments') }}</h4>
-                    <div class="small text-muted mb-2">
-                        {% if fee_payments %}
-                            {{ _('Last') }}: {{ format_currency(fee_payments[0].paid_amount) }} ({{ format_num(fee_payments[0].payment_date) }})
-                        {% else %}
-                            {{ _('No fee payments recorded yet.') }}
-                        {% endif %}
-                    </div>
-                    <a href="{{ pay_url }}" class="btn btn-sm btn-success">{{ _('Pay Online') }}</a>
+                    <h6 class="text-muted text-uppercase small fw-bold mb-2">{{ 'বকেয়া ও ফি হিসাব' if is_bn else 'Fees & Due Balance' }}</h6>
+                    {% if due_summary and due_summary.total_due > 0 %}
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <h3 class="fw-bold text-danger mb-0">{{ format_currency(due_summary.total_due) }}</h3>
+                            <span class="badge bg-danger-subtle text-danger">{{ 'বকেয়া (Due)' if is_bn else 'Total Due' }}</span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            {{ 'মোট পরিশোধিত' if is_bn else 'Total Paid' }}: <strong class="text-success">{{ format_currency(due_summary.total_paid) }}</strong>
+                            {% if due_summary.unpaid_months %}
+                                <br><span class="text-danger">{{ 'বকেয়া মাস' if is_bn else 'Unpaid Months' }}: {{ due_summary.unpaid_months[:4]|join(', ') }}{% if due_summary.unpaid_months|length > 4 %} +{{ due_summary.unpaid_months|length - 4 }}{% endif %}</span>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <h3 class="fw-bold text-success mb-0">{{ format_currency(0) }}</h3>
+                            <span class="badge bg-success-subtle text-success">{{ 'কোনো বকেয়া নেই' if is_bn else 'No Due' }}</span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            {{ 'মোট পরিশোধিত' if is_bn else 'Total Paid' }}: <strong>{{ format_currency(due_summary.total_paid if due_summary else 0) }}</strong> ({{ format_num(fee_payments|length) }} {{ _('Payments') }})
+                        </div>
+                    {% endif %}
+                    <a href="{{ pay_url }}" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold"><i class="fas fa-wallet me-1"></i>{{ 'অনলাইন ফি পরিশোধ' if is_bn else _('Pay Online') }}</a>
                 </div>
             </div>
         </div>
     </div>
+
+    {% if due_summary and (due_summary.total_due > 0 or due_summary.has_structure) %}
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body py-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h6 class="fw-bold mb-1 text-dark"><i class="fas fa-file-invoice-dollar text-danger me-2"></i>{{ 'বকেয়া ও ক্লাস ফি বিবরণী' if is_bn else 'Due & Class Fee Breakdown' }}</h6>
+                    <div class="small text-muted d-flex flex-wrap gap-3">
+                        {% if due_summary.monthly_fee > 0 %}<span>{{ 'মাসিক ফি' if is_bn else 'Monthly Fee' }}: <strong>{{ format_currency(due_summary.monthly_fee) }}</strong></span>{% endif %}
+                        {% if due_summary.exam_fee > 0 %}<span>{{ 'পরীক্ষার ফি' if is_bn else 'Exam Fee' }}: <strong>{{ format_currency(due_summary.exam_fee) }}</strong></span>{% endif %}
+                        {% if due_summary.other_fee > 0 %}<span>{{ due_summary.other_fee_label or ('অন্যান্য ফি' if is_bn else 'Other Fee') }}: <strong>{{ format_currency(due_summary.other_fee) }}</strong></span>{% endif %}
+                        {% if due_summary.partial_due > 0 %}<span class="text-danger">{{ 'আংশিক বকেয়া' if is_bn else 'Partial Due' }}: <strong>{{ format_currency(due_summary.partial_due) }}</strong></span>{% endif %}
+                        {% if due_summary.monthly_due > 0 %}<span class="text-danger">{{ 'মাসিক বেতন বকেয়া' if is_bn else 'Monthly Tuition Due' }}: <strong>{{ format_currency(due_summary.monthly_due) }}</strong></span>{% endif %}
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="small text-muted">{{ 'সর্বমোট বকেয়া' if is_bn else 'Net Total Due' }}</div>
+                    <div class="h5 fw-bold mb-0 {{ 'text-danger' if due_summary.total_due > 0 else 'text-success' }}">{{ format_currency(due_summary.total_due) }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="row g-3 mb-4">
         <!-- Fee History -->
@@ -182,18 +259,21 @@
                                 <th>{{ _('Date') }}</th>
                                 <th>{{ _('Fee Type') }}</th>
                                 <th class="text-end">{{ _('Paid Amount') }}</th>
+                                <th class="text-end">{{ 'বকেয়া' if is_bn else 'Due' }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for fp in fee_payments %}
+                            {% set item_due = ((fp.amount or 0) - (fp.discount or 0)) - (fp.paid_amount or 0) %}
                             <tr>
                                 <td class="small fw-semibold">{{ fp.receipt_no }}</td>
                                 <td class="small">{{ format_num(fp.payment_date) }}</td>
                                 <td class="small">{{ fp.fee_type }}{% if fp.month_name %} ({{ fp.month_name }}){% endif %}</td>
-                                <td class="text-end fw-bold">{{ format_currency(fp.paid_amount) }}</td>
+                                <td class="text-end fw-bold text-success">{{ format_currency(fp.paid_amount) }}</td>
+                                <td class="text-end fw-semibold {{ 'text-danger' if item_due > 0 else 'text-muted' }}">{{ format_currency(item_due if item_due > 0 else 0) }}</td>
                             </tr>
                             {% else %}
-                            <tr><td colspan="4" class="text-center text-muted py-3">{{ _('No fee payments found.') }}</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted py-3">{{ _('No fee payments found.') }}</td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

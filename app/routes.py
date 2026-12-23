@@ -217,7 +217,11 @@ def add_teacher():
             flash('❌ শিক্ষকের নাম, ইউজারনেম এবং পাসওয়ার্ড দেওয়া বাধ্যতামূলক।', 'danger')
             return redirect(url_for('main.add_teacher'))
 
-        existing_user = User.query.filter_by(username=username).first()
+        if ' ' in username:
+            flash('❌ ইউজারনেমে কোনো স্পেস রাখা যাবে না।', 'danger')
+            return redirect(url_for('main.add_teacher'))
+
+        existing_user = User.query.filter(db.func.lower(User.username) == username.lower()).first()
         if existing_user:
             flash('❌ এই ইউজারনেমটি আগে থেকেই ব্যবহার করা হচ্ছে! অন্য নাম দিন।', 'danger')
             return redirect(url_for('main.add_teacher'))
@@ -237,10 +241,18 @@ def add_teacher():
         flash(f'✅ শিক্ষক {name}-এর একাউন্ট সফলভাবে তৈরি হয়েছে!', 'success')
         return redirect(url_for('main.add_teacher'))
 
-    teachers = scope_model_query(User.query.filter_by(role='teacher'), User, include_branch=False).all()
-    classes = scope_model_query(ClassLevel.query, ClassLevel).all()
+    teachers = scope_model_query(User.query.filter_by(role='teacher'), User, include_branch=False).order_by(User.id.desc()).all()
+    classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     c_ids = [c.id for c in classes]
-    subjects = Subject.query.filter(Subject.class_id.in_(c_ids)).all() if c_ids else []
+    raw_subjects = Subject.query.filter(Subject.class_id.in_(c_ids)).order_by(Subject.class_id.asc(), Subject.id.asc()).all() if c_ids else []
+    # Deduplicate subjects per class by normalized name
+    seen_sub_keys = set()
+    subjects = []
+    for s in raw_subjects:
+        key = (s.class_id, (s.name or '').strip().lower())
+        if key not in seen_sub_keys:
+            seen_sub_keys.add(key)
+            subjects.append(s)
     assignments = scope_model_query(TeacherSubject.query, TeacherSubject, include_branch=False).all()
     return render_template(
         'add_teacher.html',
@@ -264,12 +276,15 @@ def assign_teacher_subject():
         return redirect(url_for('main.add_teacher'))
 
     teacher_obj = get_scoped_or_404(User, user_id, include_branch=False)
+    if teacher_obj.role != 'teacher':
+        flash("❌ শুধুমাত্র শিক্ষক অ্যাকাউন্টে বিষয় অ্যাসাইন করা যাবে।", "danger")
+        return redirect(url_for('main.add_teacher'))
     cls_obj = get_scoped_or_404(ClassLevel, class_id)
     tid = getattr(g, 'current_tenant_id', None)
     bid = cls_obj.branch_id if cls_obj.branch_id is not None else _resolve_write_branch_id()
 
     added = 0
-    for sid_str in subject_ids:
+    for sid_str in set(subject_ids):
         sid = safe_int(sid_str)
         if not sid:
             continue
@@ -288,7 +303,11 @@ def assign_teacher_subject():
             added += 1
 
     db.session.commit()
-    flash(f"✅ শিক্ষকের জন্য {added}টি বিষয় সফলভাবে অ্যাসাইন করা হয়েছে!", "success")
+    if added > 0:
+        log_activity("TEACHER_SUBJECT_ASSIGNED", "User", teacher_obj.id, f"Assigned {added} subject(s) in {cls_obj.name}")
+        flash(f"✅ শিক্ষকের জন্য {added}টি বিষয় সফলভাবে অ্যাসাইন করা হয়েছে!", "success")
+    else:
+        flash("ℹ️ নির্বাচিত বিষয়গুলো ইতিমধ্যেই এই শিক্ষকের জন্য অ্যাসাইন করা আছে।", "info")
     return redirect(url_for('main.add_teacher'))
 
 
@@ -566,10 +585,9 @@ def index():
     st_base_q = scope_model_query(Student.query, Student)
     session_rows = st_base_q.with_entities(Student.session_year).distinct().all()
     available_sessions = sorted({int(str(r[0]).strip()) for r in session_rows if r[0] and str(r[0]).strip().isdigit()})
-    if 2025 not in available_sessions:
-        available_sessions.append(2025)
-    if 2026 not in available_sessions:
-        available_sessions.append(2026)
+    for req_yr in (2025, 2026, 2027):
+        if req_yr not in available_sessions:
+            available_sessions.append(req_yr)
     available_sessions = sorted(available_sessions)
 
     setting = get_tenant_setting()
@@ -911,12 +929,48 @@ def settings():
         flash('✅ Settings, Branding, Admit Rules & ID Card defaults updated successfully!', 'success')
         return redirect(url_for('main.settings'))
 
+    recent_backups = []
+    try:
+        from app.services.backup_service import get_project_paths
+        data_dir, _, _ = get_project_paths(current_app)
+        backups_dir = os.path.join(data_dir, "backups")
+        if os.path.isdir(backups_dir):
+            zips = sorted(
+                [
+                    f for f in os.listdir(backups_dir)
+                    if f.endswith(".zip") and os.path.isfile(os.path.join(backups_dir, f))
+                ],
+                key=lambda name: os.path.getmtime(os.path.join(backups_dir, name)),
+                reverse=True,
+            )[:7]
+            for name in zips:
+                fpath = os.path.join(backups_dir, name)
+                st = os.stat(fpath)
+                recent_backups.append({
+                    'name': name,
+                    'size_kb': round(st.st_size / 1024.0, 1),
+                    'mtime': datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M'),
+                })
+    except Exception:
+        recent_backups = []
+
+    try:
+        from app.models import WebsiteNotice, OnlineAdmission
+        active_notices_count = scope_model_query(WebsiteNotice.query.filter_by(is_published=True), WebsiteNotice).count()
+        pending_admissions_count = scope_model_query(OnlineAdmission.query.filter_by(status='Pending'), OnlineAdmission).count()
+    except Exception:
+        active_notices_count = 0
+        pending_admissions_count = 0
+
     return render_template(
         'settings.html',
         setting=setting,
         has_client_secret=os.path.exists(client_secret_path),
         is_google_connected=os.path.exists(token_path),
         default_admit_rules=DEFAULT_ADMIT_RULES,
+        recent_backups=recent_backups,
+        active_notices_count=active_notices_count,
+        pending_admissions_count=pending_admissions_count,
     )
 
 

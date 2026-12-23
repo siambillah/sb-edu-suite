@@ -284,6 +284,15 @@ class SystemSetting(db.Model):
     letterhead_image = db.Column(db.String(255), nullable=True)
     letterhead_mode = db.Column(db.String(20), default='header_only')         # header_only, full_page_bg
     letterhead_top_margin_mm = db.Column(db.Integer, default=38)
+    # Website CMS Dynamic Customization (Header/Footer Nav, Principal Photo, Hero Slider, Academic Programs)
+    principal_photo = db.Column(db.String(255), nullable=True)
+    public_header_menu = db.Column(db.Text, nullable=True)                    # JSON list of header nav items
+    public_footer_menu = db.Column(db.Text, nullable=True)                    # JSON list of footer nav items
+    hero_slides_json = db.Column(db.Text, nullable=True)                      # JSON list of hero slides
+    academic_programs_json = db.Column(db.Text, nullable=True)                # JSON list of academic programs/shifts
+    office_hours_en = db.Column(db.String(180), nullable=True)
+    office_hours_bn = db.Column(db.String(180), nullable=True)
+    id_card_font_choice = db.Column(db.String(120), nullable=True)            # Custom font for Student ID cards
 
 
 # ৯. User Table (অ্যাডমিন বা ইউজার লগইন এর জন্য)
@@ -897,3 +906,122 @@ class QuestionPaper(db.Model):
     created_by = db.Column(db.String(80), nullable=True)
     created_at = db.Column(db.String(30), default=lambda: datetime.now().strftime('%Y-%m-%d %H:%M'))
     updated_at = db.Column(db.String(30), default=lambda: datetime.now().strftime('%Y-%m-%d %H:%M'))
+
+
+# ২৩. Class-wise Fee Structure (ক্লাস ভেদে মাসিক, পরীক্ষা ও অন্যান্য ফি সেটআপ)
+class ClassFeeStructure(db.Model):
+    __tablename__ = 'class_fee_structure'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('class_level.id'), nullable=False, index=True)
+    session_year = db.Column(db.String(10), default='2026')
+    monthly_fee = db.Column(db.Float, default=0.0)
+    exam_fee = db.Column(db.Float, default=0.0)
+    admission_fee = db.Column(db.Float, default=0.0)
+    session_fee = db.Column(db.Float, default=0.0)
+    other_fee = db.Column(db.Float, default=0.0)
+    other_fee_label = db.Column(db.String(120), nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    class_level = db.relationship('ClassLevel', backref='fee_structures')
+
+
+_MONTH_NAMES_ORDERED = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+
+def calculate_student_due_summary(student, payments=None):
+    """Calculates a student's paid, partial due, unpaid monthly tuition, and total due."""
+    if not student:
+        return {
+            'has_structure': False,
+            'total_paid': 0.0,
+            'total_discount': 0.0,
+            'partial_due': 0.0,
+            'monthly_due': 0.0,
+            'total_due': 0.0,
+            'unpaid_months': [],
+            'monthly_fee': 0.0,
+            'exam_fee': 0.0,
+            'admission_fee': 0.0,
+            'session_fee': 0.0,
+            'other_fee': 0.0,
+            'other_fee_label': '',
+        }
+
+    if payments is None:
+        payments = FeePayment.query.filter_by(student_id=student.id).all()
+
+    sess_year = str(student.session_year or datetime.now().year).strip()
+    fs = None
+    if student.class_id:
+        fs = ClassFeeStructure.query.filter_by(
+            class_id=student.class_id, session_year=sess_year
+        ).first()
+        if not fs:
+            fs = ClassFeeStructure.query.filter_by(
+                class_id=student.class_id
+            ).order_by(ClassFeeStructure.id.desc()).first()
+
+    total_paid = 0.0
+    total_discount = 0.0
+    partial_due = 0.0
+    paid_months = set()
+
+    for fp in payments:
+        amt = float(fp.amount or 0.0)
+        disc = float(fp.discount or 0.0)
+        paid = float(fp.paid_amount or 0.0)
+        total_paid += paid
+        total_discount += disc
+        net_due_item = max(0.0, (amt - disc) - paid)
+        partial_due += net_due_item
+        if (fp.fee_type or '').strip().lower() in ('monthly tuition', 'monthly fee', 'tuition', 'মাসিক বেতন'):
+            if fp.month_name and str(fp.month_name).strip():
+                paid_months.add(str(fp.month_name).strip().lower())
+
+    monthly_fee = float(fs.monthly_fee or 0.0) if fs else 0.0
+    exam_fee = float(fs.exam_fee or 0.0) if fs else 0.0
+    admission_fee = float(fs.admission_fee or 0.0) if fs else 0.0
+    session_fee = float(fs.session_fee or 0.0) if fs else 0.0
+    other_fee = float(fs.other_fee or 0.0) if fs else 0.0
+    other_fee_label = (fs.other_fee_label or '').strip() if fs else ''
+
+    unpaid_months = []
+    monthly_due = 0.0
+    if monthly_fee > 0:
+        now = datetime.now()
+        try:
+            sess_int = int(sess_year)
+        except Exception:
+            sess_int = now.year
+        if sess_int < now.year:
+            months_to_check = _MONTH_NAMES_ORDERED
+        elif sess_int == now.year:
+            months_to_check = _MONTH_NAMES_ORDERED[:now.month]
+        else:
+            months_to_check = []
+        for m in months_to_check:
+            if m.lower() not in paid_months:
+                unpaid_months.append(m)
+        monthly_due = round(len(unpaid_months) * monthly_fee, 2)
+
+    total_due = round(partial_due + monthly_due, 2)
+    return {
+        'has_structure': bool(fs),
+        'total_paid': round(total_paid, 2),
+        'total_discount': round(total_discount, 2),
+        'partial_due': round(partial_due, 2),
+        'monthly_due': monthly_due,
+        'total_due': total_due,
+        'unpaid_months': unpaid_months,
+        'monthly_fee': monthly_fee,
+        'exam_fee': exam_fee,
+        'admission_fee': admission_fee,
+        'session_fee': session_fee,
+        'other_fee': other_fee,
+        'other_fee_label': other_fee_label,
+    }
