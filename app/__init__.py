@@ -566,6 +566,11 @@ def create_app():
         except ImportError:
             pass
 
+    # Zero-dependency CSRF protection, Rate Limiting, Security Headers & Bilingual Error Pages
+    # Registered AFTER _apply_caching_and_gzip so CSRF HTML injection runs BEFORE gzip (LIFO order)
+    from app.services.security import register_security_hooks
+    register_security_hooks(app)
+
     ensure_database_schema(app)
 
     # Support reverse proxies / Cloudflare Tunnel (https X-Forwarded-Proto & Host)
