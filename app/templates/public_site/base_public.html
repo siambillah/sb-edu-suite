@@ -217,8 +217,8 @@
         <span class="text-truncate" style="font-size:0.76rem;"><i class="fas fa-flask me-1"></i>{{ _('Live Demo Mode') }}</span>
         <div class="d-flex gap-1 flex-shrink-0">
             <a href="{{ url_for('main.index') }}" class="btn btn-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;">{{ _('Admin') }}</a>
-            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill d-none d-sm-inline-block" style="font-size:0.72rem;">{{ _('Teacher') }}</a>
-            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill d-none d-sm-inline-block" style="font-size:0.72rem;">{{ _('Parent') }}</a>
+            <a href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;">{{ _('Teacher') }}</a>
+            <a href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;">{{ _('Parent') }}</a>
             <a href="{{ safe_url_for('saas.demo_exit', fallback='/demo/exit') }}" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;">{{ _('Exit Demo') }}</a>
         </div>
     </div>
@@ -314,6 +314,14 @@
                 </li>
                 {% endif %}
                 <li class="nav-item ms-lg-1 sb-nav-cta-row">
+                    {% if module_enabled('portals_pwa') %}
+                    <a class="btn btn-sm btn-outline-secondary rounded-pill d-lg-none" href="{{ safe_url_for('portal.teacher_dashboard', fallback='/portal/teacher') }}">
+                        <i class="fas fa-chalkboard"></i><span>{{ _('Teacher Portal') }}</span>
+                    </a>
+                    <a class="btn btn-sm btn-outline-secondary rounded-pill d-lg-none" href="{{ safe_url_for('portal.parent_dashboard', fallback='/portal/parent') }}">
+                        <i class="fas fa-user-friends"></i><span>{{ _('Parent Portal') }}</span>
+                    </a>
+                    {% endif %}
                     {% if pay_on %}
                     <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ safe_url_for('payments.pay_portal', fallback='/pay') }}">
                         <i class="fas fa-wallet"></i><span>{{ _('Pay Online') }}</span>

@@ -442,7 +442,17 @@ small, .small {
         gap: 0.75rem;
     }
     .sb-main-content {
-        padding: 0.9rem !important;
+        padding: 0.9rem 0.9rem calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    footer.border-top {
+        padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .sb-mobile-bottom-nav {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .table-responsive input.form-control-sm,
+    .table-responsive select.form-select-sm {
+        min-width: 82px;
     }
 }
 .pub-quick-tile .pub-tile-icon {
