@@ -75,7 +75,7 @@
         {% if messages %}
             {% for category, message in messages %}
                 <div class="alert alert-{{ category }} alert-dismissible fade show text-center py-2" role="alert">
-                    <small>{{ message }}</small>
+                    <small>{{ t_flash(message) }}</small>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             {% endfor %}

@@ -30,33 +30,36 @@ def _get_active_tenant_engine():
     return _tenant_engine_ctxvar.get()
 
 
+_MASTER_ONLY_TABLES = {'school_tenant', 'tenant_invoice'}
+
+
 def _targets_master_only(mapper=None, clause=None) -> bool:
     if mapper is not None:
         tbl = getattr(mapper, 'local_table', None)
         if tbl is None:
             tbl = getattr(mapper, 'persist_selectable', None)
-        if tbl is not None and getattr(tbl, 'name', None) == 'school_tenant':
+        if tbl is not None and getattr(tbl, 'name', None) in _MASTER_ONLY_TABLES:
             return True
         cls = getattr(mapper, 'class_', None)
-        if cls is not None and getattr(cls, '__tablename__', None) == 'school_tenant':
+        if cls is not None and getattr(cls, '__tablename__', None) in _MASTER_ONLY_TABLES:
             return True
 
     if clause is not None:
         tbl = getattr(clause, 'table', None)
-        if tbl is not None and getattr(tbl, 'name', None) == 'school_tenant':
+        if tbl is not None and getattr(tbl, 'name', None) in _MASTER_ONLY_TABLES:
             return True
 
         col_descs = getattr(clause, 'column_descriptions', None)
         if col_descs:
             entities = [d.get('entity') for d in col_descs if d.get('entity') is not None]
-            if entities and all(getattr(e, '__tablename__', None) == 'school_tenant' for e in entities):
+            if entities and all(getattr(e, '__tablename__', None) in _MASTER_ONLY_TABLES for e in entities):
                 if hasattr(clause, 'get_final_froms'):
                     from_names = {
                         getattr(f, 'name', None)
                         for f in clause.get_final_froms()
                         if getattr(f, 'name', None)
                     }
-                    if not from_names or from_names == {'school_tenant'}:
+                    if not from_names or from_names.issubset(_MASTER_ONLY_TABLES):
                         return True
                 else:
                     return True
@@ -64,7 +67,7 @@ def _targets_master_only(mapper=None, clause=None) -> bool:
         if hasattr(clause, 'get_final_froms'):
             froms = clause.get_final_froms()
             names = {getattr(f, 'name', None) for f in froms if getattr(f, 'name', None)}
-            if names == {'school_tenant'}:
+            if names and names.issubset(_MASTER_ONLY_TABLES):
                 return True
 
     return False

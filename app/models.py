@@ -117,6 +117,26 @@ class SchoolTenant(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+# ০.১ Tenant Subscription Invoice Table (SaaS মাসিক বিলিং ও ইনভয়েস)
+class TenantInvoice(db.Model):
+    __tablename__ = 'tenant_invoice'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=False, index=True)
+    invoice_no = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    billing_month = db.Column(db.String(10), nullable=False, index=True)  # YYYY-MM
+    plan = db.Column(db.String(30), default='PRO')
+    amount = db.Column(db.Float, nullable=False, default=0.0)
+    status = db.Column(db.String(20), default='unpaid', index=True)  # unpaid | paid | cancelled
+    due_date = db.Column(db.String(20), nullable=True)
+    paid_at = db.Column(db.DateTime, nullable=True)
+    payment_method = db.Column(db.String(40), nullable=True)
+    payment_ref = db.Column(db.String(100), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    tenant = db.relationship('SchoolTenant', foreign_keys=[tenant_id], backref=db.backref('invoices', lazy=True))
+
+
 # ১. Branch Table (শাখার তথ্য)
 class Branch(db.Model):
     id = db.Column(db.Integer, primary_key=True)

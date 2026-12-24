@@ -249,6 +249,12 @@
                 <a href="{{ url_for('superadmin.tenants') }}" class="sb-nav-link {{ 'active' if ep == 'superadmin.tenants' else '' }}">
                     <i class="fas fa-building text-warning"></i> {{ _('Tenants') }}
                 </a>
+                <a href="{{ url_for('superadmin.billing') }}" class="sb-nav-link {{ 'active' if ep == 'superadmin.billing' else '' }}">
+                    <i class="fas fa-file-invoice-dollar text-success"></i> {{ _('SaaS Billing') }}
+                </a>
+                <a href="{{ url_for('superadmin.health_monitor') }}" class="sb-nav-link {{ 'active' if ep == 'superadmin.health_monitor' else '' }}">
+                    <i class="fas fa-heartbeat text-danger"></i> {{ _('Health Monitor') }}
+                </a>
                 {% endif %}
                 <a href="{{ url_for('operations.audit_logs') }}" class="sb-nav-link {{ 'active' if ep == 'operations.audit_logs' else '' }}">
                     <i class="fas fa-history text-info"></i> {{ _('Activity Logs') }}
@@ -470,6 +476,8 @@
                     {% endif %}
                     {% if is_superadmin %}
                     <a href="{{ url_for('superadmin.tenants') }}" class="sb-nav-link {{ 'active' if ep == 'superadmin.tenants' else '' }}"><i class="fas fa-building"></i> {{ _('Tenants') }}</a>
+                    <a href="{{ url_for('superadmin.billing') }}" class="sb-nav-link {{ 'active' if ep == 'superadmin.billing' else '' }}"><i class="fas fa-file-invoice-dollar"></i> {{ _('SaaS Billing') }}</a>
+                    <a href="{{ url_for('superadmin.health_monitor') }}" class="sb-nav-link {{ 'active' if ep == 'superadmin.health_monitor' else '' }}"><i class="fas fa-heartbeat"></i> {{ _('Health Monitor') }}</a>
                     {% endif %}
                     <a href="{{ url_for('operations.audit_logs') }}" class="sb-nav-link {{ 'active' if ep == 'operations.audit_logs' else '' }}"><i class="fas fa-history"></i> {{ _('Activity Logs') }}</a>
                     <a href="{{ url_for('main.settings') }}" class="sb-nav-link {{ 'active' if ep == 'main.settings' else '' }}"><i class="fas fa-cog"></i> {{ _('Settings & Backup') }}</a>
@@ -587,7 +595,7 @@
                     {% if messages %}
                         {% for category, message in messages %}
                             <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm border-0 d-print-none" role="alert">
-                                {{ message }}
+                                {{ t_flash(message) }}
                                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                             </div>
                         {% endfor %}

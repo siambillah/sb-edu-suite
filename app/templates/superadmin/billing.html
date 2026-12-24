@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}{{ _('SaaS Billing') }} - {{ _('SuperAdmin') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-file-invoice-dollar text-success me-2"></i>{{ _('SuperAdmin') }} &mdash; {{ _('SaaS Billing') }}</h3>
+        <p class="text-muted mb-0">{{ _('Monthly subscription invoices, MRR tracking, payment recording, and auto-expiry extension.') }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('superadmin.tenants') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-building me-1"></i>{{ _('Tenants') }}
+        </a>
+        <a href="{{ url_for('superadmin.health_monitor') }}" class="btn btn-outline-info btn-sm">
+            <i class="fas fa-heartbeat me-1"></i>{{ _('Health Monitor') }}
+        </a>
+    </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Active MRR') }}</div>
+                <div class="fs-4 fw-bold text-primary mt-1">{{ format_currency(total_mrr) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Billed') }} ({{ month_filter }})</div>
+                <div class="fs-4 fw-bold text-dark mt-1">{{ format_currency(billed_total) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Collected') }}</div>
+                <div class="fs-4 fw-bold text-success mt-1">{{ format_currency(collected_total) }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Outstanding') }}</div>
+                <div class="fs-4 fw-bold text-danger mt-1">{{ format_currency(unpaid_total) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if expiring_soon %}
+<div class="alert alert-warning border-0 shadow-sm mb-4">
+    <div class="fw-bold mb-1"><i class="fas fa-exclamation-triangle me-1"></i>{{ _('Expiring Soon / Overdue') }}</div>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        {% for item in expiring_soon %}
+        <span class="badge bg-white text-dark border">
+            {{ item.tenant.name }} ({{ item.tenant.slug }}):
+            {% if item.days_left < 0 %}
+                <span class="text-danger fw-bold">{{ format_num(item.days_left|abs) }}d {{ _('overdue') }}</span>
+            {% else %}
+                <span class="text-warning fw-bold">{{ format_num(item.days_left) }}d {{ _('left') }}</span>
+            {% endif %}
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Generate Invoices + Filters -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-7">
+                <form method="POST" action="{{ url_for('superadmin.generate_invoices') }}" class="row g-2 align-items-end">
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Billing Month') }}</label>
+                        <input type="month" name="billing_month" class="form-control form-control-sm" value="{{ month_filter if month_filter != 'all' else available_months[0] }}" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Due Date') }}</label>
+                        <input type="date" name="due_date" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-sm-4">
+                        <button type="submit" class="btn btn-success btn-sm w-100">
+                            <i class="fas fa-magic me-1"></i>{{ _('Generate Invoices') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-lg-5">
+                <form method="GET" action="{{ url_for('superadmin.billing') }}" class="row g-2 align-items-end">
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Month') }}</label>
+                        <select name="month" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="all" {{ 'selected' if month_filter == 'all' else '' }}>{{ _('All Months') }}</option>
+                            {% for m in available_months %}
+                            <option value="{{ m }}" {{ 'selected' if month_filter == m else '' }}>{{ m }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold mb-1">{{ _('Status') }}</label>
+                        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="" {{ 'selected' if not status_filter else '' }}>{{ _('All') }}</option>
+                            <option value="unpaid" {{ 'selected' if status_filter == 'unpaid' else '' }}>{{ _('Unpaid') }}</option>
+                            <option value="paid" {{ 'selected' if status_filter == 'paid' else '' }}>{{ _('Paid') }}</option>
+                            <option value="cancelled" {{ 'selected' if status_filter == 'cancelled' else '' }}>{{ _('Cancelled') }}</option>
+                        </select>
+                    </div>
+                    <div class="col-2">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-filter"></i></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoices Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="fas fa-list me-2 text-primary"></i>{{ _('Subscription Invoices') }} ({{ format_num(invoices|length) }})</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase">
+                <tr>
+                    <th>{{ _('Invoice No') }}</th>
+                    <th>{{ _('School / Tenant') }}</th>
+                    <th>{{ _('Month') }}</th>
+                    <th>{{ _('Plan') }}</th>
+                    <th class="text-end">{{ _('Amount') }}</th>
+                    <th>{{ _('Due Date') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invoices %}
+                {% set t = tenants_map.get(inv.tenant_id) %}
+                <tr>
+                    <td class="fw-semibold"><code>{{ inv.invoice_no }}</code></td>
+                    <td>
+                        <div class="fw-bold">{{ t.name if t else ('Tenant #' ~ inv.tenant_id) }}</div>
+                        {% if t %}<small class="text-muted">{{ t.slug }}{% if t.contact_phone %} &bull; {{ t.contact_phone }}{% endif %}</small>{% endif %}
+                    </td>
+                    <td>{{ format_num(inv.billing_month) }}</td>
+                    <td><span class="badge bg-info bg-opacity-10 text-primary">{{ inv.plan }}</span></td>
+                    <td class="text-end fw-bold">{{ format_currency(inv.amount) }}</td>
+                    <td class="small">{{ format_num(inv.due_date or '-') }}</td>
+                    <td>
+                        {% if inv.status == 'paid' %}
+                            <span class="badge bg-success">{{ _('Paid') }}</span>
+                            {% if inv.payment_method %}<div class="small text-muted">{{ inv.payment_method }}</div>{% endif %}
+                        {% elif inv.status == 'cancelled' %}
+                            <span class="badge bg-secondary">{{ _('Cancelled') }}</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">{{ _('Unpaid') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-flex justify-content-end gap-1 flex-wrap">
+                            <a href="{{ url_for('superadmin.print_invoice', inv_id=inv.id) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="{{ _('Print Invoice') }}">
+                                <i class="fas fa-print"></i>
+                            </a>
+                            {% if inv.status == 'unpaid' %}
+                            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#payModal{{ inv.id }}">
+                                <i class="fas fa-check me-1"></i>{{ _('Mark Paid') }}
+                            </button>
+                            <form method="POST" action="{{ url_for('superadmin.update_invoice_status', inv_id=inv.id) }}" class="d-inline">
+                                <input type="hidden" name="status" value="cancelled">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ _('Cancel') }}"><i class="fas fa-ban"></i></button>
+                            </form>
+                            {% elif inv.status == 'cancelled' %}
+                            <form method="POST" action="{{ url_for('superadmin.update_invoice_status', inv_id=inv.id) }}" class="d-inline">
+                                <input type="hidden" name="status" value="unpaid">
+                                <button type="submit" class="btn btn-sm btn-outline-warning">{{ _('Reopen') }}</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+
+                {% if inv.status == 'unpaid' %}
+                <div class="modal fade" id="payModal{{ inv.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <form method="POST" action="{{ url_for('superadmin.mark_invoice_paid', inv_id=inv.id) }}">
+                                <div class="modal-header">
+                                    <h5 class="modal-title fw-bold">{{ _('Mark Paid') }} &mdash; {{ inv.invoice_no }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="small text-muted mb-3">
+                                        {{ t.name if t else '' }} &bull; {{ format_currency(inv.amount) }} ({{ inv.billing_month }})
+                                    </p>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold">{{ _('Payment Method') }}</label>
+                                        <select name="payment_method" class="form-select form-select-sm">
+                                            <option value="bKash">bKash</option>
+                                            <option value="Nagad">Nagad</option>
+                                            <option value="Rocket">Rocket</option>
+                                            <option value="Bank Transfer">Bank Transfer</option>
+                                            <option value="Cash">Cash</option>
+                                            <option value="SSLCommerz">SSLCommerz</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold">{{ _('Transaction / Reference ID') }}</label>
+                                        <input type="text" name="payment_ref" class="form-control form-control-sm" placeholder="e.g. TrxID / Slip No">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold">{{ _('Notes') }}</label>
+                                        <input type="text" name="notes" class="form-control form-control-sm">
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="extend_expiry" value="1" id="ext{{ inv.id }}" checked>
+                                        <label class="form-check-label small fw-semibold" for="ext{{ inv.id }}">
+                                            {{ _('Extend tenant expiry date by 30 days') }}
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                                    <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-check me-1"></i>{{ _('Confirm Payment') }}</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">{{ _('No invoices found for the selected filter.') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -117,11 +117,25 @@ def format_currency(amount, lang: str | None = None) -> str:
     return f"৳{num_str}"
 
 
+def translate_flash(message: str, lang: str | None = None) -> str:
+    """Translates Flask flash messages bidirectionally between EN and BN."""
+    if message is None:
+        return ''
+    active_lang = lang if lang in ('en', 'bn') else get_current_lang()
+    try:
+        from app.services.flash_i18n import translate_flash_message
+        bn_dict = _load_bn_translations() if active_lang == 'bn' else None
+        return translate_flash_message(str(message), active_lang, fallback_dict=bn_dict)
+    except Exception:
+        return str(message)
+
+
 def inject_i18n_context():
     """Context processor exposing i18n helpers and current_lang to templates."""
     return {
         '_': translate,
         't': translate,
+        't_flash': translate_flash,
         'to_bn_digits': to_bn_digits,
         'format_num': format_num,
         'format_currency': format_currency,
