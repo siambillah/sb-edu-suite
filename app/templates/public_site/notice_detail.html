@@ -73,16 +73,26 @@
             </div>
 
             <!-- Notice Body -->
-            <div class="text-dark lh-lg mb-4" style="white-space: pre-line; font-size: 1rem;">
-                {{ notice.body_bn if (current_lang == 'bn' and notice.body_bn) else (notice.body or '') }}
-            </div>
+            {% set notice_text = notice.content or '' %}
+            {% set notice_att = notice.attachment or '' %}
+            {% set notice_att_lo = notice_att|lower %}
+            {% set notice_att_is_img = notice_att_lo.endswith('.png') or notice_att_lo.endswith('.jpg') or notice_att_lo.endswith('.jpeg') or notice_att_lo.endswith('.webp') or notice_att_lo.endswith('.gif') %}
 
-            {% if notice.attachment_path %}
-            <div class="mt-3 pt-3 border-top d-print-none">
-                <a href="{{ media_url(notice.attachment_path) }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                    <i class="fas fa-paperclip me-1"></i> সংযুক্ত ফাইল দেখুন / ডাউনলোড
-                </a>
-            </div>
+            {% if notice_text %}
+            <div class="text-dark lh-lg mb-4" style="white-space: pre-line; font-size: 1rem;">{{ notice_text }}</div>
+            {% endif %}
+
+            {% if notice_att %}
+                {% if notice_att_is_img %}
+                <div class="text-center mb-4">
+                    <img src="{{ media_url(notice_att) }}" alt="{{ notice.title }}" class="img-fluid rounded-3 border" style="max-height: 620px; object-fit: contain;">
+                </div>
+                {% endif %}
+                <div class="mt-3 pt-3 border-top d-print-none">
+                    <a href="{{ media_url(notice_att) }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-paperclip me-1"></i> {{ 'সংযুক্ত ফাইল দেখুন / ডাউনলোড' if current_lang == 'bn' else 'View / Download Attachment' }}
+                    </a>
+                </div>
             {% endif %}
 
             <!-- Official Principal Signature Block -->
