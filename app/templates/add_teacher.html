@@ -91,6 +91,30 @@
 
     <!-- Right Column: Teacher List & Assigned Subjects -->
     <div class="col-md-7">
+        {% if unlinked_staff %}
+        <div class="card shadow-sm border-warning mb-4">
+            <div class="card-header bg-warning bg-opacity-25 text-dark fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-user-clock text-warning me-2"></i>{{ 'কর্মী তালিকায় থাকা শিক্ষক/কর্মী (লগইন অ্যাকাউন্ট নেই)' if current_lang == 'bn' else 'Staff Directory Members Without Login Account' }}</span>
+                <span class="badge bg-warning text-dark">{{ format_num(unlinked_staff|length) }}</span>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for st in unlinked_staff %}
+                <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <div class="fw-bold text-dark">{{ st.name }}{% if st.name_bn %} <small class="text-muted">({{ st.name_bn }})</small>{% endif %}</div>
+                        <small class="text-muted">{{ st.designation or '-' }} &bull; {{ st.department or 'Teaching' }} &bull; <code>{{ st.staff_code }}</code></small>
+                    </div>
+                    <form method="POST" action="{{ url_for('main.activate_teacher_from_staff', staff_id=st.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                            <i class="fas fa-user-plus me-1"></i>{{ 'শিক্ষক অ্যাকাউন্ট তৈরি করুন' if current_lang == 'bn' else 'Activate Teacher Login' }}
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
         <div class="card shadow-sm border-0">
             <div class="card-header bg-dark text-white fw-bold">
                 <i class="fas fa-chalkboard-teacher me-2"></i> {{ _('Teachers List & Assigned Subjects') }}

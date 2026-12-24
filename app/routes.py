@@ -356,12 +356,66 @@ def add_teacher():
             role='teacher',
         )
         db.session.add(new_teacher)
+        db.session.flush()
+
+        # Sync with HR StaffProfile: link existing unlinked staff or create a matching Teaching profile
+        try:
+            from app.models import StaffProfile
+            from app.hr_attendance import _generate_staff_code
+            staff_id_raw = safe_int(request.form.get('staff_id'))
+            matched_staff = None
+            if staff_id_raw:
+                matched_staff = scope_model_query(
+                    StaffProfile.query.filter(StaffProfile.id == staff_id_raw, StaffProfile.user_id.is_(None)),
+                    StaffProfile,
+                    include_branch=False,
+                ).first()
+            if not matched_staff:
+                matched_staff = scope_model_query(
+                    StaffProfile.query.filter(
+                        db.func.lower(StaffProfile.name) == name.lower(),
+                        StaffProfile.user_id.is_(None),
+                    ),
+                    StaffProfile,
+                    include_branch=False,
+                ).first()
+            if matched_staff:
+                matched_staff.user_id = new_teacher.id
+            else:
+                db.session.add(StaffProfile(
+                    tenant_id=tid,
+                    branch_id=bid,
+                    user_id=new_teacher.id,
+                    staff_code=_generate_staff_code(tid),
+                    name=name[:100],
+                    designation='Teacher',
+                    department='Teaching',
+                    is_active=True,
+                ))
+        except Exception:
+            pass
+
         db.session.commit()
         log_activity("TEACHER_CREATED", "User", new_teacher.id, f"Created teacher account: {name} ({username})")
         flash(f'✅ শিক্ষক {name}-এর একাউন্ট সফলভাবে তৈরি হয়েছে!', 'success')
         return redirect(url_for('main.add_teacher'))
 
     teachers = scope_model_query(User.query.filter_by(role='teacher'), User, include_branch=False).order_by(User.id.desc()).all()
+    unlinked_staff = []
+    try:
+        from app.models import StaffProfile
+        unlinked_staff = (
+            scope_model_query(StaffProfile.query, StaffProfile, include_branch=False)
+            .filter(
+                StaffProfile.user_id.is_(None),
+                (StaffProfile.is_active == True) | (StaffProfile.is_active.is_(None)),  # noqa: E712
+            )
+            .order_by(StaffProfile.id.desc())
+            .all()
+        )
+    except Exception:
+        unlinked_staff = []
+
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     c_ids = [c.id for c in classes]
     raw_subjects = Subject.query.filter(Subject.class_id.in_(c_ids)).order_by(Subject.class_id.asc(), Subject.id.asc()).all() if c_ids else []
@@ -377,10 +431,38 @@ def add_teacher():
     return render_template(
         'add_teacher.html',
         teachers=teachers,
+        unlinked_staff=unlinked_staff,
         classes=classes,
         subjects=subjects,
         assignments=assignments
     )
+
+
+@main.route('/teacher/activate-from-staff/<int:staff_id>', methods=['POST'])
+@login_required
+@admin_required
+def activate_teacher_from_staff(staff_id):
+    from app.models import StaffProfile
+    from app.hr_attendance import _create_teacher_user_for_staff
+
+    tid = getattr(g, 'current_tenant_id', None)
+    bid = _resolve_write_branch_id()
+    staff = scope_model_query(StaffProfile.query.filter_by(id=staff_id), StaffProfile, include_branch=False).first_or_404()
+    if staff.user_id:
+        flash(f'ℹ️ {staff.name}-এর লগইন অ্যাকাউন্ট ইতিমধ্যেই যুক্ত আছে।', 'info')
+        return redirect(url_for('main.add_teacher'))
+
+    user, raw_pw = _create_teacher_user_for_staff(
+        staff.name,
+        staff.staff_code or f'stf{staff.id}',
+        tid,
+        bid,
+    )
+    staff.user_id = user.id
+    db.session.commit()
+    log_activity("TEACHER_CREATED", "User", user.id, f"Activated teacher account from staff: {staff.name} ({user.username})")
+    flash(f'✅ {staff.name}-কে শিক্ষক ব্যবস্থাপনায় যুক্ত করা হয়েছে! Username: {user.username} | Password: {raw_pw}', 'success')
+    return redirect(url_for('main.add_teacher'))
 
 
 @main.route('/teacher/assign-subject', methods=['POST'])

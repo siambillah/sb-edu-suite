@@ -4,6 +4,7 @@ HR, Staff Attendance, Biometric ADMS Integration, Leave Management & Payroll Blu
 
 import calendar
 import os
+import re
 from datetime import datetime, timedelta
 
 from flask import (
@@ -33,9 +34,42 @@ from app.services.module_service import module_required
 from app.services.share_service import amount_to_words
 from app.services.tenant_service import get_scoped_or_404, get_tenant_setting, scope_model_query
 import uuid
+from werkzeug.security import generate_password_hash
 from werkzeug.utils import secure_filename
 
 hr_bp = Blueprint('hr', __name__)
+
+
+def _make_unique_teacher_username(name: str, staff_code: str, custom_username: str | None = None) -> str:
+    base = (custom_username or '').strip().lower()
+    if not base:
+        slug = re.sub(r'[^a-z0-9]+', '_', (name or '').strip().lower()).strip('_')
+        if len(slug) < 3:
+            slug = re.sub(r'[^a-z0-9]+', '', (staff_code or 'teacher').strip().lower()) or 'teacher'
+        base = slug[:24]
+    base = re.sub(r'\s+', '', base)
+    candidate = base
+    idx = 1
+    while User.query.filter(db.func.lower(User.username) == candidate.lower()).first():
+        candidate = f"{base}{idx}"
+        idx += 1
+    return candidate
+
+
+def _create_teacher_user_for_staff(name: str, staff_code: str, tid, bid, custom_username: str | None = None, custom_password: str | None = None):
+    uname = _make_unique_teacher_username(name, staff_code, custom_username=custom_username)
+    raw_pw = (custom_password or '').strip() or '123456'
+    user = User(
+        tenant_id=tid,
+        branch_id=bid,
+        name=name[:100],
+        username=uname,
+        password_hash=generate_password_hash(raw_pw),
+        role='teacher',
+    )
+    db.session.add(user)
+    db.session.flush()
+    return user, raw_pw
 
 
 def _save_staff_photo(file_obj):
@@ -221,6 +255,26 @@ def staff_list():
             flash("Staff status updated.", "success")
             return redirect(url_for('hr.staff_list'))
 
+        if action == 'create_login':
+            staff_id = _safe_int(request.form.get('staff_id'))
+            staff = get_scoped_or_404(StaffProfile, staff_id)
+            if staff.user_id:
+                flash(f"Staff '{staff.name}' already has a linked login account.", "info")
+                return redirect(url_for('hr.staff_list'))
+            user, raw_pw = _create_teacher_user_for_staff(
+                staff.name,
+                staff.staff_code or f"stf{staff.id}",
+                tid,
+                bid,
+                custom_username=request.form.get('login_username'),
+                custom_password=request.form.get('login_password'),
+            )
+            staff.user_id = user.id
+            db.session.commit()
+            log_activity("TEACHER_CREATED", "User", user.id, f"Created teacher login from staff {staff.name} ({user.username})")
+            flash(f"✅ শিক্ষক '{staff.name}'-এর লগইন অ্যাকাউন্ট তৈরি হয়েছে! Username: {user.username} | Password: {raw_pw}", "success")
+            return redirect(url_for('hr.staff_list'))
+
         if action == 'delete':
             staff_id = _safe_int(request.form.get('staff_id'))
             staff = get_scoped_or_404(StaffProfile, staff_id)
@@ -295,6 +349,21 @@ def staff_list():
         else:
             staff_code = _generate_staff_code(tid)
 
+        dept_val = (request.form.get('department') or 'Teaching').strip()
+        create_login = request.form.get('create_login_account') in ('1', 'true', 'on', 'yes')
+        created_login_info = None
+        if linked_user_id is None and create_login:
+            new_u, raw_pw = _create_teacher_user_for_staff(
+                name,
+                staff_code,
+                tid,
+                bid,
+                custom_username=request.form.get('login_username'),
+                custom_password=request.form.get('login_password'),
+            )
+            linked_user_id = new_u.id
+            created_login_info = (new_u.username, raw_pw)
+
         staff = StaffProfile(
             tenant_id=tid,
             branch_id=bid,
@@ -303,7 +372,7 @@ def staff_list():
             name=name,
             name_bn=(request.form.get('name_bn') or '').strip() or None,
             designation=(request.form.get('designation') or '').strip() or None,
-            department=(request.form.get('department') or 'Teaching').strip(),
+            department=dept_val,
             phone=(request.form.get('phone') or '').strip() or None,
             biometric_user_id=bio_id,
             basic_salary=max(0.0, _safe_float(request.form.get('basic_salary'), 0.0)),
@@ -319,7 +388,10 @@ def staff_list():
         db.session.add(staff)
         db.session.commit()
         log_activity("STAFF_CREATED", "StaffProfile", staff.id, f"Created {staff.staff_code} - {staff.name}")
-        flash(f"Staff '{staff.name}' ({staff.staff_code}) added successfully.", "success")
+        if created_login_info:
+            flash(f"✅ স্টাফ '{staff.name}' ({staff.staff_code}) ও শিক্ষক লগইন তৈরি হয়েছে! Username: {created_login_info[0]} | Password: {created_login_info[1]}", "success")
+        else:
+            flash(f"Staff '{staff.name}' ({staff.staff_code}) added successfully.", "success")
         return redirect(url_for('hr.staff_list'))
 
     search_q = (request.args.get('q') or '').strip()
@@ -338,11 +410,13 @@ def staff_list():
         )
     staff_members = q.order_by(StaffProfile.id.asc()).all()
     users = scope_model_query(User.query, User, include_branch=False).order_by(User.name.asc()).all()
+    users_map = {u.id: u for u in users}
 
     return render_template(
         'hr/staff_list.html',
         staff_members=staff_members,
         users=users,
+        users_map=users_map,
         search_q=search_q,
         dept_filter=dept_filter,
     )
