@@ -2,7 +2,7 @@
 {% block title %}{{ _('Branches') }} - {{ system_settings.school_name if system_settings else 'SB EduSuite' }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <h3 class="fw-bold mb-1"><i class="fas fa-code-branch text-primary me-2"></i>{{ _('Branches') }}</h3>
         <p class="text-muted mb-0">
@@ -23,6 +23,32 @@
         </button>
     </form>
 </div>
+
+{% if dev_all_modules_mode %}
+<div class="alert alert-info border-0 shadow-sm small mb-4 d-flex align-items-center gap-2">
+    <i class="fas fa-info-circle fs-5"></i>
+    <div>
+        <strong>{{ _('Global Dev Rollout Active') }} (<code>SB_DEV_ALL_MODULES=1</code>):</strong>
+        {% if current_lang == 'bn' %}
+        বর্তমানে সব শাখা ও টেন্যান্টে সব মডিউল সচল আছে। নিচে শাখাভিত্তিক নিয়ম সংরক্ষণ করে রাখতে পারেন; সার্ভারে <code>SB_DEV_ALL_MODULES=0</code> সেট করলেই সেগুলো কার্যকর হবে।
+        {% else %}
+        All modules are globally active during development. Configure per-branch rules below now; they enforce automatically when <code>SB_DEV_ALL_MODULES=0</code> is set on the server.
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-success border-0 shadow-sm small mb-4 d-flex align-items-center gap-2">
+    <i class="fas fa-shield-alt fs-5"></i>
+    <div>
+        <strong>{{ _('Per-Branch Rollout Enforcement Active') }} (<code>SB_DEV_ALL_MODULES=0</code>):</strong>
+        {% if current_lang == 'bn' %}
+        প্রতিটি শাখা তার নির্ধারিত মডিউল ও ফিচার ফ্ল্যাগ অনুযায়ী চলবে।
+        {% else %}
+        Each branch enforces its configured modules and feature flags below.
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 
 <div class="row g-4">
     <div class="col-lg-4">
@@ -73,13 +99,16 @@
                         <tr>
                             <th>{{ _('Branch') }}</th>
                             <th>{{ _('Code') }}</th>
-                            <th>{{ _('Phone') }}</th>
+                            <th>{{ _('Modules') }}</th>
                             <th>{{ _('Status') }}</th>
                             <th class="text-end">{{ _('Actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for b in branches %}
+                        {% set meta = branch_meta.get(b.id, {}) %}
+                        {% set b_mods = meta.get('modules') %}
+                        {% set b_flags = meta.get('flags', {}) %}
                         <tr>
                             <td>
                                 <div class="fw-bold">
@@ -87,9 +116,19 @@
                                     {% if b.is_main %}<span class="badge bg-primary bg-opacity-10 text-primary ms-1">{{ _('Main Campus') }}</span>{% endif %}
                                 </div>
                                 {% if b.address %}<small class="text-muted">{{ b.address }}</small>{% endif %}
+                                {% if b.phone %}<div><small class="text-muted"><i class="fas fa-phone-alt me-1"></i>{{ b.phone }}</small></div>{% endif %}
                             </td>
                             <td><code>{{ b.code or '-' }}</code></td>
-                            <td>{{ b.phone or '-' }}</td>
+                            <td>
+                                {% if b_mods is none %}
+                                    <span class="badge bg-info bg-opacity-10 text-info">{{ _('Inherit All') }}</span>
+                                {% else %}
+                                    <span class="badge bg-dark">{{ format_num(b_mods|length) }}/{{ format_num(all_modules_meta|length) }}</span>
+                                {% endif %}
+                                {% if b_flags.get('beta_updates') %}
+                                    <span class="badge bg-warning text-dark ms-1">Beta</span>
+                                {% endif %}
+                            </td>
                             <td>
                                 {% if b.is_active is false %}
                                     <span class="badge bg-secondary">{{ _('Inactive') }}</span>
@@ -98,11 +137,16 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                <form method="POST" action="{{ url_for('superadmin.toggle_branch', id=b.id) }}" class="d-inline">
-                                    <button type="submit" class="btn btn-sm {{ 'btn-outline-success' if b.is_active is false else 'btn-outline-warning' }}">
-                                        {{ _('Activate') if b.is_active is false else _('Deactivate') }}
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#branchModModal{{ b.id }}" title="{{ _('Modules & Rollout') }}">
+                                        <i class="fas fa-sliders-h"></i>
                                     </button>
-                                </form>
+                                    <form method="POST" action="{{ url_for('superadmin.toggle_branch', id=b.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-outline-success' if b.is_active is false else 'btn-outline-warning' }}">
+                                            {{ _('Activate') if b.is_active is false else _('Deactivate') }}
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                         {% else %}
@@ -114,4 +158,68 @@
         </div>
     </div>
 </div>
+
+<!-- Per-Branch Modules & Rollout Modals -->
+{% for b in branches %}
+{% set meta = branch_meta.get(b.id, {}) %}
+{% set b_mods = meta.get('modules') %}
+{% set b_flags = meta.get('flags', {}) %}
+<div class="modal fade" id="branchModModal{{ b.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{{ url_for('superadmin.update_branch_modules', id=b.id) }}" class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="fas fa-sliders-h me-2 text-info"></i>{{ b.name }} &mdash; {{ _('Modules & Rollout') }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold small">{{ _('Rollout Mode') }}</label>
+                    <div class="d-flex gap-3 flex-wrap">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="rollout_mode" value="inherit" id="modeInherit{{ b.id }}" {{ 'checked' if b_mods is none else '' }}>
+                            <label class="form-check-label small" for="modeInherit{{ b.id }}">{{ _('Inherit Tenant Modules (Default)') }}</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="rollout_mode" value="custom" id="modeCustom{{ b.id }}" {{ 'checked' if b_mods is not none else '' }}>
+                            <label class="form-check-label small" for="modeCustom{{ b.id }}">{{ _('Custom Per-Branch Selection') }}</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    {% for mkey, mdata in all_modules_meta.items() %}
+                    {% set checked = (b_mods is none) or (mkey in b_mods) or mdata.get('always_on') %}
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 d-flex align-items-start gap-2 bg-light">
+                            <input class="form-check-input mt-1" type="checkbox" name="enabled_modules" value="{{ mkey }}"
+                                   id="bMod{{ b.id }}_{{ mkey }}" {{ 'checked' if checked else '' }} {{ 'disabled' if mdata.get('always_on') else '' }}>
+                            {% if mdata.get('always_on') %}
+                            <input type="hidden" name="enabled_modules" value="{{ mkey }}">
+                            {% endif %}
+                            <label class="form-check-label small mb-0" for="bMod{{ b.id }}_{{ mkey }}">
+                                <div class="fw-bold"><i class="{{ mdata.icon }} text-primary me-1"></i>{{ mdata.name_bn if current_lang == 'bn' else mdata.name_en }}</div>
+                                <div class="text-muted" style="font-size: 0.78rem;">{{ mdata.description_bn if current_lang == 'bn' else mdata.description_en }}</div>
+                            </label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="border-top pt-3">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="flag_beta_updates" value="1" id="betaFlag{{ b.id }}" {{ 'checked' if b_flags.get('beta_updates') else '' }}>
+                        <label class="form-check-label fw-semibold small" for="betaFlag{{ b.id }}">
+                            {{ _('Enable Beta / New Updates for this Branch') }}
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fas fa-save me-1"></i>{{ _('Save Settings') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
 {% endblock %}

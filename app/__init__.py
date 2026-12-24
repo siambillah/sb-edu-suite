@@ -224,6 +224,10 @@ def ensure_database_schema_for_engine(engine):
         "staff_profile": [
             ("photo_path", "VARCHAR(255)"),
         ],
+        "branch": [
+            ("enabled_modules", "TEXT"),
+            ("feature_flags", "TEXT"),
+        ],
     }
 
     index_specs = [

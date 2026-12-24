@@ -419,28 +419,48 @@ def is_dev_all_modules_enabled() -> bool:
     return raw not in ('0', 'false', 'no', 'off')
 
 
-def get_effective_modules(tenant=None, license_info=None) -> set[str]:
+def is_branch_feature_enabled(flag_key: str, branch=None, default: bool = False) -> bool:
+    """Checks a per-branch JSON feature flag (e.g. 'beta_updates')."""
+    clean_flag = (flag_key or '').strip().lower()
+    if not clean_flag:
+        return default
+    resolved_branch = branch if branch is not None else (getattr(g, 'current_branch', None) if has_app_context() else None)
+    if resolved_branch is None:
+        return default
+    raw = getattr(resolved_branch, 'feature_flags', None)
+    if not raw:
+        return default
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        if isinstance(data, dict) and clean_flag in data:
+            return bool(data[clean_flag])
+    except (ValueError, TypeError):
+        pass
+    return default
+
+
+def get_effective_modules(tenant=None, license_info=None, branch=None) -> set[str]:
     """
-    Resolves the effective set of enabled module keys for the active/specified tenant
-    and RSA license payload.
+    Resolves the effective set of enabled module keys for the active/specified tenant,
+    branch, and RSA license payload.
     - During active development (SB_DEV_ALL_MODULES=1, default) when no explicit
-      tenant/license override is passed: all 9 modules are enabled globally.
-    - If both tenant.enabled_modules and license['modules'] are None: all 9 modules enabled.
-    - If one is set: that set | {'core'}.
-    - If both are set: (tenant_set & license_set) | {'core'}.
+      tenant/license/branch override is passed: all 9 modules are enabled globally.
+    - When SB_DEV_ALL_MODULES=0: intersects tenant modules, license modules, and
+      (if set) active branch.enabled_modules, always keeping 'core'.
     Caches result per request on g._effective_modules_cache so repeated template/route
     checks incur zero extra SQL queries.
     """
-    if tenant is None and license_info is None and is_dev_all_modules_enabled():
+    if tenant is None and license_info is None and branch is None and is_dev_all_modules_enabled():
         return set(ALL_MODULE_KEYS)
 
-    use_cache = (tenant is None and license_info is None and has_app_context())
+    use_cache = (tenant is None and license_info is None and branch is None and has_app_context())
+    req_bid = getattr(g, 'current_branch_id', None) if has_app_context() else None
     if use_cache and has_request_context():
         cache = getattr(g, '_effective_modules_cache', None)
         cached_lic_key = getattr(g, '_effective_modules_lic_key', _MISSING)
         req_tid = getattr(g, 'current_tenant_id', None)
         if isinstance(cache, dict) and cached_lic_key is not _MISSING:
-            cache_key = (req_tid, cached_lic_key)
+            cache_key = (req_tid, req_bid, cached_lic_key)
             if cache_key in cache:
                 return set(cache[cache_key])
 
@@ -449,6 +469,12 @@ def get_effective_modules(tenant=None, license_info=None) -> set[str]:
         if tenant is not None
         else (getattr(g, 'current_tenant', None) if has_app_context() else None)
     )
+    resolved_branch = (
+        branch
+        if branch is not None
+        else (getattr(g, 'current_branch', None) if has_app_context() else None)
+    )
+    branch_id = getattr(resolved_branch, 'id', None) if resolved_branch is not None else req_bid
     tenant_id = (
         getattr(g, 'current_tenant_id', None)
         if (tenant is None and has_app_context() and getattr(g, 'current_tenant_id', None) is not None)
@@ -474,9 +500,9 @@ def get_effective_modules(tenant=None, license_info=None) -> set[str]:
             if (
                 isinstance(cache, dict)
                 and cached_tenant_raw == tenant_raw_mods
-                and (tenant_id, lic_key_val) in cache
+                and (tenant_id, branch_id, lic_key_val) in cache
             ):
-                return set(cache[(tenant_id, lic_key_val)])
+                return set(cache[(tenant_id, branch_id, lic_key_val)])
 
         resolved_license = get_license_status(setting=setting, db_ext=db)
     else:
@@ -496,6 +522,12 @@ def get_effective_modules(tenant=None, license_info=None) -> set[str]:
     else:
         effective = set(lic_mods) | {'core'}
 
+    # Apply per-branch module restriction when configured
+    branch_raw_mods = getattr(resolved_branch, 'enabled_modules', None) if resolved_branch is not None else None
+    branch_mods = parse_enabled_modules(branch_raw_mods)
+    if branch_mods is not None:
+        effective = (effective & set(branch_mods)) | {'core'}
+
     if use_cache:
         cache = getattr(g, '_effective_modules_cache', None)
         if not isinstance(cache, dict):
@@ -503,17 +535,17 @@ def get_effective_modules(tenant=None, license_info=None) -> set[str]:
             g._effective_modules_cache = cache
         g._effective_modules_lic_key = lic_key_val
         g._effective_modules_tenant_raw = tenant_raw_mods
-        cache[(tenant_id, lic_key_val)] = set(effective)
+        cache[(tenant_id, branch_id, lic_key_val)] = set(effective)
 
     return effective
 
 
-def is_module_enabled(module_key: str, tenant=None, license_info=None) -> bool:
+def is_module_enabled(module_key: str, tenant=None, license_info=None, branch=None) -> bool:
     """Returns True if module_key is 'core' or present in the effective module set."""
     clean_key = (module_key or '').strip().lower()
     if clean_key == 'core':
         return True
-    return clean_key in get_effective_modules(tenant=tenant, license_info=license_info)
+    return clean_key in get_effective_modules(tenant=tenant, license_info=license_info, branch=branch)
 
 
 def _wants_json_response() -> bool:
@@ -555,6 +587,8 @@ def inject_module_context():
     return {
         'enabled_modules': get_effective_modules(),
         'module_enabled': is_module_enabled,
+        'branch_feature_enabled': is_branch_feature_enabled,
         'all_modules_meta': MODULES,
         'plan_presets': PLAN_PRESETS,
+        'dev_all_modules_mode': is_dev_all_modules_enabled(),
     }

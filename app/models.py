@@ -127,6 +127,8 @@ class Branch(db.Model):
     phone = db.Column(db.String(30), nullable=True)
     is_main = db.Column(db.Boolean, default=True)
     is_active = db.Column(db.Boolean, default=True)
+    enabled_modules = db.Column(db.Text, nullable=True)  # JSON list; NULL = inherit tenant modules
+    feature_flags = db.Column(db.Text, nullable=True)    # JSON dict of per-branch rollout flags
 
     classes = db.relationship('ClassLevel', backref='branch', lazy=True, cascade="all, delete")
 

@@ -499,9 +499,24 @@ def branches():
         return redirect(url_for('superadmin.branches'))
 
     branch_list = _tenant_branches_query().order_by(Branch.is_main.desc(), Branch.id.asc()).all()
+    branch_meta = {}
+    for b in branch_list:
+        parsed_mods = parse_enabled_modules(b.enabled_modules)
+        try:
+            flags = json.loads(b.feature_flags) if b.feature_flags else {}
+            if not isinstance(flags, dict):
+                flags = {}
+        except (ValueError, TypeError):
+            flags = {}
+        branch_meta[b.id] = {
+            'modules': parsed_mods,
+            'flags': flags,
+        }
     return render_template(
         'superadmin/branches.html',
         branches=branch_list,
+        branch_meta=branch_meta,
+        all_modules_meta=MODULES,
     )
 
 
@@ -520,6 +535,42 @@ def toggle_branch(id):
         f'Branch {br.name} active={br.is_active}',
     )
     flash(f'✅ Branch "{br.name}" {"activated" if br.is_active else "deactivated"}.', 'success')
+    return redirect(url_for('superadmin.branches'))
+
+
+@superadmin_bp.route('/superadmin/branches/<int:id>/modules', methods=['POST'])
+@login_required
+@admin_required
+@module_required('multi_branch')
+def update_branch_modules(id):
+    br = get_scoped_or_404(Branch, id, include_branch=False)
+    mode = (request.form.get('rollout_mode') or 'custom').strip().lower()
+    if mode == 'inherit':
+        br.enabled_modules = None
+    else:
+        raw_mods = request.form.getlist('enabled_modules')
+        parsed = parse_enabled_modules(raw_mods) or ['core']
+        br.enabled_modules = json.dumps(parsed)
+
+    beta_updates = request.form.get('flag_beta_updates') in ('1', 'true', 'on', 'yes')
+    try:
+        existing_flags = json.loads(br.feature_flags) if br.feature_flags else {}
+        if not isinstance(existing_flags, dict):
+            existing_flags = {}
+    except (ValueError, TypeError):
+        existing_flags = {}
+    existing_flags['beta_updates'] = beta_updates
+    br.feature_flags = json.dumps(existing_flags)
+
+    db.session.commit()
+    invalidate_module_cache()
+    log_activity(
+        'BRANCH_MODULES_UPDATED',
+        'Branch',
+        br.id,
+        f'Branch {br.name} mode={mode} beta={beta_updates}',
+    )
+    flash(f'✅ Branch "{br.name}" rollout & module settings updated.', 'success')
     return redirect(url_for('superadmin.branches'))
 
 
