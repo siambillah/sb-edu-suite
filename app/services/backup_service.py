@@ -149,10 +149,12 @@ def create_backup_zip_bytes(app, stats=None, tenant=None):
                 zf.write(snapshot_db_path, arcname="school_data.db")
 
             if os.path.isdir(uploads_dir):
-                for fname in sorted(os.listdir(uploads_dir)):
-                    fpath = os.path.join(uploads_dir, fname)
-                    if os.path.isfile(fpath):
-                        zf.write(fpath, arcname=f"uploads/{fname}")
+                for root, _dirs, files in os.walk(uploads_dir):
+                    for fname in sorted(files):
+                        fpath = os.path.join(root, fname)
+                        if os.path.isfile(fpath):
+                            rel = os.path.relpath(fpath, uploads_dir).replace(os.sep, "/")
+                            zf.write(fpath, arcname=f"uploads/{rel}")
     finally:
         if tmp_snapshot_dir and os.path.isdir(tmp_snapshot_dir):
             shutil.rmtree(tmp_snapshot_dir, ignore_errors=True)
