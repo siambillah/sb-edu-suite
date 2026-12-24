@@ -69,7 +69,8 @@
 <!-- STUDENTS MARK ENTRY FORM -->
 {% if students and selected_subject and selected_exam %}
 {% set show_monthly = (not selected_subject_obj or selected_subject_obj.has_monthly_exam) and (entry_type in ['monthly', 'both']) %}
-{% set sem_max = (selected_subject_obj.full_marks - 30) if (selected_subject_obj and selected_subject_obj.has_monthly_exam) else (selected_subject_obj.full_marks if selected_subject_obj else 100) %}
+{% set mon_max = selected_subject_obj.effective_monthly_marks if selected_subject_obj else 30 %}
+{% set sem_max = selected_subject_obj.effective_semester_marks if selected_subject_obj else 100 %}
 <div class="card shadow border-0 rounded-3">
     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-3">
         <div class="d-flex align-items-center flex-wrap gap-2">
@@ -102,7 +103,7 @@
                             <th width="14%">{{ _('Student ID') }}</th>
                             <th width="28%" class="text-start ps-4">{{ _('Student Name') }}</th>
                             {% if show_monthly %}
-                            <th width="18%" class="bg-info text-dark">{{ _('Monthly Mark') }} ({{ format_num(30) }})</th>
+                            <th width="18%" class="bg-info text-dark">{{ _('Monthly Mark') }} ({{ format_num(mon_max) }})</th>
                             {% endif %}
                             {% if entry_type in ['semester', 'both'] %}
                             <th width="18%" class="bg-success text-white">{{ _('Semester Mark') }} ({{ format_num(sem_max) }})</th>
@@ -120,7 +121,7 @@
                             
                             {% if show_monthly %}
                             <td class="bg-light">
-                                <input type="number" step="0.01" min="0" max="30" name="monthly_{{ student.id }}" class="form-control text-center mx-auto border-info fw-bold" style="width: 120px;" 
+                                <input type="number" step="0.01" min="0" max="{{ mon_max }}" name="monthly_{{ student.id }}" class="form-control text-center mx-auto border-info fw-bold" style="width: 120px;" 
                                        value="{{ student_marks[student.id].monthly_mark if student.id in student_marks else '' }}">
                             </td>
                             {% endif %}

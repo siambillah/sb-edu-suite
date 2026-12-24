@@ -606,10 +606,10 @@ def annual_tabulation_sheet():
 
 
 def compute_monthly_class_results(c_id, e_id, s_id=None, session_year=None):
-    """মান্থলি পরীক্ষার (৩০ নম্বর) ফলাফল ও পজিশন তৈরি করে।"""
+    """মান্থলি পরীক্ষার ডাইনামিক পূর্ণমান অনুযায়ী ফলাফল ও পজিশন তৈরি করে।"""
     students = _get_students_for_class(c_id, s_id=s_id, session_year=session_year, exam_id=e_id)
     subjects_list = Subject.query.filter_by(class_id=c_id, has_monthly_exam=True).all()
-    full_marks_total = len(subjects_list) * 30
+    full_marks_total = sum(s.effective_monthly_marks for s in subjects_list)
 
     st_ids = [s.id for s in students]
     marks_map = {}
@@ -835,7 +835,7 @@ def export_excel():
         results, subjects, full_marks_total = compute_monthly_class_results(c_id, e_id, s_id, session_year=session_year)
         header = ['Roll', 'Student ID', 'Student Name', 'Full Marks']
         for sub in subjects:
-            header.append(f"{sub.name} (30)")
+            header.append(f"{sub.name} ({sub.effective_monthly_marks})")
         header.extend(['Total Obtained', 'Position'])
 
         rows = [header]

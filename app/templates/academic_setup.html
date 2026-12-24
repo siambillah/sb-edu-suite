@@ -168,7 +168,7 @@
                             <td class="fw-bold">{{ format_num(sub.full_marks) }}</td>
                             <td>
                                 {% if sub.has_monthly_exam %}
-                                    <span class="badge bg-success"><i class="fas fa-check"></i> {{ _('Yes') }}</span>
+                                    <span class="badge bg-success"><i class="fas fa-check"></i> {{ _('Yes') }} ({{ format_num(sub.effective_monthly_marks) }})</span>
                                 {% else %}
                                     <span class="badge bg-danger"><i class="fas fa-times"></i> {{ _('No') }}</span>
                                 {% endif %}
@@ -192,9 +192,15 @@
                                                 <label class="form-label fw-bold">{{ _('Subject Name') }}</label>
                                                 <input type="text" name="name" class="form-control" value="{{ sub.name }}" required>
                                             </div>
-                                            <div class="mb-3">
-                                                <label class="form-label fw-bold">{{ _('Full Marks') }}</label>
-                                                <input type="number" name="full_marks" class="form-control" value="{{ sub.full_marks }}" required>
+                                            <div class="row g-2 mb-3">
+                                                <div class="col-6">
+                                                    <label class="form-label fw-bold">{{ _('Full Marks') }}</label>
+                                                    <input type="number" name="full_marks" min="1" class="form-control" value="{{ sub.full_marks }}" required>
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label fw-bold">{{ 'মাসিক পূর্ণমান' if current_lang == 'bn' else 'Monthly Full Marks' }}</label>
+                                                    <input type="number" name="monthly_full_marks" min="1" class="form-control" value="{{ sub.monthly_full_marks if sub.monthly_full_marks is not none else 30 }}">
+                                                </div>
                                             </div>
                                             <div class="form-check form-switch mb-3">
                                                 <input class="form-check-input" type="checkbox" name="has_monthly_exam" {% if sub.has_monthly_exam %}checked{% endif %}>
@@ -367,12 +373,16 @@
                             {% endfor %}
                         </div>
                     </div>
-                    <div class="row">
+                    <div class="row g-2">
                         <div class="col-6 mb-3">
                             <label class="form-label fw-bold">{{ _('Full Marks') }}</label>
-                            <input type="number" name="full_marks" class="form-control" value="100" required>
+                            <input type="number" name="full_marks" min="1" class="form-control" value="100" required>
                         </div>
-                        <div class="col-6 mb-3 d-flex align-items-end pb-2">
+                        <div class="col-6 mb-3">
+                            <label class="form-label fw-bold">{{ 'মাসিক পূর্ণমান' if current_lang == 'bn' else 'Monthly Full Marks' }}</label>
+                            <input type="number" name="monthly_full_marks" id="addMonthlyFullMarks" min="1" class="form-control" value="30">
+                        </div>
+                        <div class="col-12 mb-3">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" name="has_monthly_exam" id="hasMonthlyCheck" checked>
                                 <label class="form-check-label fw-bold" for="hasMonthlyCheck">{{ _('Has Monthly?') }}</label>

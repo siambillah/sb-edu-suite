@@ -181,9 +181,30 @@ class Subject(db.Model):
     class_id = db.Column(db.Integer, db.ForeignKey('class_level.id'), nullable=False)
 
     has_monthly_exam = db.Column(db.Boolean, default=True)
+    monthly_full_marks = db.Column(db.Integer, default=30, nullable=True)
     full_marks = db.Column(db.Integer, default=100)
 
     marks = db.relationship('Mark', backref='subject', lazy=True, cascade="all, delete")
+
+    @property
+    def effective_monthly_marks(self):
+        if not self.has_monthly_exam:
+            return 0
+        fm = int(self.full_marks or 100)
+        mfm = int(self.monthly_full_marks if self.monthly_full_marks is not None else 30)
+        if mfm < 1:
+            mfm = 30
+        if mfm > fm:
+            mfm = fm
+        return mfm
+
+    @property
+    def effective_semester_marks(self):
+        fm = int(self.full_marks or 100)
+        if not self.has_monthly_exam:
+            return fm
+        rem = fm - self.effective_monthly_marks
+        return rem if rem > 0 else fm
 
 
 # ৫. Student Table (শিক্ষার্থীর তথ্য)

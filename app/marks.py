@@ -111,13 +111,15 @@ def marks_entry():
 
                 import math
                 max_full = float(subject_obj.full_marks or 100) if subject_obj else 100.0
+                max_monthly = float(subject_obj.effective_monthly_marks) if subject_obj else 30.0
+                max_semester = float(subject_obj.effective_semester_marks) if subject_obj else max_full
                 if subject_obj and subject_obj.has_monthly_exam and entry_type in ['monthly', 'both']:
                     m_val = request.form.get(f'monthly_{student_id}')
                     if m_val is not None:
                         parsed_m = float(m_val) if m_val.strip() else 0.0
                         if not math.isfinite(parsed_m) or parsed_m < 0:
                             parsed_m = 0.0
-                        mark.monthly_mark = min(parsed_m, max_full)
+                        mark.monthly_mark = min(parsed_m, max_monthly)
                 elif subject_obj and not subject_obj.has_monthly_exam:
                     mark.monthly_mark = 0.0
 
@@ -127,7 +129,7 @@ def marks_entry():
                         parsed_s = float(s_val) if s_val.strip() else 0.0
                         if not math.isfinite(parsed_s) or parsed_s < 0:
                             parsed_s = 0.0
-                        mark.semester_mark = min(parsed_s, max_full)
+                        mark.semester_mark = min(parsed_s, max_semester)
 
                 is_absent = request.form.get(f'absent_{student_id}') == '1'
                 mark.is_absent = is_absent

@@ -118,7 +118,7 @@
                     </tr>
                     <tr>
                         {% for sub in subjects %}
-                        <th class="bg-light text-dark small">{{ format_num(30) }}</th>
+                        <th class="bg-light text-dark small">{{ format_num(sub.effective_monthly_marks) }}</th>
                         {% endfor %}
                         <th class="bg-light text-dark">{{ _('Total') }}</th>
                         <th class="bg-light text-dark">{{ _('Rank') }}</th>

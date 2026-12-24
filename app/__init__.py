@@ -235,6 +235,9 @@ def ensure_database_schema_for_engine(engine):
             ("show_as_popup", "BOOLEAN DEFAULT 0"),
             ("popup_expires_at", "VARCHAR(20)"),
         ],
+        "subject": [
+            ("monthly_full_marks", "INTEGER DEFAULT 30"),
+        ],
     }
 
     index_specs = [

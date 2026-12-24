@@ -123,8 +123,8 @@
                     <tr>
                         {% for sub in subjects %}
                             {% if sub.has_monthly_exam %}
-                            <th class="bg-light text-dark small">{{ format_num(30) }}</th>
-                            <th class="bg-light text-dark small">{{ format_num(70) }}</th>
+                            <th class="bg-light text-dark small">{{ format_num(sub.effective_monthly_marks) }}</th>
+                            <th class="bg-light text-dark small">{{ format_num(sub.effective_semester_marks) }}</th>
                             <th class="bg-light text-dark small">{{ _('GPA') }}</th>
                             {% else %}
                             <th class="bg-light text-dark small">{{ format_num(sub.full_marks) }}</th>
