@@ -424,6 +424,8 @@ class WebsiteNotice(db.Model):
     attachment = db.Column(db.String(255), nullable=True)
     is_pinned = db.Column(db.Boolean, default=False)
     is_published = db.Column(db.Boolean, default=True)
+    show_as_popup = db.Column(db.Boolean, default=False)
+    popup_expires_at = db.Column(db.String(20), nullable=True)
     published_at = db.Column(db.String(20), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 

@@ -231,6 +231,10 @@ def ensure_database_schema_for_engine(engine):
             ("enabled_modules", "TEXT"),
             ("feature_flags", "TEXT"),
         ],
+        "website_notice": [
+            ("show_as_popup", "BOOLEAN DEFAULT 0"),
+            ("popup_expires_at", "VARCHAR(20)"),
+        ],
     }
 
     index_specs = [

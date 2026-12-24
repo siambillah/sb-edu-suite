@@ -523,6 +523,89 @@
         {% endif %}
     </div>
 </section>
+
+{% if popup_notices %}
+<!-- Public Website Popup Notice Modal -->
+<div class="modal fade" id="sbPopupNoticeModal" tabindex="-1" aria-labelledby="sbPopupNoticeTitle" aria-hidden="true"
+     data-popup-key="{{ popup_notices|map(attribute='id')|join('-') }}">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-primary text-white border-0 py-3">
+                <h5 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2" id="sbPopupNoticeTitle">
+                    <i class="fas fa-bullhorn"></i>
+                    <span>{{ 'জরুরি নোটিশ ও ঘোষণা' if is_bn else 'Important Notice & Announcement' }}</span>
+                    {% if popup_notices|length > 1 %}
+                    <span class="badge bg-light text-primary rounded-pill ms-1" id="sbPopupCounter" style="font-size: 0.72rem;">1 / {{ popup_notices|length }}</span>
+                    {% endif %}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="sbPopupNoticeCarousel" class="carousel slide" data-bs-ride="false" data-bs-wrap="true">
+                    <div class="carousel-inner">
+                        {% for pn in popup_notices %}
+                        {% set pn_title = pn.title_bn if (is_bn and pn.title_bn) else pn.title %}
+                        {% set pn_att = (pn.attachment or '')|lower %}
+                        {% set pn_is_img = pn_att.endswith('.png') or pn_att.endswith('.jpg') or pn_att.endswith('.jpeg') or pn_att.endswith('.webp') or pn_att.endswith('.gif') %}
+                        <div class="carousel-item {{ 'active' if loop.first else '' }}">
+                            <div class="p-4">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    <span class="sb-badge-soft">{{ pn.category or ('সাধারণ' if is_bn else 'General') }}</span>
+                                    {% if pn.is_pinned %}<span class="badge bg-danger">{{ 'জরুরি' if is_bn else 'Pinned' }}</span>{% endif %}
+                                    {% if pn.published_at %}<span class="small text-muted ms-auto"><i class="far fa-calendar-alt me-1"></i>{{ format_num(pn.published_at) }}</span>{% endif %}
+                                </div>
+                                <h4 class="fw-bold text-dark mb-3">{{ pn_title }}</h4>
+                                {% if pn.attachment and pn_is_img %}
+                                <div class="text-center mb-3 bg-light rounded-3 p-2 border">
+                                    <img src="{{ media_url(pn.attachment) }}" alt="{{ pn_title }}" class="img-fluid rounded-2" style="max-height: 320px; object-fit: contain;">
+                                </div>
+                                {% endif %}
+                                {% if pn.content %}
+                                <div class="text-secondary lh-lg mb-3" style="white-space: pre-line; max-height: 220px; overflow-y: auto;">{{ pn.content }}</div>
+                                {% endif %}
+                                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                                    {% if cms_on %}
+                                    <a href="{{ url_for('website.notice_detail', id=pn.id) }}" class="btn btn-primary btn-sm rounded-pill px-3">
+                                        <i class="fas fa-arrow-right me-1"></i>{{ 'বিস্তারিত দেখুন' if is_bn else 'View Details' }}
+                                    </a>
+                                    {% endif %}
+                                    {% if pn.attachment and not pn_is_img %}
+                                    <a href="{{ media_url(pn.attachment) }}" target="_blank" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                                        <i class="fas fa-download me-1"></i>{{ 'সংযুক্তি ডাউনলোড' if is_bn else 'Download Attachment' }}
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-4">
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="sbPopupHideToday">
+                    <label class="form-check-label small text-muted" for="sbPopupHideToday">
+                        {{ 'আজ আর দেখাবেন না' if is_bn else "Don't show again today" }}
+                    </label>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    {% if popup_notices|length > 1 %}
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-target="#sbPopupNoticeCarousel" data-bs-slide="prev">
+                        <i class="fas fa-chevron-left me-1"></i>{{ 'আগেরটি' if is_bn else 'Prev' }}
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-target="#sbPopupNoticeCarousel" data-bs-slide="next">
+                        {{ 'পরেরটি' if is_bn else 'Next' }}<i class="fas fa-chevron-right ms-1"></i>
+                    </button>
+                    {% endif %}
+                    <button type="button" class="btn btn-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">
+                        {{ 'বন্ধ করুন' if is_bn else 'Close' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -536,6 +619,39 @@
             var paused = bar.classList.toggle('is-paused');
             icon.className = paused ? 'fas fa-play' : 'fas fa-pause';
         });
+    }
+
+    var modalEl = document.getElementById('sbPopupNoticeModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+        var today = new Date().toISOString().slice(0, 10);
+        var pkey = 'sb_popup_hide_' + location.host + '_' + (modalEl.getAttribute('data-popup-key') || 'default') + '_' + today;
+        var shouldHide = false;
+        try {
+            shouldHide = localStorage.getItem(pkey) === '1';
+        } catch (e) {}
+
+        var counterEl = document.getElementById('sbPopupCounter');
+        var carouselEl = document.getElementById('sbPopupNoticeCarousel');
+        if (carouselEl && counterEl) {
+            var totalSlides = carouselEl.querySelectorAll('.carousel-item').length;
+            carouselEl.addEventListener('slid.bs.carousel', function (ev) {
+                counterEl.textContent = (ev.to + 1) + ' / ' + totalSlides;
+            });
+        }
+
+        var hideChk = document.getElementById('sbPopupHideToday');
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            if (hideChk && hideChk.checked) {
+                try { localStorage.setItem(pkey, '1'); } catch (e) {}
+            }
+        });
+
+        if (!shouldHide) {
+            setTimeout(function () {
+                var m = new bootstrap.Modal(modalEl);
+                m.show();
+            }, 450);
+        }
     }
 })();
 </script>

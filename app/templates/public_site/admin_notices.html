@@ -57,7 +57,7 @@
                         <label class="form-label fw-semibold">Attachment (PDF/Image)</label>
                         <input type="file" name="attachment" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx">
                     </div>
-                    <div class="d-flex gap-3 mb-3">
+                    <div class="d-flex flex-wrap gap-3 mb-2">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="is_pinned" id="chkPinned">
                             <label class="form-check-label" for="chkPinned">Pin Top</label>
@@ -66,7 +66,28 @@
                             <input class="form-check-input" type="checkbox" name="is_published" id="chkPublished" checked>
                             <label class="form-check-label" for="chkPublished">Published</label>
                         </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="show_as_popup" id="chkPopup">
+                            <label class="form-check-label fw-semibold text-primary" for="chkPopup">
+                                <i class="fas fa-window-restore me-1"></i>{{ 'হোমপেজ পপআপ' if current_lang == 'bn' else 'Show as Popup' }}
+                            </label>
+                        </div>
                     </div>
+                    <div class="mb-3" id="popupExpiryWrap" style="display:none;">
+                        <label class="form-label small fw-semibold">{{ 'পপআপ মেয়াদের শেষ তারিখ (ঐচ্ছিক)' if current_lang == 'bn' else 'Popup Expiry Date (Optional)' }}</label>
+                        <input type="date" name="popup_expires_at" class="form-control form-control-sm">
+                    </div>
+                    <script>
+                    (function () {
+                        var chk = document.getElementById('chkPopup');
+                        var wrap = document.getElementById('popupExpiryWrap');
+                        if (chk && wrap) {
+                            chk.addEventListener('change', function () {
+                                wrap.style.display = chk.checked ? '' : 'none';
+                            });
+                        }
+                    })();
+                    </script>
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
                         <i class="fas fa-paper-plane me-1"></i> {{ _('Save') }}
                     </button>
@@ -94,6 +115,11 @@
                         <tr>
                             <td>
                                 {% if n.is_pinned %}<span class="badge bg-danger me-1">Pinned</span>{% endif %}
+                                {% if n.show_as_popup %}
+                                <span class="badge bg-primary me-1" title="{{ 'মেয়াদ: ' ~ n.popup_expires_at if n.popup_expires_at else 'Popup active' }}">
+                                    <i class="fas fa-window-restore me-1"></i>Popup{% if n.popup_expires_at %} ({{ format_num(n.popup_expires_at) }}){% endif %}
+                                </span>
+                                {% endif %}
                                 <a href="{{ url_for('website.notice_detail', id=n.id) }}" target="_blank" class="fw-semibold text-decoration-none">{{ n.title }}</a>
                             </td>
                             <td><span class="badge bg-light text-dark border">{{ n.category }}</span></td>
@@ -106,9 +132,16 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                <form method="POST" action="{{ url_for('website.delete_notice', id=n.id) }}" class="d-inline" onsubmit="return confirm('Delete this notice?');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
-                                </form>
+                                <div class="d-inline-flex gap-1">
+                                    <form method="POST" action="{{ url_for('website.toggle_notice_popup', id=n.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-primary' if n.show_as_popup else 'btn-outline-primary' }}" title="{{ 'পপআপ বন্ধ করুন' if n.show_as_popup else 'হোমপেজ পপআপ হিসেবে দেখান' }}">
+                                            <i class="fas fa-window-restore"></i>
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ url_for('website.delete_notice', id=n.id) }}" class="d-inline" onsubmit="return confirm('Delete this notice?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                         {% else %}

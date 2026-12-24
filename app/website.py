@@ -616,6 +616,20 @@ def build_public_site_home_context():
         .all()
     )
 
+    today_str = datetime.now().strftime('%Y-%m-%d')
+    popup_candidates = (
+        scope_model_query(WebsiteNotice.query, WebsiteNotice)
+        .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+        .filter(WebsiteNotice.show_as_popup == True)  # noqa: E712
+        .order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc())
+        .limit(5)
+        .all()
+    )
+    popup_notices = [
+        n for n in popup_candidates
+        if not n.popup_expires_at or str(n.popup_expires_at).strip() >= today_str
+    ]
+
     gallery_items = (
         scope_model_query(WebsiteGallery.query, WebsiteGallery)
         .order_by(WebsiteGallery.sort_order.asc(), WebsiteGallery.id.desc())
@@ -696,6 +710,7 @@ def build_public_site_home_context():
         'classes': classes,
         'exams': exams,
         'notices': notices,
+        'popup_notices': popup_notices,
         'gallery_items': gallery_items,
         'pages': pages,
         'leadership_staff': staff_teachers[:4],
@@ -1513,6 +1528,8 @@ def admin_notices():
             attachment=attachment_path,
             is_pinned=bool(request.form.get('is_pinned')),
             is_published=is_published,
+            show_as_popup=bool(request.form.get('show_as_popup')),
+            popup_expires_at=(request.form.get('popup_expires_at') or '').strip()[:20] or None,
             published_at=(request.form.get('published_at') or '').strip()[:20] or datetime.now().strftime('%Y-%m-%d'),
         )
         db.session.add(notice)
@@ -1527,6 +1544,27 @@ def admin_notices():
         .all()
     )
     return render_template('public_site/admin_notices.html', notices=notice_list)
+
+
+@website_bp.route('/admin/website/notices/<int:id>/toggle-popup', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def toggle_notice_popup(id):
+    notice = get_scoped_or_404(WebsiteNotice, id)
+    notice.show_as_popup = not bool(notice.show_as_popup)
+    db.session.commit()
+    log_activity(
+        'NOTICE_POPUP_TOGGLED',
+        'WebsiteNotice',
+        notice.id,
+        f"Popup={'on' if notice.show_as_popup else 'off'} for notice: {notice.title}",
+    )
+    flash(
+        _('Notice popup enabled!') if notice.show_as_popup else _('Notice popup disabled.'),
+        'success' if notice.show_as_popup else 'info',
+    )
+    return redirect(url_for('website.admin_notices'))
 
 
 @website_bp.route('/admin/website/notices/<int:id>/delete', methods=['POST'])
