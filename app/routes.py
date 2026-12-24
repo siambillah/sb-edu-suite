@@ -1,3 +1,4 @@
+import io
 import os
 import json
 from datetime import datetime
@@ -76,7 +77,7 @@ def enforce_license_and_setup_guard():
     allowed_eps = {
         'main.login', 'main.logout', 'main.setup_admin', 'main.public_home',
         'main.verify_marksheet', 'main.qr_code_svg',
-        'main.set_lang', 'main.pwa_manifest', 'main.pwa_sw',
+        'main.set_lang', 'main.pwa_manifest', 'main.pwa_icon', 'main.pwa_sw',
         'operations.license_page', 'operations.setup_wizard',
         'serve_writable_uploads',
         'website.notices', 'website.notice_detail', 'website.teachers',
@@ -130,8 +131,114 @@ def set_lang(lang):
 
 @main.route('/manifest.json', methods=['GET'])
 def pwa_manifest():
-    static_dir = os.path.join(get_bundle_root(), 'app', 'static')
-    return send_from_directory(static_dir, 'manifest.json', mimetype='application/manifest+json')
+    """Dynamic per-tenant PWA manifest using the active institution's own name, logo, and theme color."""
+    import hashlib
+    from app.services.i18n import get_current_lang
+
+    setting = get_tenant_setting()
+    tenant = getattr(g, 'current_tenant', None)
+    lang = get_current_lang()
+
+    name_en = (getattr(setting, 'school_name', None) or '').strip() if setting else ''
+    name_bn = (getattr(setting, 'school_name_bn', None) or '').strip() if setting else ''
+    tenant_name = (getattr(tenant, 'name', None) or '').strip() if tenant else ''
+
+    app_name = (name_bn if (lang == 'bn' and name_bn) else (name_en or name_bn or tenant_name or 'SB EduSuite'))
+    short_name = app_name[:24].strip() if len(app_name) > 24 else app_name
+    tagline = (getattr(setting, 'website_tagline', None) or '').strip() if setting else ''
+    description = tagline or f"{app_name} — Official School Portal & Management App"
+
+    preset_colors = {
+        'slate_blue': '#1d4ed8',
+        'madrasa_emerald': '#047857',
+        'warm_indigo': '#4338ca',
+        'minimal_charcoal': '#0f172a',
+    }
+    preset = (getattr(setting, 'ui_theme_preset', None) or 'slate_blue').strip() if setting else 'slate_blue'
+    theme_color = preset_colors.get(preset, '#1d4ed8')
+
+    logo_rel = (getattr(setting, 'school_logo', None) or '').strip() if setting else ''
+    slug_part = (getattr(tenant, 'slug', None) or 'default').strip() if tenant else 'default'
+    ver_hash = hashlib.md5(f"{slug_part}:{logo_rel}:{app_name}".encode('utf-8')).hexdigest()[:10]
+
+    manifest_data = {
+        'name': app_name,
+        'short_name': short_name,
+        'description': description,
+        'start_url': '/',
+        'scope': '/',
+        'display': 'standalone',
+        'orientation': 'portrait-primary',
+        'background_color': '#ffffff',
+        'theme_color': theme_color,
+        'icons': [
+            {
+                'src': f"/pwa-icon/192.png?v={ver_hash}",
+                'sizes': '192x192',
+                'type': 'image/png',
+                'purpose': 'any maskable',
+            },
+            {
+                'src': f"/pwa-icon/512.png?v={ver_hash}",
+                'sizes': '512x512',
+                'type': 'image/png',
+                'purpose': 'any maskable',
+            },
+        ],
+    }
+    resp = jsonify(manifest_data)
+    resp.mimetype = 'application/manifest+json'
+    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return resp
+
+
+@main.route('/pwa-icon/<int:size>.png', methods=['GET'])
+def pwa_icon(size):
+    """Serves a square PNG app icon generated from the active institution's uploaded school_logo."""
+    allowed_sizes = (72, 96, 128, 144, 152, 180, 192, 384, 512)
+    target_size = min(allowed_sizes, key=lambda s: abs(s - size))
+
+    setting = get_tenant_setting()
+    logo_rel = (getattr(setting, 'school_logo', None) or '').strip() if setting else ''
+    logo_path = None
+
+    if logo_rel:
+        clean_rel = logo_rel.lstrip('/')
+        if clean_rel.startswith('uploads/'):
+            fname = clean_rel[len('uploads/'):]
+            cand = os.path.join(get_uploads_dir(), fname)
+            if os.path.isfile(cand):
+                logo_path = cand
+        if not logo_path:
+            cand2 = os.path.join(get_bundle_root(), 'app', 'static', clean_rel)
+            if os.path.isfile(cand2):
+                logo_path = cand2
+
+    if logo_path:
+        try:
+            from PIL import Image
+            with Image.open(logo_path) as raw_img:
+                img = raw_img.convert('RGBA')
+                canvas = Image.new('RGBA', (target_size, target_size), (255, 255, 255, 255))
+                pad = max(8, int(target_size * 0.12))
+                max_dim = target_size - (pad * 2)
+                img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+                x_off = (target_size - img.width) // 2
+                y_off = (target_size - img.height) // 2
+                canvas.paste(img, (x_off, y_off), img)
+                out = io.BytesIO()
+                canvas.convert('RGB').save(out, format='PNG', optimize=True)
+                resp = Response(out.getvalue(), mimetype='image/png')
+                resp.headers['Cache-Control'] = 'public, max-age=3600'
+                return resp
+        except Exception:
+            pass
+
+    static_img_dir = os.path.join(get_bundle_root(), 'app', 'static', 'img')
+    fallback_name = 'pwa-512.png' if target_size >= 256 else 'pwa-192.png'
+    resp = send_from_directory(static_img_dir, fallback_name, mimetype='image/png')
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
 
 
 @main.route('/sw.js', methods=['GET'])

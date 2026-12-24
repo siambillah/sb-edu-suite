@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ _('Parent Portal') }} - {{ display_school_name or (setting.school_name if setting and setting.school_name else 'SB EduSuite') }}</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="{{ display_school_name or (setting.school_name if setting and setting.school_name else 'SB EduSuite') }}">
+    <link rel="icon" type="image/png" href="/pwa-icon/192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/pwa-icon/180.png">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#ffffff">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">

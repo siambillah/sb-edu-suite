@@ -408,16 +408,32 @@ def invalidate_module_cache():
             delattr(g, attr)
 
 
+def is_dev_all_modules_enabled() -> bool:
+    """
+    Active-development global rollout switch.
+    Defaults to True while the project is in active development so all updates and
+    modules work across every tenant and branch. Set SB_DEV_ALL_MODULES=0 when
+    enforcing per-tenant / per-branch rollout control from Superadmin.
+    """
+    raw = (os.environ.get('SB_DEV_ALL_MODULES', '1') or '1').strip().lower()
+    return raw not in ('0', 'false', 'no', 'off')
+
+
 def get_effective_modules(tenant=None, license_info=None) -> set[str]:
     """
     Resolves the effective set of enabled module keys for the active/specified tenant
     and RSA license payload.
+    - During active development (SB_DEV_ALL_MODULES=1, default) when no explicit
+      tenant/license override is passed: all 9 modules are enabled globally.
     - If both tenant.enabled_modules and license['modules'] are None: all 9 modules enabled.
     - If one is set: that set | {'core'}.
     - If both are set: (tenant_set & license_set) | {'core'}.
     Caches result per request on g._effective_modules_cache so repeated template/route
     checks incur zero extra SQL queries.
     """
+    if tenant is None and license_info is None and is_dev_all_modules_enabled():
+        return set(ALL_MODULE_KEYS)
+
     use_cache = (tenant is None and license_info is None and has_app_context())
     if use_cache and has_request_context():
         cache = getattr(g, '_effective_modules_cache', None)

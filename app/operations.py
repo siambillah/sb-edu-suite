@@ -542,13 +542,25 @@ def fees_dashboard():
         ClassFeeStructure,
     ).all()
     fee_structures_by_class = {fs.class_id: fs for fs in fee_structs}
-    # Fallback to latest session structure if current session has none for a class
+    # Fallback to tenant-wide structure for same session, then latest session structure if current branch/session has none
     for c in classes:
         if c.id not in fee_structures_by_class:
             fallback_fs = scope_model_query(
-                ClassFeeStructure.query.filter_by(class_id=c.id),
+                ClassFeeStructure.query.filter_by(class_id=c.id, session_year=fee_session),
                 ClassFeeStructure,
+                include_branch=False,
             ).order_by(ClassFeeStructure.id.desc()).first()
+            if not fallback_fs:
+                fallback_fs = scope_model_query(
+                    ClassFeeStructure.query.filter_by(class_id=c.id),
+                    ClassFeeStructure,
+                ).order_by(ClassFeeStructure.id.desc()).first()
+            if not fallback_fs:
+                fallback_fs = scope_model_query(
+                    ClassFeeStructure.query.filter_by(class_id=c.id),
+                    ClassFeeStructure,
+                    include_branch=False,
+                ).order_by(ClassFeeStructure.id.desc()).first()
             if fallback_fs:
                 fee_structures_by_class[c.id] = fallback_fs
 

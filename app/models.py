@@ -953,18 +953,32 @@ def calculate_student_due_summary(student, payments=None):
         }
 
     if payments is None:
-        payments = FeePayment.query.filter_by(student_id=student.id).all()
+        fp_q = FeePayment.query.filter_by(student_id=student.id)
+        if getattr(student, 'tenant_id', None) is not None:
+            fp_q = fp_q.filter((FeePayment.tenant_id == student.tenant_id) | (FeePayment.tenant_id.is_(None)))
+        payments = fp_q.all()
 
     sess_year = str(student.session_year or datetime.now().year).strip()
     fs = None
     if student.class_id:
-        fs = ClassFeeStructure.query.filter_by(
-            class_id=student.class_id, session_year=sess_year
-        ).first()
+        st_tid = getattr(student, 'tenant_id', None)
+        st_bid = getattr(student, 'branch_id', None)
+
+        def _base_fs_q():
+            q = ClassFeeStructure.query.filter_by(class_id=student.class_id)
+            if st_tid is not None:
+                q = q.filter((ClassFeeStructure.tenant_id == st_tid) | (ClassFeeStructure.tenant_id.is_(None)))
+            return q
+
+        # Prefer branch-specific structure for this session, then tenant-wide structure for this session
+        if st_bid is not None:
+            fs = _base_fs_q().filter_by(session_year=sess_year, branch_id=st_bid).first()
         if not fs:
-            fs = ClassFeeStructure.query.filter_by(
-                class_id=student.class_id
-            ).order_by(ClassFeeStructure.id.desc()).first()
+            fs = _base_fs_q().filter_by(session_year=sess_year).order_by(ClassFeeStructure.id.desc()).first()
+        if not fs and st_bid is not None:
+            fs = _base_fs_q().filter_by(branch_id=st_bid).order_by(ClassFeeStructure.id.desc()).first()
+        if not fs:
+            fs = _base_fs_q().order_by(ClassFeeStructure.id.desc()).first()
 
     total_paid = 0.0
     total_discount = 0.0

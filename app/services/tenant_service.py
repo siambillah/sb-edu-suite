@@ -500,6 +500,7 @@ def resolve_tenant_and_branch():
             'main.logout',
             'main.set_lang',
             'main.pwa_manifest',
+            'main.pwa_icon',
             'main.pwa_sw',
             'serve_writable_uploads',
         }

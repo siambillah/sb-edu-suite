@@ -266,11 +266,41 @@ def ensure_database_schema_for_engine(engine):
 
 
 def ensure_database_schema(app):
-    """নতুন টেবিল, কলাম এবং ইনডেক্স নিরাপদে প্রাইমারি ডাটাবেজে যুক্ত করে (বিদ্যমান ডাটা অক্ষুণ্ণ রেখে)।"""
+    """নতুন টেবিল, কলাম এবং ইনডেক্স নিরাপদে প্রাইমারি এবং সব বিদ্যমান টেন্যান্ট ডাটাবেজে যুক্ত করে।"""
     with app.app_context():
         ensure_database_schema_for_engine(db.engine)
-        from app.services.tenant_service import ensure_default_tenant_and_branch
+        from app.services.tenant_service import ensure_default_tenant_and_branch, get_tenant_engine
+        from app.models import SchoolTenant
+        from app.paths import get_data_dir, tenant_db_exists
+
         ensure_default_tenant_and_branch()
+
+        # Sync schema across all existing isolated tenant databases immediately on startup
+        synced_slugs = set()
+        try:
+            tenants = SchoolTenant.query.filter(SchoolTenant.slug != 'default').all()
+            for t in tenants:
+                if t.slug and tenant_db_exists(t.slug):
+                    get_tenant_engine(app, t.slug)
+                    synced_slugs.add(t.slug)
+        except Exception:
+            pass
+
+        # Also scan tenants/ directory on disk in case any tenant DB exists outside current query
+        try:
+            tenants_root = os.path.join(get_data_dir(), 'tenants')
+            if os.path.isdir(tenants_root):
+                for entry in os.listdir(tenants_root):
+                    if entry in synced_slugs or entry == 'default':
+                        continue
+                    db_file = os.path.join(tenants_root, entry, 'school_data.db')
+                    if os.path.isfile(db_file):
+                        try:
+                            get_tenant_engine(app, entry)
+                        except Exception:
+                            pass
+        except Exception:
+            pass
 
 
 def _load_root_dotenv(bundle_root: str):

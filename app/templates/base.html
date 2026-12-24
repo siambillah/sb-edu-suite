@@ -4,7 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
-    <title>{% block title %}SB EduSuite{% endblock %}</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="{{ display_school_name or 'SB EduSuite' }}">
+    <title>{% block title %}{{ display_school_name or 'SB EduSuite' }}{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('main.pwa_icon', size=192) }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('main.pwa_icon', size=180) }}">
     <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}">
     <!-- 100% Offline Local Vendor Assets (Bootstrap 5 + FontAwesome 6 + Minimalist Light Theme) -->
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">

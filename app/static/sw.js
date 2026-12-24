@@ -1,12 +1,8 @@
-const CACHE_NAME = 'sb-school-pwa-v1';
+const CACHE_NAME = 'sb-school-pwa-v2';
 const PRECACHE_URLS = [
-  '/manifest.json',
-  '/static/css/modern_theme.css',
   '/static/vendor/bootstrap/css/bootstrap.min.css',
   '/static/vendor/bootstrap/js/bootstrap.bundle.min.js',
-  '/static/vendor/fontawesome/css/all.min.css',
-  '/static/img/pwa-192.png',
-  '/static/img/pwa-512.png'
+  '/static/vendor/fontawesome/css/all.min.css'
 ];
 
 self.addEventListener('install', (event) => {
@@ -46,8 +42,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache-first with background network refresh fallback
-  if (url.pathname.startsWith('/static/') || url.pathname === '/manifest.json') {
+  // Dynamic tenant manifest, dynamic tenant PWA icons, and app CSS: always network-first
+  if (
+    url.pathname === '/manifest.json' ||
+    url.pathname.startsWith('/pwa-icon/') ||
+    url.pathname.startsWith('/static/css/')
+  ) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || new Response('', { status: 504, statusText: 'Offline' })))
+    );
+    return;
+  }
+
+  // Vendor/static assets: cache-first with network fallback
+  if (url.pathname.startsWith('/static/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) {
