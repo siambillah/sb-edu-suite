@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Marks Entry Form{% endblock %}
+{% block title %}{{ _('Marks Entry Form') }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom">
-    <h1 class="h2 text-primary"><i class="fas fa-edit me-2"></i>Marks Entry Form</h1>
+    <h1 class="h2 text-primary"><i class="fas fa-edit me-2"></i>{{ _('Marks Entry Form') }}</h1>
     {% if is_restricted_teacher %}
-    <span class="badge bg-info text-dark fs-6"><i class="fas fa-user-check me-1"></i> Teacher Subject Filter Active</span>
+    <span class="badge bg-info text-dark fs-6"><i class="fas fa-user-check me-1"></i> {{ _('Teacher Subject Filter Active') }}</span>
     {% endif %}
 </div>
 
@@ -14,53 +14,53 @@
     <div class="card-body bg-light">
         <form method="GET" action="{{ url_for('marks.marks_entry') }}" class="row g-3 align-items-end">
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">Class <span class="text-danger">*</span></label>
+                <label class="form-label fw-bold text-secondary">{{ _('Class') }} <span class="text-danger">*</span></label>
                 <select name="class_id" id="classSelect" class="form-select border-primary" onchange="filterDropdowns()" required>
-                    <option value="">Select Class...</option>
+                    <option value="">{{ _('Select Class...') }}</option>
                     {% for c in classes %}
                         <option value="{{ c.id }}" {% if selected_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">Section (Opt)</label>
+                <label class="form-label fw-bold text-secondary">{{ _('Section (Opt)') }}</label>
                 <select name="section_id" id="sectionSelect" class="form-select border-primary">
-                    <option value="">All/No Section</option>
+                    <option value="">{{ _('All/No Section') }}</option>
                     {% for s in sections %}
                         <option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-bold text-secondary">Subject <span class="text-danger">*</span></label>
+                <label class="form-label fw-bold text-secondary">{{ _('Subject') }} <span class="text-danger">*</span></label>
                 <select name="subject_id" id="subjectSelect" class="form-select border-primary" required>
-                    <option value="">Select Subject...</option>
+                    <option value="">{{ _('Select Subject...') }}</option>
                     {% for sub in subjects %}
                         <option value="{{ sub.id }}" data-class="{{ sub.class_id }}" {% if selected_subject|string == sub.id|string %}selected{% endif %}>
-                            {{ sub.name }} (Full: {{ sub.full_marks }}{% if not sub.has_monthly_exam %}, No Monthly{% endif %})
+                            {{ sub.name }} ({{ _('Full') }}: {{ format_num(sub.full_marks) }}{% if not sub.has_monthly_exam %}, {{ _('No Monthly') }}{% endif %})
                         </option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">Exam <span class="text-danger">*</span></label>
+                <label class="form-label fw-bold text-secondary">{{ _('Exam') }} <span class="text-danger">*</span></label>
                 <select name="exam_id" class="form-select border-primary" required>
-                    <option value="">Select Exam...</option>
+                    <option value="">{{ _('Select Exam...') }}</option>
                     {% for e in exams %}
-                        <option value="{{ e.id }}" {% if selected_exam|string == e.id|string %}selected{% endif %}>{{ e.name }} ({{ e.year }})</option>
+                        <option value="{{ e.id }}" {% if selected_exam|string == e.id|string %}selected{% endif %}>{{ e.name }} ({{ format_num(e.year) }})</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-success">Entry Type <span class="text-danger">*</span></label>
+                <label class="form-label fw-bold text-success">{{ _('Entry Type') }} <span class="text-danger">*</span></label>
                 <select name="entry_type" class="form-select border-success text-success fw-bold" required>
-                    <option value="both" {% if entry_type == 'both' %}selected{% endif %}>Both Marks</option>
-                    <option value="monthly" {% if entry_type == 'monthly' %}selected{% endif %}>Monthly Only</option>
-                    <option value="semester" {% if entry_type == 'semester' %}selected{% endif %}>Semester Only</option>
+                    <option value="both" {% if entry_type == 'both' %}selected{% endif %}>{{ _('Both Marks') }}</option>
+                    <option value="monthly" {% if entry_type == 'monthly' %}selected{% endif %}>{{ _('Monthly Only') }}</option>
+                    <option value="semester" {% if entry_type == 'semester' %}selected{% endif %}>{{ _('Semester Only') }}</option>
                 </select>
             </div>
             <div class="col-md-1 text-end">
-                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">Load</button>
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">{{ _('Load') }}</button>
             </div>
         </form>
     </div>
@@ -73,15 +73,15 @@
 <div class="card shadow border-0 rounded-3">
     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-3">
         <div class="d-flex align-items-center flex-wrap gap-2">
-            <h5 class="mb-0 me-2"><i class="fas fa-list-ol me-2"></i> Entering Marks for {{ students|length }} Students</h5>
+            <h5 class="mb-0 me-2"><i class="fas fa-list-ol me-2"></i> {{ _('Entering Marks for') }} {{ format_num(students|length) }} {{ _('Students') }}</h5>
             {% if selected_subject_obj %}
-                <span class="badge bg-warning text-dark fs-6">{{ selected_subject_obj.name }} (Full Marks: {{ selected_subject_obj.full_marks }})</span>
+                <span class="badge bg-warning text-dark fs-6">{{ selected_subject_obj.name }} ({{ _('Full Marks') }}: {{ format_num(selected_subject_obj.full_marks) }})</span>
             {% endif %}
-            <span class="badge bg-light text-primary fs-6">{{ 'Monthly & Semester' if show_monthly and entry_type == 'both' else ('Monthly Only' if show_monthly else 'Semester Only') }}</span>
+            <span class="badge bg-light text-primary fs-6">{{ _('Monthly & Semester') if show_monthly and entry_type == 'both' else (_('Monthly Only') if show_monthly else _('Semester Only')) }}</span>
         </div>
         <!-- EXCEL UPLOAD BUTTON -->
         <button class="btn btn-sm btn-success fw-bold border-white" data-bs-toggle="modal" data-bs-target="#uploadMarksModal">
-            <i class="fas fa-file-excel me-1"></i> Upload Excel
+            <i class="fas fa-file-excel me-1"></i> {{ _('Upload Excel') }}
         </button>
     </div>
     <div class="card-body p-0">
@@ -98,23 +98,23 @@
                 <table class="table table-hover table-bordered table-striped mb-0 align-middle text-center">
                     <thead class="table-dark">
                         <tr>
-                            <th width="8%">Roll</th>
-                            <th width="14%">Student ID</th>
-                            <th width="28%" class="text-start ps-4">Student Name</th>
+                            <th width="8%">{{ _('Roll') }}</th>
+                            <th width="14%">{{ _('Student ID') }}</th>
+                            <th width="28%" class="text-start ps-4">{{ _('Student Name') }}</th>
                             {% if show_monthly %}
-                            <th width="18%" class="bg-info text-dark">Monthly Mark (30)</th>
+                            <th width="18%" class="bg-info text-dark">{{ _('Monthly Mark') }} ({{ format_num(30) }})</th>
                             {% endif %}
                             {% if entry_type in ['semester', 'both'] %}
-                            <th width="18%" class="bg-success text-white">Semester Mark ({{ sem_max }})</th>
+                            <th width="18%" class="bg-success text-white">{{ _('Semester Mark') }} ({{ format_num(sem_max) }})</th>
                             {% endif %}
-                            <th width="12%">Is Absent?</th>
+                            <th width="12%">{{ _('Is Absent?') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for student in students %}
                         <input type="hidden" name="student_ids" value="{{ student.id }}">
                         <tr>
-                            <td class="fw-bold fs-5 text-primary">{{ student.roll_number }}</td>
+                            <td class="fw-bold fs-5 text-primary">{{ format_num(student.roll_number) }}</td>
                             <td><span class="badge bg-dark font-monospace">{{ student.student_uid or '-' }}</span></td>
                             <td class="text-start ps-4 fw-semibold">{{ student.name_en }}</td>
                             
@@ -144,7 +144,7 @@
                 </table>
             </div>
             <div class="card-footer bg-white text-end py-3">
-                <button type="submit" class="btn btn-lg btn-success px-5 fw-bold shadow-sm"><i class="fas fa-save me-2"></i> Save & Update Marks</button>
+                <button type="submit" class="btn btn-lg btn-success px-5 fw-bold shadow-sm"><i class="fas fa-save me-2"></i> {{ _('Save & Update Marks') }}</button>
             </div>
         </form>
     </div>
@@ -156,16 +156,16 @@
         <div class="modal-content">
             <form action="{{ url_for('marks.import_marks') }}" method="POST" enctype="multipart/form-data">
                 <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title"><i class="fas fa-upload me-2"></i>Upload Marks via Excel</h5>
+                    <h5 class="modal-title"><i class="fas fa-upload me-2"></i>{{ _('Upload Marks via Excel') }}</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-muted small mb-2"><strong>Excel Format Setup (Row 1 can be header):</strong></p>
+                    <p class="text-muted small mb-2"><strong>{{ _('Excel Format Setup (Row 1 can be header):') }}</strong></p>
                     <ul class="text-primary small mb-3">
-                        <li><strong>Column A:</strong> Roll Number (e.g. 01) OR Student ID (e.g. 20251001)</li>
-                        <li><strong>Column B:</strong> Monthly Mark (Leave empty if none)</li>
-                        <li><strong>Column C:</strong> Semester Mark (Leave empty if none)</li>
-                        <li><strong>Column D:</strong> Absent? (Type <b>1</b> or <b>Yes</b> if absent, else empty)</li>
+                        <li><strong>{{ _('Column A:') }}</strong> {{ _('Roll Number (e.g. 01) OR Student ID (e.g. 20251001)') }}</li>
+                        <li><strong>{{ _('Column B:') }}</strong> {{ _('Monthly Mark (Leave empty if none)') }}</li>
+                        <li><strong>{{ _('Column C:') }}</strong> {{ _('Semester Mark (Leave empty if none)') }}</li>
+                        <li><strong>{{ _('Column D:') }}</strong> {{ _('Absent? (Type 1 or Yes if absent, else empty)') }}</li>
                     </ul>
                     
                     <input type="hidden" name="class_id" value="{{ selected_class }}">
@@ -175,11 +175,11 @@
                     
                     <input type="file" class="form-control mb-3" name="excel_file" accept=".xlsx" required>
                     <a href="{{ url_for('operations.download_sample_excel', kind='marks') }}" class="btn btn-sm btn-outline-success fw-semibold">
-                        <i class="fas fa-download me-1"></i> Download Sample Marks Excel (.xlsx)
+                        <i class="fas fa-download me-1"></i> {{ _('Download Sample Marks Excel (.xlsx)') }}
                     </a>
                 </div>
                 <div class="modal-footer bg-light">
-                    <button type="submit" class="btn btn-success fw-bold"><i class="fas fa-check me-2"></i> Import Marks</button>
+                    <button type="submit" class="btn btn-success fw-bold"><i class="fas fa-check me-2"></i> {{ _('Import Marks') }}</button>
                 </div>
             </form>
         </div>
@@ -188,7 +188,7 @@
 {% elif selected_class %}
 <div class="alert alert-warning text-center fw-bold mt-4 shadow-sm py-4">
     <i class="fas fa-exclamation-triangle fa-2x mb-2 d-block text-warning"></i> 
-    No students found for this class/section combination.
+    {{ _('No students found for this class/section combination.') }}
 </div>
 {% endif %}
 
@@ -204,7 +204,7 @@
             id: "{{ sub.id }}",
             classId: "{{ sub.class_id }}",
             name: {{ sub.name|tojson }},
-            label: {{ (sub.name ~ ' (Full: ' ~ sub.full_marks ~ (', No Monthly' if not sub.has_monthly_exam else '') ~ ')')|tojson }}
+            label: {{ (sub.name ~ ' (' ~ _('Full') ~ ': ' ~ format_num(sub.full_marks) ~ ((', ' ~ _('No Monthly')) if not sub.has_monthly_exam else '') ~ ')')|tojson }}
         },
         {% endfor %}
     ];
@@ -220,7 +220,7 @@
         const prevSub = isInit ? initialSubjectVal : subjectSelect.value;
 
         // Rebuild sections for selected class
-        sectionSelect.innerHTML = '<option value="">All/No Section</option>';
+        sectionSelect.innerHTML = '<option value="">{{ _("All/No Section") }}</option>';
         if (classId) {
             const seenSec = new Set();
             ALL_SECTIONS.forEach(s => {
@@ -237,8 +237,8 @@
 
         // Rebuild subjects strictly for selected class (zero duplicates)
         subjectSelect.innerHTML = classId
-            ? '<option value="">Select Subject...</option>'
-            : '<option value="">প্রথমে ক্লাস সিলেক্ট করুন (Select Class First)</option>';
+            ? '<option value="">{{ _("Select Subject...") }}</option>'
+            : '<option value="">{{ _("Select Class First") }}</option>';
         if (classId) {
             const seenSub = new Set();
             ALL_SUBJECTS.forEach(sub => {

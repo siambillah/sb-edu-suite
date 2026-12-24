@@ -1,23 +1,23 @@
 {% extends 'base.html' %}
-{% block title %}প্রশ্নপত্র ফ্রেম বিল্ডার - SB EduSuite{% endblock %}
+{% block title %}{{ _('Question Paper Builder') }} - SB EduSuite{% endblock %}
 
 {% block content %}
 <div class="container-fluid py-3">
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-            <h4 class="fw-bold mb-1">প্রশ্নপত্র ফ্রেম বিল্ডার (Question Paper Builder)</h4>
-            <p class="text-muted small mb-0">মোবাইল বা কম্পিউটার থেকে বাংলা, আরবি (RTL) ও ইংরেজি প্রশ্নপত্র তৈরি করুন — রেডি ফ্রেম বেছে নিয়ে শুধু প্রশ্ন লিখুন।</p>
+            <h4 class="fw-bold mb-1">{{ _('Question Paper Frame Builder') }}</h4>
+            <p class="text-muted small mb-0">{{ _('Create Bangla, Arabic (RTL), and English question papers from mobile or desktop — pick a starter frame and type your questions.') }}</p>
         </div>
         <a href="{{ url_for('questions.create_paper', frame='standard_bn') }}" class="btn btn-primary btn-sm px-3">
-            <i class="fas fa-plus me-1"></i> নতুন প্রশ্নপত্র তৈরি করুন
+            <i class="fas fa-plus me-1"></i> {{ _('Create New Question Paper') }}
         </a>
     </div>
 
     <!-- 1-Click Starter Frames -->
     <div class="mb-4">
         <div class="small fw-semibold text-muted text-uppercase mb-2" style="letter-spacing: 0.05em;">
-            ১-ক্লিকে রেডি ফ্রেম বেছে নিন (Starter Frames)
+            {{ _('1-Click Starter Frames') }}
         </div>
         <div class="row g-3">
             {% for key, frame in starter_frames.items() %}
@@ -29,10 +29,10 @@
                                 <i class="fas {{ frame.icon }}"></i>
                             </div>
                             <span class="sb-badge-neutral" style="font-size: 0.68rem;">
-                                {% if frame.language_mode == 'ar' %}আরবি RTL
-                                {% elif frame.language_mode == 'mixed' %}বাংলা + আরবি
+                                {% if frame.language_mode == 'ar' %}{{ _('Arabic RTL') }}
+                                {% elif frame.language_mode == 'mixed' %}{{ _('Bangla + Arabic') }}
                                 {% elif frame.language_mode == 'en' %}English
-                                {% else %}বাংলা{% endif %}
+                                {% else %}{{ _('Bangla') }}{% endif %}
                             </span>
                         </div>
                         <div class="fw-bold text-dark mb-1" style="font-size: 0.92rem;">{{ frame.name }}</div>
@@ -49,21 +49,21 @@
         <div class="card-body py-2 px-3">
             <form method="GET" class="row g-2 align-items-center">
                 <div class="col-md-5">
-                    <input type="text" name="q" value="{{ q_search }}" class="form-control form-control-sm" placeholder="শিরোনাম, বিষয়, শ্রেণি বা পরীক্ষার নাম দিয়ে খুঁজুন...">
+                    <input type="text" name="q" value="{{ q_search }}" class="form-control form-control-sm" placeholder="{{ _('Search by title, subject, class, or exam name...') }}">
                 </div>
                 <div class="col-md-3">
                     <select name="lang" class="form-select form-select-sm">
-                        <option value="">সব ভাষা</option>
-                        <option value="bn" {% if q_lang == 'bn' %}selected{% endif %}>বাংলা</option>
-                        <option value="ar" {% if q_lang == 'ar' %}selected{% endif %}>আরবি (RTL)</option>
-                        <option value="mixed" {% if q_lang == 'mixed' %}selected{% endif %}>মিশ্র (বাংলা + আরবি)</option>
+                        <option value="">{{ _('All Languages') }}</option>
+                        <option value="bn" {% if q_lang == 'bn' %}selected{% endif %}>{{ _('Bangla') }}</option>
+                        <option value="ar" {% if q_lang == 'ar' %}selected{% endif %}>{{ _('Arabic (RTL)') }}</option>
+                        <option value="mixed" {% if q_lang == 'mixed' %}selected{% endif %}>{{ _('Mixed (Bangla + Arabic)') }}</option>
                         <option value="en" {% if q_lang == 'en' %}selected{% endif %}>English</option>
                     </select>
                 </div>
                 <div class="col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-sm btn-primary px-3"><i class="fas fa-search me-1"></i> খুঁজুন</button>
+                    <button type="submit" class="btn btn-sm btn-primary px-3"><i class="fas fa-search me-1"></i> {{ _('Search') }}</button>
                     {% if q_search or q_lang %}
-                    <a href="{{ url_for('questions.list_papers') }}" class="btn btn-sm btn-outline-secondary">রিসেট</a>
+                    <a href="{{ url_for('questions.list_papers') }}" class="btn btn-sm btn-outline-secondary">{{ _('Reset') }}</a>
                     {% endif %}
                 </div>
             </form>
@@ -73,18 +73,18 @@
     <!-- Saved Question Papers -->
     <div class="card">
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h6 class="fw-bold mb-0">সংরক্ষিত প্রশ্নপত্রসমূহ ({{ format_num(papers|length) }})</h6>
+            <h6 class="fw-bold mb-0">{{ _('Saved Question Papers') }} ({{ format_num(papers|length) }})</h6>
         </div>
         {% if papers %}
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>শিরোনাম ও বিষয়</th>
-                        <th>শ্রেণি ও পরীক্ষা</th>
-                        <th>ভাষা ও ফরম্যাট</th>
-                        <th>পূর্ণমান / সময়</th>
-                        <th class="text-end">অ্যাকশন</th>
+                        <th>{{ _('Title & Subject') }}</th>
+                        <th>{{ _('Class & Exam') }}</th>
+                        <th>{{ _('Language & Format') }}</th>
+                        <th>{{ _('Full Marks / Duration') }}</th>
+                        <th class="text-end">{{ _('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -100,34 +100,34 @@
                         </td>
                         <td>
                             <span class="sb-badge-soft">
-                                {% if p.language_mode == 'ar' %}আরবি RTL
-                                {% elif p.language_mode == 'mixed' %}বাংলা + আরবি
+                                {% if p.language_mode == 'ar' %}{{ _('Arabic RTL') }}
+                                {% elif p.language_mode == 'mixed' %}{{ _('Bangla + Arabic') }}
                                 {% elif p.language_mode == 'en' %}English
-                                {% else %}বাংলা{% endif %}
+                                {% else %}{{ _('Bangla') }}{% endif %}
                             </span>
-                            <span class="sb-badge-neutral ms-1">{{ p.paper_size }} &middot; {{ p.columns_count }} কলাম</span>
+                            <span class="sb-badge-neutral ms-1">{{ p.paper_size }} &middot; {{ format_num(p.columns_count) }} {{ _('Columns') }}</span>
                         </td>
                         <td>
-                            <div class="small fw-semibold">{{ format_num(p.full_marks|int if p.full_marks == p.full_marks|int else p.full_marks) }} নম্বর</div>
+                            <div class="small fw-semibold">{{ format_num(p.full_marks|int if p.full_marks == p.full_marks|int else p.full_marks) }} {{ _('Marks') }}</div>
                             <div class="small text-muted">{{ p.duration_text }}</div>
                         </td>
                         <td class="text-end text-nowrap">
-                            <a href="{{ url_for('questions.edit_paper', paper_id=p.id) }}" class="btn btn-sm btn-outline-primary" title="সম্পাদনা">
-                                <i class="fas fa-edit me-1"></i> এডিট
+                            <a href="{{ url_for('questions.edit_paper', paper_id=p.id) }}" class="btn btn-sm btn-outline-primary" title="{{ _('Edit') }}">
+                                <i class="fas fa-edit me-1"></i> {{ _('Edit') }}
                             </a>
-                            <a href="{{ url_for('questions.print_paper', paper_id=p.id) }}" target="_blank" class="btn btn-sm btn-primary" title="প্রিন্ট">
-                                <i class="fas fa-print me-1"></i> প্রিন্ট
+                            <a href="{{ url_for('questions.print_paper', paper_id=p.id) }}" target="_blank" class="btn btn-sm btn-primary" title="{{ _('Print') }}">
+                                <i class="fas fa-print me-1"></i> {{ _('Print') }}
                             </a>
-                            <a href="{{ url_for('questions.print_paper', paper_id=p.id, answer_key=1) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="উত্তরমালা প্রিন্ট">
+                            <a href="{{ url_for('questions.print_paper', paper_id=p.id, answer_key=1) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="{{ _('Print Answer Key') }}">
                                 <i class="fas fa-key"></i>
                             </a>
                             <form method="POST" action="{{ url_for('questions.duplicate_paper', paper_id=p.id) }}" class="d-inline">
-                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="কপি তৈরি করুন">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="{{ _('Duplicate') }}">
                                     <i class="fas fa-copy"></i>
                                 </button>
                             </form>
-                            <form method="POST" action="{{ url_for('questions.delete_paper', paper_id=p.id) }}" class="d-inline" onsubmit="return confirm('এই প্রশ্নপত্রটি মুছে ফেলতে চান?');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="মুছুন">
+                            <form method="POST" action="{{ url_for('questions.delete_paper', paper_id=p.id) }}" class="d-inline" onsubmit="return confirm('{{ _('Delete this question paper?') }}');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ _('Delete') }}">
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </form>
@@ -140,8 +140,8 @@
         {% else %}
         <div class="card-body text-center py-5 text-muted">
             <i class="fas fa-file-signature fa-2x mb-2 opacity-25"></i>
-            <p class="mb-2">এখনো কোনো প্রশ্নপত্র তৈরি করা হয়নি।</p>
-            <p class="small mb-0">উপরের যেকোনো একটি রেডি ফ্রেমে ক্লিক করে মাত্র ১ মিনিটে প্রশ্নপত্র বানানো শুরু করুন।</p>
+            <p class="mb-2">{{ _('No question papers created yet.') }}</p>
+            <p class="small mb-0">{{ _('Click any starter frame above to start building a question paper in 1 minute.') }}</p>
         </div>
         {% endif %}
     </div>

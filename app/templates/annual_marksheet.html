@@ -1,25 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Annual Final Marksheet{% endblock %}
+{% block title %}{{ _('Annual Final Marksheet') }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom d-print-none">
-    <h1 class="h2 text-primary"><i class="fas fa-award me-2"></i>Annual Final Marksheet</h1>
+    <h1 class="h2 text-primary"><i class="fas fa-award me-2"></i>{{ _('Annual Final Marksheet') }}</h1>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('reports.bulk_marksheets', mode='annual') }}" class="btn btn-outline-primary fw-bold shadow-sm"><i class="fas fa-layer-group me-1"></i> Bulk Print Class</a>
+        <a href="{{ url_for('reports.bulk_marksheets', mode='annual') }}" class="btn btn-outline-primary fw-bold shadow-sm"><i class="fas fa-layer-group me-1"></i> {{ _('Bulk Print Class') }}</a>
         {% if student_data %}
-        <div class="btn-group btn-group-sm" role="group" title="Page Orientation">
-            <button type="button" id="btnOriPortrait" class="btn btn-outline-secondary active" onclick="setPrintOrientation('portrait')"><i class="fas fa-file me-1"></i>Portrait</button>
-            <button type="button" id="btnOriLandscape" class="btn btn-outline-secondary" onclick="setPrintOrientation('landscape')"><i class="fas fa-file-alt me-1"></i>Landscape</button>
+        <div class="btn-group btn-group-sm" role="group" title="{{ _('Page Orientation') }}">
+            <button type="button" id="btnOriPortrait" class="btn btn-outline-secondary active" onclick="setPrintOrientation('portrait')"><i class="fas fa-file me-1"></i>{{ _('Portrait') }}</button>
+            <button type="button" id="btnOriLandscape" class="btn btn-outline-secondary" onclick="setPrintOrientation('landscape')"><i class="fas fa-file-alt me-1"></i>{{ _('Landscape') }}</button>
         </div>
         {% if student_data.whatsapp_url %}
-        <a href="{{ student_data.whatsapp_url }}" target="_blank" class="btn btn-success fw-semibold shadow-sm"><i class="fab fa-whatsapp me-1"></i> WhatsApp</a>
+        <a href="{{ student_data.whatsapp_url }}" target="_blank" class="btn btn-success fw-semibold shadow-sm"><i class="fab fa-whatsapp me-1"></i> {{ _('WhatsApp') }}</a>
         {% endif %}
         {% if student_data.sms_text %}
-        <button type="button" onclick="copySmsText()" class="btn btn-outline-secondary fw-semibold shadow-sm"><i class="fas fa-sms me-1"></i> Copy SMS</button>
+        <button type="button" onclick="copySmsText()" class="btn btn-outline-secondary fw-semibold shadow-sm"><i class="fas fa-sms me-1"></i> {{ _('Copy SMS') }}</button>
         <textarea id="smsPayload" class="d-none">{{ student_data.sms_text }}</textarea>
         {% endif %}
-        <button onclick="downloadElementAsPdf('.marksheet-container', 'Annual_Marksheet_{{ student_data.info.student_uid or student_data.info.roll_number }}.pdf')" class="btn btn-primary fw-bold shadow-sm"><i class="fas fa-file-pdf me-1"></i> Download PDF</button>
-        <button onclick="window.print()" class="btn btn-dark fw-bold shadow-sm"><i class="fas fa-print me-1"></i> Print</button>
+        <button onclick="downloadElementAsPdf('.marksheet-container', 'Annual_Marksheet_{{ student_data.info.student_uid or student_data.info.roll_number }}.pdf')" class="btn btn-primary fw-bold shadow-sm"><i class="fas fa-file-pdf me-1"></i> {{ _('Download PDF') }}</button>
+        <button onclick="window.print()" class="btn btn-dark fw-bold shadow-sm"><i class="fas fa-print me-1"></i> {{ _('Print') }}</button>
         {% endif %}
     </div>
 </div>
@@ -29,19 +29,19 @@
     <li class="nav-item">
         <a class="nav-link text-secondary" 
            href="{{ url_for('reports.individual_marksheet') }}">
-            <i class="fas fa-id-card me-1"></i> Term Marksheet
+            <i class="fas fa-id-card me-1"></i> {{ _('Term Marksheet') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link active text-success border-success border-bottom-0 bg-white" 
            href="{{ url_for('reports.annual_marksheet') }}">
-            <i class="fas fa-award me-1"></i> Annual Marksheet
+            <i class="fas fa-award me-1"></i> {{ _('Annual Marksheet') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link text-secondary" 
            href="{{ url_for('reports.bulk_marksheets') }}">
-            <i class="fas fa-layer-group me-1"></i> Bulk Class Marksheets (All Students)
+            <i class="fas fa-layer-group me-1"></i> {{ _('Bulk Class Marksheets (All Students)') }}
         </a>
     </li>
 </ul>
@@ -51,43 +51,43 @@
     <div class="card-body bg-light">
         <form method="POST" action="{{ url_for('reports.annual_marksheet') }}" class="row g-3 align-items-end">
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">Class</label>
+                <label class="form-label fw-bold text-secondary">{{ _('Class') }}</label>
                 <select name="class_id" id="classSelect" class="form-select border-primary" onchange="filterDropdowns()">
-                    <option value="">All / Auto by ID...</option>
+                    <option value="">{{ _('All / Auto by ID...') }}</option>
                     {% for c in classes %}<option value="{{ c.id }}" {% if student_data and student_data.info.class_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">Section</label>
+                <label class="form-label fw-bold text-secondary">{{ _('Section') }}</label>
                 <select name="section_id" id="sectionSelect" class="form-select border-primary">
-                    <option value="">All/None</option>
+                    <option value="">{{ _('All/None') }}</option>
                     {% for s in sections %}<option value="{{ s.id }}" data-class="{{ s.class_id }}">{{ s.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-info">1st Exam (25%) *</label>
+                <label class="form-label fw-bold text-info">{{ _('1st Exam (25%) *') }}</label>
                 <select name="exam1_id" class="form-select border-info" required>
                     {% for e in exams %}<option value="{{ e.id }}" {% if e1 == e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-info">2nd Exam (25%) *</label>
+                <label class="form-label fw-bold text-info">{{ _('2nd Exam (25%) *') }}</label>
                 <select name="exam2_id" class="form-select border-info" required>
                     {% for e in exams %}<option value="{{ e.id }}" {% if e2 == e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-danger">Final (50%) *</label>
+                <label class="form-label fw-bold text-danger">{{ _('Final (50%) *') }}</label>
                 <select name="final_exam_id" class="form-select border-danger" required>
                     {% for e in exams %}<option value="{{ e.id }}" {% if e3 == e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">ID or Roll *</label>
-                <input type="text" name="roll_number" class="form-control border-primary fw-bold" placeholder="20251001 or 01" value="{{ student_data.info.student_uid if student_data else '' }}" required>
+                <label class="form-label fw-bold text-secondary">{{ _('ID or Roll *') }}</label>
+                <input type="text" name="roll_number" class="form-control border-primary fw-bold" placeholder="{{ _('20251001 or 01') }}" value="{{ student_data.info.student_uid if student_data else '' }}" required>
             </div>
             <div class="col-md-12 text-end mt-2">
-                <button type="submit" class="btn btn-primary px-5 fw-bold shadow-sm"><i class="fas fa-cogs me-1"></i> Generate Annual Result</button>
+                <button type="submit" class="btn btn-primary px-5 fw-bold shadow-sm"><i class="fas fa-cogs me-1"></i> {{ _('Generate Annual Result') }}</button>
             </div>
         </form>
     </div>
@@ -100,7 +100,7 @@
         <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" alt="">
     {% endif %}
     {% if license_info and license_info.is_trial %}
-        <div class="sb-trial-watermark">TRIAL / DEMO VERSION</div>
+        <div class="sb-trial-watermark">{{ _('TRIAL / DEMO VERSION') }}</div>
     {% endif %}
     <!-- HEADER WITH LOGO & QR CODE -->
     <div class="row align-items-center border-bottom border-2 border-dark pb-2 mb-2">
@@ -112,15 +112,15 @@
             {% endif %}
         </div>
         <div class="col-8 text-center">
-            <h3 class="text-uppercase fw-bolder mb-0 text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else 'Your School Name' }}</h3>
-            <small class="d-block text-dark fw-bold">{{ system_settings.school_address if system_settings and system_settings.school_address else 'School Address' }}</small>
-            <h5 class="mt-1 text-decoration-underline font-monospace text-dark fw-bold mb-0">ANNUAL ACADEMIC TRANSCRIPT ({{ student_data.info.session_year or '2025' }})</h5>
+            <h3 class="text-uppercase fw-bolder mb-0 text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else _('Your School Name') }}</h3>
+            <small class="d-block text-dark fw-bold">{{ system_settings.school_address if system_settings and system_settings.school_address else _('School Address') }}</small>
+            <h5 class="mt-1 text-decoration-underline font-monospace text-dark fw-bold mb-0">{{ _('ANNUAL ACADEMIC TRANSCRIPT') }} ({{ format_num(student_data.info.session_year or '2025') }})</h5>
         </div>
         <div class="col-2 text-end">
             {% if student_data.info.student_uid %}
             <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=student_data.info.student_uid, _external=True)) }}"
                  alt="QR Verify" class="border border-dark p-1 bg-white" style="width: 64px; height: 64px;">
-            <div class="small text-muted" style="font-size: 0.62rem;">Scan to Verify</div>
+            <div class="small text-muted" style="font-size: 0.62rem;">{{ _('Scan to Verify') }}</div>
             {% endif %}
         </div>
     </div>
@@ -129,10 +129,10 @@
     <div class="row mb-2 align-items-center">
         <div class="col-sm-9">
             <table class="table table-sm table-borderless mb-0 fw-bold text-dark" style="font-size: 0.88rem;">
-                <tr><td width="30%" class="text-muted py-0">Student Name</td><td class="py-0">: <span class="fs-6 text-dark">{{ student_data.info.name_en }}</span></td></tr>
-                <tr><td class="text-muted py-0">Unique Student ID</td><td class="py-0">: <span class="font-monospace text-success">{{ student_data.info.student_uid or 'N/A' }}</span></td></tr>
-                <tr><td class="text-muted py-0">Class &amp; Roll</td><td class="py-0">: {{ student_data.class_name }} {% if student_data.section_name != 'N/A' %}({{ student_data.section_name }}){% endif %} &nbsp;|&nbsp; Roll: <span class="text-primary">{{ student_data.info.roll_number }}</span></td></tr>
-                <tr><td class="text-muted py-0">Merit Position</td><td class="py-0">: <span class="badge bg-dark">{{ student_data.position }}</span>{% if student_data.attendance and student_data.attendance.total_days > 0 %} &nbsp;|&nbsp; <span class="text-muted">Attendance:</span> <span class="text-success">{{ student_data.attendance.effective_present }}/{{ student_data.attendance.total_days }} ({{ student_data.attendance.percentage }}%)</span>{% endif %}</td></tr>
+                <tr><td width="30%" class="text-muted py-0">{{ _('Student Name') }}</td><td class="py-0">: <span class="fs-6 text-dark">{{ student_data.info.name_en }}</span></td></tr>
+                <tr><td class="text-muted py-0">{{ _('Unique Student ID') }}</td><td class="py-0">: <span class="font-monospace text-success">{{ student_data.info.student_uid or 'N/A' }}</span></td></tr>
+                <tr><td class="text-muted py-0">{{ _('Class & Roll') }}</td><td class="py-0">: {{ student_data.class_name }} {% if student_data.section_name != 'N/A' %}({{ student_data.section_name }}){% endif %} &nbsp;|&nbsp; {{ _('Roll') }}: <span class="text-primary">{{ student_data.info.roll_number }}</span></td></tr>
+                <tr><td class="text-muted py-0">{{ _('Merit Position') }}</td><td class="py-0">: <span class="badge bg-dark">{{ student_data.position }}</span>{% if student_data.attendance and student_data.attendance.total_days > 0 %} &nbsp;|&nbsp; <span class="text-muted">{{ _('Attendance') }}:</span> <span class="text-success">{{ student_data.attendance.effective_present }}/{{ student_data.attendance.total_days }} ({{ student_data.attendance.percentage }}%)</span>{% endif %}</td></tr>
             </table>
         </div>
         <div class="col-sm-3 text-end">
@@ -145,14 +145,14 @@
     <table class="table table-sm table-bordered border-dark text-center align-middle mb-2" style="border-width: 2px; font-size: 0.85rem;">
         <thead class="table-dark">
             <tr>
-                <th>Full Marks</th>
-                <th>1st Sem (25%)</th>
-                <th>2nd Sem (25%)</th>
-                <th>3rd Sem (50%)</th>
-                <th>Total Obtained</th>
-                <th>Average</th>
-                <th>GPA &amp; Grade</th>
-                <th>Position</th>
+                <th>{{ _('Full Marks') }}</th>
+                <th>{{ _('1st Sem (25%)') }}</th>
+                <th>{{ _('2nd Sem (25%)') }}</th>
+                <th>{{ _('3rd Sem (50%)') }}</th>
+                <th>{{ _('Total Obtained') }}</th>
+                <th>{{ _('Average') }}</th>
+                <th>{{ _('GPA & Grade') }}</th>
+                <th>{{ _('Position') }}</th>
             </tr>
         </thead>
         <tbody class="fw-bold">
@@ -173,17 +173,17 @@
     <table class="table table-sm table-bordered border-dark text-center align-middle mb-2" style="border-width: 2px; font-size: 0.84rem;">
         <thead class="table-light border-dark">
             <tr>
-                <th width="22%" class="text-start ps-3 align-middle" rowspan="2">Subject Name</th>
-                <th width="9%" class="align-middle" rowspan="2">Full Marks</th>
-                <th colspan="3" class="bg-secondary text-white border-dark">Term Breakdown (Total &rarr; Converted)</th>
-                <th width="12%" class="align-middle bg-light" rowspan="2">Grand Total</th>
-                <th width="8%" class="align-middle" rowspan="2">Grade</th>
-                <th width="8%" class="align-middle" rowspan="2">GP</th>
+                <th width="22%" class="text-start ps-3 align-middle" rowspan="2">{{ _('Subject Name') }}</th>
+                <th width="9%" class="align-middle" rowspan="2">{{ _('Full Marks') }}</th>
+                <th colspan="3" class="bg-secondary text-white border-dark">{{ _('Term Breakdown') }} ({{ _('Total') }} &rarr; {{ _('Converted') }})</th>
+                <th width="12%" class="align-middle bg-light" rowspan="2">{{ _('Grand Total') }}</th>
+                <th width="8%" class="align-middle" rowspan="2">{{ _('Grade') }}</th>
+                <th width="8%" class="align-middle" rowspan="2">{{ _('GP') }}</th>
             </tr>
             <tr>
-                <th width="13%" class="bg-light">1st (25%)</th>
-                <th width="13%" class="bg-light">2nd (25%)</th>
-                <th width="15%" class="bg-light">3rd (50%)</th>
+                <th width="13%" class="bg-light">{{ _('1st (25%)') }}</th>
+                <th width="13%" class="bg-light">{{ _('2nd (25%)') }}</th>
+                <th width="15%" class="bg-light">{{ _('3rd (50%)') }}</th>
             </tr>
         </thead>
         <tbody class="border-dark fw-semibold">
@@ -202,7 +202,7 @@
         </tbody>
         <tfoot class="table-light border-dark fw-bold">
             <tr>
-                <td class="text-end pe-3">Total :</td>
+                <td class="text-end pe-3">{{ _('Total') }} :</td>
                 <td>{{ student_data.full_marks_total }}</td>
                 <td>{{ student_data.term1_25 }}</td>
                 <td>{{ student_data.term2_25 }}</td>
@@ -215,14 +215,14 @@
     </table>
     
     <div class="row mt-4 pt-2 text-center text-dark align-items-end small">
-        <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">Class Teacher</span></div>
-        <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">Guardian</span></div>
+        <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Class Teacher') }}</span></div>
+        <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Guardian') }}</span></div>
         <div class="col-4">
             {% if system_settings and system_settings.principal_signature %}
                 <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" style="max-height: 38px; object-fit: contain;" class="d-block mx-auto mb-1">
             {% endif %}
             <hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1">
-            <span class="fw-bold">Headmaster</span>
+            <span class="fw-bold">{{ _('Headmaster') }}</span>
         </div>
     </div>
 </div>

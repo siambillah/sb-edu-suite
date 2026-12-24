@@ -162,6 +162,7 @@ def pwa_manifest():
     ver_hash = hashlib.md5(f"{slug_part}:{logo_rel}:{app_name}".encode('utf-8')).hexdigest()[:10]
 
     manifest_data = {
+        'id': '/',
         'name': app_name,
         'short_name': short_name,
         'description': description,
@@ -176,13 +177,25 @@ def pwa_manifest():
                 'src': f"/pwa-icon/192.png?v={ver_hash}",
                 'sizes': '192x192',
                 'type': 'image/png',
-                'purpose': 'any maskable',
+                'purpose': 'any',
+            },
+            {
+                'src': f"/pwa-icon/192.png?v={ver_hash}",
+                'sizes': '192x192',
+                'type': 'image/png',
+                'purpose': 'maskable',
             },
             {
                 'src': f"/pwa-icon/512.png?v={ver_hash}",
                 'sizes': '512x512',
                 'type': 'image/png',
-                'purpose': 'any maskable',
+                'purpose': 'any',
+            },
+            {
+                'src': f"/pwa-icon/512.png?v={ver_hash}",
+                'sizes': '512x512',
+                'type': 'image/png',
+                'purpose': 'maskable',
             },
         ],
     }

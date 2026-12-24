@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Promote Students (2025 to 2026){% endblock %}
+{% block title %}{{ _('Promote Students') }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom">
-    <h1 class="h2 text-primary"><i class="fas fa-level-up-alt me-2"></i>Auto Class Promotion (2025 &rarr; 2026)</h1>
+    <h1 class="h2 text-primary"><i class="fas fa-level-up-alt me-2"></i>{{ _('Auto Class Promotion') }} ({{ format_num('2025') }} &rarr; {{ format_num('2026') }})</h1>
     <a href="{{ url_for('students.students_list') }}" class="btn btn-outline-secondary fw-bold">
-        <i class="fas fa-arrow-left me-1"></i> Back to Students Directory
+        <i class="fas fa-arrow-left me-1"></i> {{ _('Back to Students Directory') }}
     </a>
 </div>
 
@@ -13,54 +13,54 @@
     <div class="col-md-5 mb-4">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-primary text-white fw-bold py-3">
-                <i class="fas fa-rocket me-2"></i> ক্লিক করে এক ক্লাস থেকে পরবর্তী ক্লাসে প্রমোশন দিন
+                <i class="fas fa-rocket me-2"></i> {{ _('One-Click Class Promotion to Next Class') }}
             </div>
             <div class="card-body p-4">
                 <form method="POST" action="{{ url_for('students.promote_students') }}">
                     <div class="row g-3 mb-3">
                         <div class="col-6">
-                            <label class="form-label fw-bold">বর্তমান সেশন (From)</label>
+                            <label class="form-label fw-bold">{{ _('Current Session (From)') }}</label>
                             <input type="number" name="from_session" class="form-control fw-bold" value="2025" required>
                         </div>
                         <div class="col-6">
-                            <label class="form-label fw-bold text-success">নতুন সেশন (To)</label>
+                            <label class="form-label fw-bold text-success">{{ _('New Session (To)') }}</label>
                             <input type="number" name="to_session" class="form-control border-success fw-bold text-success" value="2026" required>
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold">কোন ক্লাস থেকে প্রমোশন দেবেন? (From Class) *</label>
+                        <label class="form-label fw-bold">{{ _('From Class') }} *</label>
                         <select name="from_class_id" id="fromClassSelect" class="form-select border-primary" onchange="suggestNextClass()" required>
-                            <option value="">ক্লাস নির্বাচন করুন...</option>
+                            <option value="">{{ _('Select Class...') }}</option>
                             {% for c in classes %}
-                                <option value="{{ c.id }}">{{ c.name }} (Code: {{ c.class_code or (c.id * 10) }})</option>
+                                <option value="{{ c.id }}">{{ c.name }} ({{ _('Code') }}: {{ format_num(c.class_code or (c.id * 10)) }})</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-success">কোন ক্লাসে উত্তীর্ণ হবে? (To Class) *</label>
+                        <label class="form-label fw-bold text-success">{{ _('Promote To Class') }} *</label>
                         <select name="to_class_id" id="toClassSelect" class="form-select border-success" required>
-                            <option value="">নতুন ক্লাস নির্বাচন করুন...</option>
+                            <option value="">{{ _('Select New Class...') }}</option>
                             {% for c in classes %}
-                                <option value="{{ c.id }}">{{ c.name }} (Code: {{ c.class_code or (c.id * 10) }})</option>
+                                <option value="{{ c.id }}">{{ c.name }} ({{ _('Code') }}: {{ format_num(c.class_code or (c.id * 10)) }})</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     <div class="mb-4">
-                        <label class="form-label fw-bold">নতুন ক্লাসে রোল নির্ধারণ পদ্ধতি *</label>
+                        <label class="form-label fw-bold">{{ _('New Class Roll Assignment Method') }} *</label>
                         <select name="roll_mode" class="form-select border-info">
-                            <option value="merit" selected>২০২৫ ফাইনাল রেজাল্টের মেরিট পজিশন অনুযায়ী (1st &rarr; Roll 01, 2nd &rarr; Roll 02)</option>
-                            <option value="keep">পূর্বের ক্লাস রোল অপরিবর্তিত রাখুন</option>
+                            <option value="merit" selected>{{ _('By Final Result Merit Position (1st → Roll 01, 2nd → Roll 02)') }}</option>
+                            <option value="keep">{{ _('Keep Previous Class Roll Unchanged') }}</option>
                         </select>
                         <small class="text-muted d-block mt-1">
-                            <i class="fas fa-info-circle text-info"></i> ২০২৫ সালের সকল ডাটা ও রেজাল্ট অক্ষুণ্ন রেখে ২০২৬ সেশনের জন্য নতুন ইউনিক আইডি (যেমন: <code>20262001</code>) তৈরি হবে।
+                            <i class="fas fa-info-circle text-info"></i> {{ _('All previous session data and results remain intact while generating new unique IDs (e.g. 20262001) for the new session.') }}
                         </small>
                     </div>
 
                     <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow-sm">
-                        <i class="fas fa-check-circle me-1"></i> Promote Class to 2026
+                        <i class="fas fa-check-circle me-1"></i> {{ _('Promote Class') }}
                     </button>
                 </form>
             </div>
@@ -70,31 +70,31 @@
     <div class="col-md-7">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-dark text-white fw-bold py-3">
-                <i class="fas fa-chart-bar me-2"></i> ক্লাসভিত্তিক শিক্ষার্থী সংখ্যা (২০২৫ বনাম ২০২৬)
+                <i class="fas fa-chart-bar me-2"></i> {{ _('Class-wise Student Count') }} ({{ format_num('2025') }} vs {{ format_num('2026') }})
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-striped table-hover align-middle text-center mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Class Name</th>
-                                <th>Class Code</th>
-                                <th>Session 2025 Students</th>
-                                <th>Session 2026 Students</th>
-                                <th>Sample 2026 ID</th>
+                                <th>{{ _('Class Name') }}</th>
+                                <th>{{ _('Class Code') }}</th>
+                                <th>{{ _('Session 2025 Students') }}</th>
+                                <th>{{ _('Session 2026 Students') }}</th>
+                                <th>{{ _('Sample 2026 ID') }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for item in summary %}
                             <tr>
                                 <td class="fw-bold text-primary">{{ item.class_obj.name }}</td>
-                                <td><span class="badge bg-secondary">{{ item.class_obj.class_code or (item.class_obj.id * 10) }}</span></td>
-                                <td><span class="badge bg-info text-dark fs-6">{{ item.count_2025 }} জন</span></td>
+                                <td><span class="badge bg-secondary">{{ format_num(item.class_obj.class_code or (item.class_obj.id * 10)) }}</span></td>
+                                <td><span class="badge bg-info text-dark fs-6">{{ format_num(item.count_2025) }}</span></td>
                                 <td>
                                     {% if item.count_2026 > 0 %}
-                                        <span class="badge bg-success fs-6">{{ item.count_2026 }} জন</span>
+                                        <span class="badge bg-success fs-6">{{ format_num(item.count_2026) }}</span>
                                     {% else %}
-                                        <span class="badge bg-light text-muted border">0 জন</span>
+                                        <span class="badge bg-light text-muted border">{{ format_num(0) }}</span>
                                     {% endif %}
                                 </td>
                                 <td class="font-monospace text-dark fw-semibold">2026{{ item.class_obj.class_code or (item.class_obj.id * 10) }}01</td>
@@ -105,7 +105,7 @@
                 </div>
             </div>
             <div class="card-footer bg-light small text-muted">
-                <strong>নোট:</strong> প্রমোশন দেওয়ার সাথে সাথে ২০২৬ সেশনের ৩টি সেমিস্টার পরীক্ষা (1st, 2nd, 3rd Semester 2026) স্বয়ংক্রিয়ভাবে প্রস্তুত হয়ে যাবে।
+                <strong>{{ _('Note') }}:</strong> {{ _('Promoting a class automatically prepares the 3 semester exams (1st, 2nd, 3rd Semester) for the new session.') }}
             </div>
         </div>
     </div>

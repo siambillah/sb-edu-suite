@@ -260,7 +260,7 @@
                 <i class="fas fa-moon" id="sbThemeIcon"></i>
             </button>
 
-            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-primary py-0 px-2 rounded-pill d-none" style="font-size: 0.72rem;">
+            <button id="sbInstallAppBtn" type="button" class="btn btn-sm btn-primary py-0 px-2 rounded-pill sb-install-app-btn" style="font-size: 0.72rem;">
                 <i class="fas fa-download me-1"></i>{{ _('Install App') }}
             </button>
 
@@ -487,27 +487,81 @@
         }
 
         var deferredPrompt = null;
-        var installBtn = document.getElementById('sbInstallAppBtn');
+        var installBtns = document.querySelectorAll('.sb-install-app-btn');
+        var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        function hideInstallBtns() {
+            installBtns.forEach(function (btn) { btn.classList.add('d-none'); });
+        }
+        function showInstallBtns() {
+            installBtns.forEach(function (btn) { btn.classList.remove('d-none'); });
+        }
+        if (isStandalone) {
+            hideInstallBtns();
+        }
         window.addEventListener('beforeinstallprompt', function (e) {
             e.preventDefault();
             deferredPrompt = e;
-            if (installBtn) installBtn.classList.remove('d-none');
+            if (!isStandalone) showInstallBtns();
         });
-        if (installBtn) {
-            installBtn.addEventListener('click', function () {
-                if (!deferredPrompt) return;
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.finally(function () {
-                    deferredPrompt = null;
-                    installBtn.classList.add('d-none');
-                });
+        window.addEventListener('appinstalled', function () {
+            deferredPrompt = null;
+            hideInstallBtns();
+        });
+        installBtns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    deferredPrompt.userChoice.then(function (choice) {
+                        if (choice && choice.outcome === 'accepted') {
+                            hideInstallBtns();
+                        }
+                    }).finally(function () {
+                        deferredPrompt = null;
+                    });
+                } else {
+                    var modalEl = document.getElementById('sbPwaInstallModal');
+                    if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+                        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    }
+                }
             });
-        }
+        });
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').catch(function () {});
         }
     })();
 </script>
+<!-- PWA Manual Install Guide Modal -->
+<div class="modal fade" id="sbPwaInstallModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h6 class="modal-title fw-bold mb-0">
+                    <i class="fas fa-mobile-alt text-primary me-2"></i>{{ _('Install App') }}
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small">
+                <p class="text-muted mb-3">{{ _('Install this app on your phone or computer for faster access, full-screen experience, and offline support.') }}</p>
+                <div class="mb-3 p-2 rounded bg-light border">
+                    <div class="fw-bold mb-1"><i class="fab fa-android text-success me-1"></i> {{ _('Android (Chrome / Edge)') }}</div>
+                    <div class="text-muted">{{ _('Tap the browser menu (⋮) at the top-right corner, then tap "Install app" or "Add to Home screen".') }}</div>
+                </div>
+                <div class="mb-3 p-2 rounded bg-light border">
+                    <div class="fw-bold mb-1"><i class="fab fa-apple text-dark me-1"></i> {{ _('iPhone / iPad (Safari)') }}</div>
+                    <div class="text-muted">{{ _('Tap the Share button at the bottom of Safari, scroll down, and tap "Add to Home Screen".') }}</div>
+                </div>
+                <div class="p-2 rounded bg-light border">
+                    <div class="fw-bold mb-1"><i class="fas fa-desktop text-primary me-1"></i> {{ _('Desktop (Chrome / Edge)') }}</div>
+                    <div class="text-muted">{{ _('Click the Install icon on the right side of the browser address bar, then click "Install".') }}</div>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% block extra_scripts %}{% endblock %}
 </body>
 </html>

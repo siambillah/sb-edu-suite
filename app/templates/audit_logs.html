@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Activity & Audit Logs{% endblock %}
+{% block title %}{{ _('Activity & Audit Logs') }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom">
     <div>
-        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-history me-2 text-info"></i>Activity &amp; Audit Logs</h1>
-        <small class="text-muted">অ্যাডমিন ও শিক্ষকদের সকল গুরুত্বপূর্ণ পরিবর্তনের রেকর্ড (সর্বশেষ ৩০০টি)</small>
+        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-history me-2 text-info"></i>{{ _('Activity & Audit Logs') }}</h1>
+        <small class="text-muted">{{ _('Record of all important admin and teacher changes (latest 300)') }}</small>
     </div>
-    <span class="badge bg-dark fs-6">{{ logs|length }} Records</span>
+    <span class="badge bg-dark fs-6">{{ format_num(logs|length) }} {{ _('Records') }}</span>
 </div>
 
 <!-- Filter Form -->
@@ -15,29 +15,29 @@
     <div class="card-body bg-white rounded-3">
         <form method="GET" action="{{ url_for('operations.audit_logs') }}" class="row g-3 align-items-end">
             <div class="col-md-3">
-                <label class="form-label fw-semibold small text-secondary">Action Type</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('Action Type') }}</label>
                 <select name="action" class="form-select form-select-sm">
-                    <option value="">All Actions</option>
+                    <option value="">{{ _('All Actions') }}</option>
                     {% for act in actions %}
                         <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-semibold small text-secondary">User</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('User') }}</label>
                 <select name="username" class="form-select form-select-sm">
-                    <option value="">All Users</option>
+                    <option value="">{{ _('All Users') }}</option>
                     {% for u in usernames %}
                         <option value="{{ u }}" {% if user_filter == u %}selected{% endif %}>{{ u }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label fw-semibold small text-secondary">Search Details / Entity</label>
-                <input type="text" name="q" class="form-control form-control-sm" placeholder="Search keyword, Student ID, Receipt..." value="{{ q_text }}">
+                <label class="form-label fw-semibold small text-secondary">{{ _('Search Details / Entity') }}</label>
+                <input type="text" name="q" class="form-control form-control-sm" placeholder="{{ _('Search keyword, Student ID, Receipt...') }}" value="{{ q_text }}">
             </div>
             <div class="col-md-2">
-                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2"><i class="fas fa-filter me-1"></i> Filter</button>
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2"><i class="fas fa-filter me-1"></i> {{ _('Filter') }}</button>
             </div>
         </form>
     </div>
@@ -50,19 +50,19 @@
             <table class="table table-hover align-middle mb-0 small">
                 <thead class="table-dark">
                     <tr>
-                        <th class="ps-3" width="16%">Timestamp (UTC)</th>
-                        <th width="11%">User</th>
-                        <th width="18%">Action</th>
-                        <th width="14%">Entity</th>
-                        <th>Details</th>
-                        <th width="11%" class="pe-3">IP</th>
+                        <th class="ps-3" width="16%">{{ _('Timestamp (UTC)') }}</th>
+                        <th width="11%">{{ _('User') }}</th>
+                        <th width="18%">{{ _('Action') }}</th>
+                        <th width="14%">{{ _('Entity') }}</th>
+                        <th>{{ _('Details') }}</th>
+                        <th width="11%" class="pe-3">{{ _('IP') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for log in logs %}
                     <tr>
                         <td class="ps-3 font-monospace text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') if log.created_at else '' }}</td>
-                        <td class="fw-bold">{{ log.username or 'System' }}</td>
+                        <td class="fw-bold">{{ log.username or _('System') }}</td>
                         <td>
                             {% set act = log.action or '' %}
                             <span class="badge {{ 'bg-danger' if 'DELETED' in act else ('bg-success' if ('CREATED' in act or 'SAVED' in act or 'COLLECTED' in act) else ('bg-warning text-dark' if ('LOCKED' in act or 'TOGGLED' in act or 'RESTORED' in act) else 'bg-primary')) }}">
@@ -77,7 +77,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-5">কোনো অ্যাক্টিভিটি লগ পাওয়া যায়নি।</td>
+                        <td colspan="6" class="text-center text-muted py-5">{{ _('No activity logs found.') }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

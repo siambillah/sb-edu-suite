@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}License & Activation — SB EduSuite{% endblock %}
+{% block title %}{{ _('License & Activation') }} — SB EduSuite{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom">
     <div>
-        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-key me-2 text-warning"></i>Software License &amp; Activation</h1>
-        <small class="text-muted">Hardware-locked RSA-2048 commercial license verification</small>
+        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-key me-2 text-warning"></i>{{ _('Software License & Activation') }}</h1>
+        <small class="text-muted">{{ _('Hardware-locked RSA-2048 commercial license verification') }}</small>
     </div>
     {% if license_info.licensed %}
-        <span class="badge bg-success fs-6 px-3 py-2"><i class="fas fa-check-circle me-1"></i> Activated ({{ license_info.plan }})</span>
+        <span class="badge bg-success fs-6 px-3 py-2"><i class="fas fa-check-circle me-1"></i> {{ _('Activated') }} ({{ license_info.plan }})</span>
     {% elif license_info.trial_expired %}
-        <span class="badge bg-danger fs-6 px-3 py-2"><i class="fas fa-lock me-1"></i> Trial Expired</span>
+        <span class="badge bg-danger fs-6 px-3 py-2"><i class="fas fa-lock me-1"></i> {{ _('Trial Expired') }}</span>
     {% else %}
-        <span class="badge bg-warning text-dark fs-6 px-3 py-2"><i class="fas fa-hourglass-half me-1"></i> Trial Mode ({{ license_info.days_left }} Days Left)</span>
+        <span class="badge bg-warning text-dark fs-6 px-3 py-2"><i class="fas fa-hourglass-half me-1"></i> {{ _('Trial Mode') }} ({{ format_num(license_info.days_left) }} {{ _('Days Left') }})</span>
     {% endif %}
 </div>
 
@@ -21,45 +21,45 @@
     <div class="col-lg-5">
         <div class="card border-0 h-100">
             <div class="card-header bg-dark text-white fw-bold py-3">
-                <i class="fas fa-desktop me-2 text-info"></i>This Computer's Machine ID
+                <i class="fas fa-desktop me-2 text-info"></i>{{ _("This Computer's Machine ID") }}
             </div>
             <div class="card-body">
                 <p class="small text-muted mb-2">
-                    নতুন লাইসেন্স কী পেতে নিচের <strong>Machine ID</strong> এবং আপনার <strong>স্কুলের নাম</strong> ডেভেলপারের (<a href="https://github.com/siambillah" target="_blank" class="fw-bold">Siam Billah</a>) কাছে পাঠান:
+                    {{ _('To get a new license key, send the Machine ID below and your School Name to the developer') }} (<a href="https://github.com/siambillah" target="_blank" class="fw-bold">Siam Billah</a>):
                 </p>
                 <div class="input-group mb-4">
                     <input type="text" id="machineIdInput" class="form-control form-control-lg font-monospace fw-bold text-primary bg-light" value="{{ license_info.machine_id }}" readonly>
                     <button class="btn btn-primary fw-semibold" type="button" onclick="copyMachineId()">
-                        <i class="fas fa-copy me-1"></i> Copy
+                        <i class="fas fa-copy me-1"></i> {{ _('Copy') }}
                     </button>
                 </div>
 
-                <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Current License Details</h6>
+                <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">{{ _('Current License Details') }}</h6>
                 <table class="table table-sm table-borderless small mb-0">
                     <tr>
-                        <th class="text-muted" width="40%">Status</th>
+                        <th class="text-muted" width="40%">{{ _('Status') }}</th>
                         <td class="fw-bold {{ 'text-success' if license_info.licensed else ('text-danger' if license_info.trial_expired else 'text-warning') }}">
-                            {{ 'ACTIVE LICENSE' if license_info.licensed else ('TRIAL EXPIRED' if license_info.trial_expired else 'TRIAL MODE') }}
+                            {{ _('ACTIVE LICENSE') if license_info.licensed else (_('TRIAL EXPIRED') if license_info.trial_expired else _('TRIAL MODE')) }}
                         </td>
                     </tr>
                     <tr>
-                        <th class="text-muted">Plan</th>
+                        <th class="text-muted">{{ _('Plan') }}</th>
                         <td class="fw-semibold">{{ license_info.plan }}</td>
                     </tr>
                     <tr>
-                        <th class="text-muted">Expiry / Validity</th>
+                        <th class="text-muted">{{ _('Expiry / Validity') }}</th>
                         <td class="fw-semibold">{{ license_info.expiry }}</td>
                     </tr>
                     {% if license_info.locked_school_name %}
                     <tr>
-                        <th class="text-muted">Licensed School</th>
-                        <td class="fw-semibold">{{ license_info.locked_school_name }} {% if license_info.school_locked %}<span class="badge bg-info text-dark">Locked</span>{% endif %}</td>
+                        <th class="text-muted">{{ _('Licensed School') }}</th>
+                        <td class="fw-semibold">{{ license_info.locked_school_name }} {% if license_info.school_locked %}<span class="badge bg-info text-dark">{{ _('Locked') }}</span>{% endif %}</td>
                     </tr>
                     {% endif %}
                     {% if license_info.is_trial %}
                     <tr>
-                        <th class="text-muted">Trial Limit</th>
-                        <td>Max {{ license_info.max_students }} Students &middot; 7 Days &middot; Print Watermark</td>
+                        <th class="text-muted">{{ _('Trial Limit') }}</th>
+                        <td>{{ _('Max') }} {{ format_num(license_info.max_students) }} {{ _('Students') }} &middot; {{ format_num(7) }} {{ _('Days') }} &middot; {{ _('Print Watermark') }}</td>
                     </tr>
                     {% endif %}
                 </table>
@@ -71,29 +71,29 @@
     <div class="col-lg-7">
         <div class="card border-0 h-100">
             <div class="card-header bg-primary text-white fw-bold py-3">
-                <i class="fas fa-shield-alt me-2"></i>Activate Commercial License Key
+                <i class="fas fa-shield-alt me-2"></i>{{ _('Activate Commercial License Key') }}
             </div>
             <div class="card-body">
                 {% if license_info.trial_expired %}
                 <div class="alert alert-danger border-0 shadow-sm">
                     <i class="fas fa-exclamation-triangle me-1"></i>
-                    আপনার ৭ দিনের ট্রায়াল মেয়াদ শেষ হয়েছে। সফটওয়্যারটি পুনরায় পূর্ণাঙ্গভাবে ব্যবহার করতে বৈধ <strong>License Key</strong> বসিয়ে Activate করুন।
+                    {{ _('Your 7-day trial has expired. Please enter a valid License Key to activate full access.') }}
                 </div>
                 {% endif %}
 
                 <form method="POST" action="{{ url_for('operations.license_page') }}">
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Paste Signed License Key (<code>SB1....</code>)</label>
-                        <textarea name="license_key" rows="5" class="form-control font-monospace small" placeholder="SB1.eyJtaWQiOi... (Paste full license key here)" required>{{ current_key or '' }}</textarea>
-                        <small class="text-muted">প্রতিটি লাইসেন্স কী ডিজিটাল RSA-2048 সিগনেচার দ্বারা সুরক্ষিত এবং এই কম্পিউটারের Machine ID-এর সাথে যুক্ত।</small>
+                        <label class="form-label fw-bold">{{ _('Paste Signed License Key') }} (<code>SB1....</code>)</label>
+                        <textarea name="license_key" rows="5" class="form-control font-monospace small" placeholder="SB1.eyJtaWQiOi... ({{ _('Paste full license key here') }})" required>{{ current_key or '' }}</textarea>
+                        <small class="text-muted">{{ _('Each license key is protected by a digital RSA-2048 signature and bound to this computer\'s Machine ID.') }}</small>
                     </div>
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <button type="submit" class="btn btn-success btn-lg fw-bold px-4 shadow-sm">
-                            <i class="fas fa-check-circle me-1"></i> Verify &amp; Activate License
+                            <i class="fas fa-check-circle me-1"></i> {{ _('Verify & Activate License') }}
                         </button>
                         {% if license_info.licensed %}
-                        <button type="submit" name="action" value="deactivate" class="btn btn-outline-danger btn-sm" onclick="return confirm('Remove license key from this installation?');">
-                            <i class="fas fa-unlink me-1"></i> Remove Key
+                        <button type="submit" name="action" value="deactivate" class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ _('Remove license key from this installation?') }}');">
+                            <i class="fas fa-unlink me-1"></i> {{ _('Remove Key') }}
                         </button>
                         {% endif %}
                     </div>
@@ -107,13 +107,14 @@
 function copyMachineId() {
     var inp = document.getElementById('machineIdInput');
     inp.select();
+    var msg = '{{ _("Machine ID copied") }}: ' + inp.value;
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(inp.value).then(function () {
-            alert('✅ Machine ID কপি হয়েছে: ' + inp.value);
+            alert('✅ ' + msg);
         });
     } else {
         document.execCommand('copy');
-        alert('✅ Machine ID কপি হয়েছে: ' + inp.value);
+        alert('✅ ' + msg);
     }
 }
 </script>

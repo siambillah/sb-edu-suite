@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Student Profile - {{ student.name_en }}{% endblock %}
+{% block title %}{{ _('Student Profile') }} - {{ student.name_en }}{% endblock %}
 
 {% block content %}
 <div class="pt-3 pb-2 mb-3 border-bottom d-flex justify-content-between align-items-center">
-    <h1 class="h2">Student Profile</h1>
+    <h1 class="h2">{{ _('Student Profile') }}</h1>
     <div class="d-flex flex-wrap gap-1">
         <a href="{{ url_for('reports.individual_marksheet', class_id=student.class_id, roll_number=student.student_uid or student.roll_number) }}" class="btn btn-sm btn-success">
-            <i class="fas fa-file-invoice me-1"></i>Term Marksheet
+            <i class="fas fa-file-invoice me-1"></i>{{ _('Term Marksheet') }}
         </a>
         <a href="{{ url_for('reports.annual_marksheet', class_id=student.class_id, roll_number=student.student_uid or student.roll_number) }}" class="btn btn-sm btn-primary">
-            <i class="fas fa-award me-1"></i>Annual
+            <i class="fas fa-award me-1"></i>{{ _('Annual') }}
         </a>
         <a href="{{ url_for('reports.id_cards', student_query=student.student_uid or student.roll_number, class_id=student.class_id) }}" class="btn btn-sm btn-warning text-dark fw-semibold">
-            <i class="fas fa-address-card me-1"></i>ID Card
+            <i class="fas fa-address-card me-1"></i>{{ _('ID Card') }}
         </a>
         <a href="{{ url_for('operations.certificates', student_query=student.student_uid or student.roll_number, class_id=student.class_id) }}" class="btn btn-sm btn-info text-white">
-            <i class="fas fa-certificate me-1"></i>TC / Testimonial
+            <i class="fas fa-certificate me-1"></i>{{ _('TC / Testimonial') }}
         </a>
-        <a href="{{ url_for('students.edit_student', id=student.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit me-1"></i>Edit</a>
-        <a href="{{ url_for('students.students_list') }}" class="btn btn-sm btn-secondary"><i class="fas fa-arrow-left me-1"></i>Back</a>
+        <a href="{{ url_for('students.edit_student', id=student.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit me-1"></i>{{ _('Edit') }}</a>
+        <a href="{{ url_for('students.students_list') }}" class="btn btn-sm btn-secondary"><i class="fas fa-arrow-left me-1"></i>{{ _('Back') }}</a>
     </div>
 </div>
 
@@ -28,16 +28,16 @@
         <div class="card shadow-sm border-0 text-center">
             <div class="card-body py-5">
                 <img src="{{ student_avatar_url(student) }}" 
-                     alt="Student Photo" class="rounded-circle mb-3 shadow" style="width: 150px; height: 150px; object-fit: cover; border: 4px solid #fff; background: #f8fafc;">
+                     alt="{{ _('Student Photo') }}" class="rounded-circle mb-3 shadow" style="width: 150px; height: 150px; object-fit: cover; border: 4px solid #fff; background: #f8fafc;">
                 <h4 class="mb-0 fw-bold">{{ student.name_en }}</h4>
                 <p class="text-muted mb-2">{{ student.name_bn or '' }}</p>
                 <div class="mb-3">
-                    <span class="badge bg-dark font-monospace fs-6 px-3 py-2 me-1">ID: {{ student.student_uid or 'N/A' }}</span>
-                    <span class="badge bg-primary fs-6 px-3 py-2">Roll: {{ student.roll_number }}</span>
+                    <span class="badge bg-dark font-monospace fs-6 px-3 py-2 me-1">{{ _('ID') }}: {{ student.student_uid or 'N/A' }}</span>
+                    <span class="badge bg-primary fs-6 px-3 py-2">{{ _('Roll') }}: {{ format_num(student.roll_number) }}</span>
                 </div>
-                <h6 class="mb-1">Class: {{ student.class_info.name if student.class_info else 'Not Assigned' }}</h6>
-                <p class="text-muted small mb-1">Section: {{ student.section.name if student.section else 'N/A' }}</p>
-                <span class="badge bg-info text-dark">Session: {{ student.session_year or '2026' }}</span>
+                <h6 class="mb-1">{{ _('Class') }}: {{ student.class_info.name if student.class_info else _('Not Assigned') }}</h6>
+                <p class="text-muted small mb-1">{{ _('Section') }}: {{ student.section.name if student.section else 'N/A' }}</p>
+                <span class="badge bg-info text-dark">{{ _('Session') }}: {{ format_num(student.session_year or '2026') }}</span>
             </div>
         </div>
     </div>
@@ -45,18 +45,18 @@
     <div class="col-md-8">
         <!-- Details Card -->
         <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-dark text-white"><i class="fas fa-info-circle me-2"></i>Academic & Personal Details</div>
+            <div class="card-header bg-dark text-white"><i class="fas fa-info-circle me-2"></i>{{ _('Academic & Personal Details') }}</div>
             <div class="card-body">
                 <table class="table table-bordered mb-0">
                     <tbody>
-                        <tr><th width="30%" class="bg-light">Unique Student ID</th><td class="fw-bold font-monospace text-success fs-5">{{ student.student_uid or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Class Roll (2-Digit)</th><td class="fw-bold text-primary">{{ student.roll_number }}</td></tr>
-                        <tr><th class="bg-light">Session Year</th><td>{{ student.session_year or '2026' }}</td></tr>
-                        <tr><th class="bg-light">Date of Birth</th><td>{{ student.dob or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Gender</th><td>{{ student.gender or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Blood Group</th><td><span class="badge bg-danger">{{ student.blood_group or 'N/A' }}</span></td></tr>
-                        <tr><th class="bg-light">Religion</th><td>{{ student.religion or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Previous Class</th><td>{{ student.previous_class or 'N/A' }}</td></tr>
+                        <tr><th width="30%" class="bg-light">{{ _('Unique Student ID') }}</th><td class="fw-bold font-monospace text-success fs-5">{{ student.student_uid or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Class Roll (2-Digit)') }}</th><td class="fw-bold text-primary">{{ format_num(student.roll_number) }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Session Year') }}</th><td>{{ format_num(student.session_year or '2026') }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Date of Birth') }}</th><td>{{ student.dob or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Gender') }}</th><td>{{ student.gender or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Blood Group') }}</th><td><span class="badge bg-danger">{{ student.blood_group or 'N/A' }}</span></td></tr>
+                        <tr><th class="bg-light">{{ _('Religion') }}</th><td>{{ student.religion or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Previous Class') }}</th><td>{{ student.previous_class or 'N/A' }}</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -64,16 +64,16 @@
 
         <!-- Guardian Card -->
         <div class="card shadow-sm border-0">
-            <div class="card-header bg-dark text-white"><i class="fas fa-users me-2"></i>Guardian & Contact</div>
+            <div class="card-header bg-dark text-white"><i class="fas fa-users me-2"></i>{{ _('Guardian & Contact') }}</div>
             <div class="card-body">
                 <table class="table table-bordered mb-0">
                     <tbody>
-                        <tr><th width="30%" class="bg-light">Father's Name</th><td>{{ student.father_name or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Mother's Name</th><td>{{ student.mother_name or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Guardian's Name</th><td>{{ student.guardian_name or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Student Phone</th><td>{{ student.phone or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Guardian Phone</th><td>{{ student.guardian_phone or 'N/A' }}</td></tr>
-                        <tr><th class="bg-light">Address</th><td>{{ student.address or 'N/A' }}</td></tr>
+                        <tr><th width="30%" class="bg-light">{{ _("Father's Name") }}</th><td>{{ student.father_name or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _("Mother's Name") }}</th><td>{{ student.mother_name or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _("Guardian's Name") }}</th><td>{{ student.guardian_name or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Student Phone') }}</th><td>{{ student.phone or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Guardian Phone') }}</th><td>{{ student.guardian_phone or 'N/A' }}</td></tr>
+                        <tr><th class="bg-light">{{ _('Address') }}</th><td>{{ student.address or 'N/A' }}</td></tr>
                     </tbody>
                 </table>
             </div>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ paper.title }}{{ ' - শিক্ষক উত্তরমালা' if show_answer_key else ' - প্রিন্ট' }}</title>
+    <title>{{ paper.title }} - {{ _('Teacher Answer Key') if show_answer_key else _('Print') }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
@@ -82,26 +82,27 @@
 {% set lh_mode = (setting.letterhead_mode or 'header_only') if lh_img else 'default' %}
 {% set lh_top_mm = setting.letterhead_top_margin_mm if (setting and setting.letterhead_top_margin_mm) else 38 %}
 {% set is_ar_paper = (paper.language_mode == 'ar') %}
+{% set is_en_paper = (paper.language_mode == 'en') %}
 
 <!-- Print Toolbar (Hidden on Print) -->
 <div class="d-print-none bg-white border-bottom py-2 px-3 sticky-top" dir="ltr">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2" style="max-width: 210mm;">
         <div class="d-flex gap-2">
             <a href="{{ url_for('questions.edit_paper', paper_id=paper.id) }}" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-arrow-left me-1"></i> এডিটরে ফিরুন
+                <i class="fas fa-arrow-left me-1"></i> {{ _('Back to Editor') }}
             </a>
             {% if show_answer_key %}
             <a href="{{ url_for('questions.print_paper', paper_id=paper.id) }}" class="btn btn-sm btn-outline-primary">
-                শিক্ষার্থী কপি (উত্তর ছাড়া)
+                {{ _('Student Copy (Without Answers)') }}
             </a>
             {% else %}
             <a href="{{ url_for('questions.print_paper', paper_id=paper.id, answer_key=1) }}" class="btn btn-sm btn-outline-primary">
-                <i class="fas fa-key me-1"></i> শিক্ষক উত্তরমালা কপি
+                <i class="fas fa-key me-1"></i> {{ _('Teacher Answer Key Copy') }}
             </a>
             {% endif %}
         </div>
         <button type="button" onclick="window.print()" class="btn btn-sm btn-primary px-3">
-            <i class="fas fa-print me-1"></i> প্রিন্ট / PDF সেভ করুন
+            <i class="fas fa-print me-1"></i> {{ _('Print / Save PDF') }}
         </button>
     </div>
 </div>
@@ -152,6 +153,8 @@
             <div class="small fw-semibold">
                 {% if is_ar_paper %}
                     الصف: {{ paper.class_name or '—' }} &nbsp;|&nbsp; المادة: {{ paper.subject_name or '—' }}
+                {% elif is_en_paper %}
+                    Class: {{ paper.class_name or '—' }} &nbsp;|&nbsp; Subject: {{ paper.subject_name or '—' }}
                 {% else %}
                     শ্রেণি: {{ paper.class_name or '—' }} &nbsp;|&nbsp; বিষয়: {{ paper.subject_name or '—' }}
                 {% endif %}
@@ -161,11 +164,13 @@
         <!-- Time & Marks Meta Bar -->
         <div class="d-flex justify-content-between align-items-center border-top border-bottom border-dark py-1 px-1 mb-2 small fw-semibold">
             <div>
-                {% if is_ar_paper %}الوقت: {{ paper.duration_text }}{% else %}সময়: {{ paper.duration_text }}{% endif %}
+                {% if is_ar_paper %}الوقت: {{ paper.duration_text }}{% elif is_en_paper %}Time: {{ paper.duration_text }}{% else %}সময়: {{ paper.duration_text }}{% endif %}
             </div>
             <div>
                 {% if is_ar_paper %}
                     الدرجة الكاملة: {{ fmt_qnum(paper.full_marks) }}
+                {% elif is_en_paper %}
+                    Full Marks: {{ fmt_qnum(paper.full_marks) }}
                 {% else %}
                     পূর্ণমান: {{ fmt_qnum(paper.full_marks) }}
                 {% endif %}
@@ -228,7 +233,7 @@
 
                     {% if show_answer_key and q.answer_key %}
                     <div class="qp-ans-box">
-                        <strong>উত্তর:</strong> {{ q.answer_key }}
+                        <strong>{{ _('Answer') }}:</strong> {{ q.answer_key }}
                     </div>
                     {% endif %}
                 </div>

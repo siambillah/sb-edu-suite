@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Student Attendance & Monthly Summary{% endblock %}
+{% block title %}{{ _('Student Attendance & Monthly Summary') }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom d-print-none">
     <div>
-        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-clipboard-check me-2 text-success"></i>Student Attendance</h1>
-        <small class="text-muted">দৈনিক হাজিরা এন্ট্রি ও মাসিক উপস্থিতির রিপোর্ট (স্বয়ংক্রিয়ভাবে মার্কশিটে যুক্ত হবে)</small>
+        <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-clipboard-check me-2 text-success"></i>{{ _('Student Attendance') }}</h1>
+        <small class="text-muted">{{ _('Daily attendance entry and monthly attendance report (automatically synced to marksheets)') }}</small>
     </div>
     {% if active_tab == 'report' and summary_rows %}
     <div class="d-flex gap-2">
         <a href="{{ url_for('operations.attendance_entry', tab='report', class_id=selected_class, section_id=selected_section, session_year=selected_session, report_month=report_month, export='excel') }}" class="btn btn-success fw-semibold">
-            <i class="fas fa-file-excel me-1"></i> Export Excel
+            <i class="fas fa-file-excel me-1"></i> {{ _('Export Excel') }}
         </a>
         <button onclick="window.print()" class="btn btn-dark fw-semibold">
-            <i class="fas fa-print me-1"></i> Print Report
+            <i class="fas fa-print me-1"></i> {{ _('Print Report') }}
         </button>
     </div>
     {% endif %}
@@ -24,13 +24,13 @@
     <li class="nav-item">
         <a class="nav-link {{ 'active text-success' if active_tab != 'report' else 'text-secondary' }}"
            href="{{ url_for('operations.attendance_entry', tab='entry', class_id=selected_class, section_id=selected_section, session_year=selected_session, att_date=att_date) }}">
-            <i class="fas fa-user-check me-1"></i> Daily Attendance Entry
+            <i class="fas fa-user-check me-1"></i> {{ _('Daily Attendance Entry') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ 'active text-primary' if active_tab == 'report' else 'text-secondary' }}"
            href="{{ url_for('operations.attendance_entry', tab='report', class_id=selected_class, section_id=selected_section, session_year=selected_session, report_month=report_month) }}">
-            <i class="fas fa-chart-bar me-1"></i> Monthly / Session Summary
+            <i class="fas fa-chart-bar me-1"></i> {{ _('Monthly / Session Summary') }}
         </a>
     </li>
 </ul>
@@ -41,27 +41,27 @@
         <form method="GET" action="{{ url_for('operations.attendance_entry') }}" class="row g-3 align-items-end">
             <input type="hidden" name="tab" value="{{ active_tab }}">
             <div class="col-md-2">
-                <label class="form-label fw-semibold small text-secondary">Session</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('Session') }}</label>
                 <select name="session_year" class="form-select form-select-sm border-primary">
-                    <option value="">All Sessions</option>
+                    <option value="">{{ _('All Sessions') }}</option>
                     {% for yr in sessions %}
-                        <option value="{{ yr }}" {% if selected_session == yr %}selected{% endif %}>{{ yr }}</option>
+                        <option value="{{ yr }}" {% if selected_session == yr %}selected{% endif %}>{{ format_num(yr) }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-semibold small text-secondary">Class *</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('Class') }} *</label>
                 <select name="class_id" id="classSelect" class="form-select form-select-sm border-primary" onchange="filterSections()" required>
-                    <option value="">Select Class...</option>
+                    <option value="">{{ _('Select Class...') }}</option>
                     {% for c in classes %}
                         <option value="{{ c.id }}" {% if selected_class|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-semibold small text-secondary">Section</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('Section') }}</label>
                 <select name="section_id" id="sectionSelect" class="form-select form-select-sm border-primary">
-                    <option value="">All / None</option>
+                    <option value="">{{ _('All / None') }}</option>
                     {% for s in sections %}
                         <option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
                     {% endfor %}
@@ -70,19 +70,19 @@
 
             {% if active_tab == 'report' %}
             <div class="col-md-3">
-                <label class="form-label fw-semibold small text-secondary">Month (YYYY-MM or leave blank for all)</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('Month (YYYY-MM or leave blank for all)') }}</label>
                 <input type="month" name="report_month" class="form-control form-control-sm border-primary" value="{{ report_month if report_month != 'all' else '' }}">
             </div>
             {% else %}
             <div class="col-md-3">
-                <label class="form-label fw-semibold small text-secondary">Attendance Date *</label>
+                <label class="form-label fw-semibold small text-secondary">{{ _('Attendance Date') }} *</label>
                 <input type="date" name="att_date" class="form-control form-control-sm border-success fw-bold" value="{{ att_date }}" required>
             </div>
             {% endif %}
 
             <div class="col-md-2">
                 <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2">
-                    <i class="fas fa-search me-1"></i> Load Students
+                    <i class="fas fa-search me-1"></i> {{ _('Load Students') }}
                 </button>
             </div>
         </form>
@@ -94,34 +94,34 @@
     {% if summary_rows %}
     <div class="card border-0">
         <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
-            <span class="fw-bold"><i class="fas fa-calendar-check me-2 text-info"></i>Attendance Summary ({{ report_month if report_month else 'All Dates' }})</span>
-            <span class="badge bg-info text-dark">Students: {{ summary_rows|length }}</span>
+            <span class="fw-bold"><i class="fas fa-calendar-check me-2 text-info"></i>{{ _('Attendance Summary') }} ({{ report_month if report_month else _('All Dates') }})</span>
+            <span class="badge bg-info text-dark">{{ _('Students') }}: {{ format_num(summary_rows|length) }}</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover table-bordered align-middle text-center mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Roll</th>
-                            <th>Student ID</th>
-                            <th class="text-start ps-3">Student Name</th>
-                            <th>Total Days</th>
-                            <th class="text-success">Present</th>
-                            <th class="text-warning">Late</th>
-                            <th class="text-danger">Absent</th>
-                            <th width="22%">Attendance %</th>
+                            <th>{{ _('Roll') }}</th>
+                            <th>{{ _('Student ID') }}</th>
+                            <th class="text-start ps-3">{{ _('Student Name') }}</th>
+                            <th>{{ _('Total Days') }}</th>
+                            <th class="text-success">{{ _('Present') }}</th>
+                            <th class="text-warning">{{ _('Late') }}</th>
+                            <th class="text-danger">{{ _('Absent') }}</th>
+                            <th width="22%">{{ _('Attendance %') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for r in summary_rows %}
                         <tr>
-                            <td class="fw-bold text-primary">{{ r.student.roll_number }}</td>
+                            <td class="fw-bold text-primary">{{ format_num(r.student.roll_number) }}</td>
                             <td><span class="badge bg-dark font-monospace">{{ r.student.student_uid or 'N/A' }}</span></td>
                             <td class="text-start ps-3 fw-semibold">{{ r.student.name_en }}</td>
-                            <td class="fw-bold">{{ r.total }}</td>
-                            <td class="text-success fw-bold">{{ r.present }}</td>
-                            <td class="text-warning fw-bold">{{ r.late }}</td>
-                            <td class="text-danger fw-bold">{{ r.absent }}</td>
+                            <td class="fw-bold">{{ format_num(r.total) }}</td>
+                            <td class="text-success fw-bold">{{ format_num(r.present) }}</td>
+                            <td class="text-warning fw-bold">{{ format_num(r.late) }}</td>
+                            <td class="text-danger fw-bold">{{ format_num(r.absent) }}</td>
                             <td>
                                 {% if r.total > 0 %}
                                 <div class="d-flex align-items-center gap-2 px-2">
@@ -129,10 +129,10 @@
                                         <div class="progress-bar {{ 'bg-success' if r.percentage >= 75 else ('bg-warning' if r.percentage >= 50 else 'bg-danger') }}"
                                              style="width: {{ r.percentage }}%;"></div>
                                     </div>
-                                    <small class="fw-bold">{{ r.percentage }}%</small>
+                                    <small class="fw-bold">{{ format_num(r.percentage) }}%</small>
                                 </div>
                                 {% else %}
-                                    <span class="text-muted small">No records</span>
+                                    <span class="text-muted small">{{ _('No records') }}</span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -143,11 +143,11 @@
         </div>
     </div>
     {% elif selected_class %}
-        <div class="alert alert-warning text-center">এই ক্লাসে কোনো শিক্ষার্থী পাওয়া যায়নি।</div>
+        <div class="alert alert-warning text-center">{{ _('No students found in this class.') }}</div>
     {% else %}
         <div class="alert alert-light border text-center text-muted py-5">
             <i class="fas fa-chart-bar fa-3x mb-3 text-primary opacity-50"></i>
-            <h5>উপস্থিতির রিপোর্ট দেখতে উপরে Class ও Month নির্বাচন করে Load Students ক্লিক করুন।</h5>
+            <h5>{{ _('Select Class and Month above and click Load Students to view the attendance report.') }}</h5>
         </div>
     {% endif %}
 
@@ -163,18 +163,18 @@
         <div class="card border-0">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
-                    <span class="fw-bold text-dark"><i class="fas fa-calendar-day me-2 text-success"></i>Date: {{ att_date }}</span>
-                    <span class="badge bg-primary ms-2">{{ students|length }} Students</span>
+                    <span class="fw-bold text-dark"><i class="fas fa-calendar-day me-2 text-success"></i>{{ _('Date') }}: {{ att_date }}</span>
+                    <span class="badge bg-primary ms-2">{{ format_num(students|length) }} {{ _('Students') }}</span>
                 </div>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-sm btn-outline-success fw-semibold" onclick="markAllStatus('Present')">
-                        <i class="fas fa-check-double me-1"></i> Mark All Present
+                        <i class="fas fa-check-double me-1"></i> {{ _('Mark All Present') }}
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" onclick="markAllStatus('Absent')">
-                        <i class="fas fa-times-circle me-1"></i> Mark All Absent
+                        <i class="fas fa-times-circle me-1"></i> {{ _('Mark All Absent') }}
                     </button>
                     <button type="submit" class="btn btn-sm btn-success fw-bold px-3">
-                        <i class="fas fa-save me-1"></i> Save Attendance
+                        <i class="fas fa-save me-1"></i> {{ _('Save Attendance') }}
                     </button>
                 </div>
             </div>
@@ -184,11 +184,11 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-dark">
                             <tr>
-                                <th class="ps-3" width="8%">Roll</th>
-                                <th width="14%">Student ID</th>
-                                <th width="26%">Student Name</th>
-                                <th width="30%" class="text-center">Attendance Status</th>
-                                <th width="22%">Remarks (Optional)</th>
+                                <th class="ps-3" width="8%">{{ _('Roll') }}</th>
+                                <th width="14%">{{ _('Student ID') }}</th>
+                                <th width="26%">{{ _('Student Name') }}</th>
+                                <th width="30%" class="text-center">{{ _('Attendance Status') }}</th>
+                                <th width="22%">{{ _('Remarks (Optional)') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -197,7 +197,7 @@
                             {% set cur_status = existing.status if existing else 'Present' %}
                             <tr>
                                 <td class="ps-3 fw-bold text-primary">
-                                    {{ st.roll_number }}
+                                    {{ format_num(st.roll_number) }}
                                     <input type="hidden" name="student_ids" value="{{ st.id }}">
                                 </td>
                                 <td><span class="badge bg-secondary font-monospace">{{ st.student_uid or 'N/A' }}</span></td>
@@ -205,17 +205,17 @@
                                 <td class="text-center">
                                     <div class="btn-group btn-group-sm" role="group">
                                         <input type="radio" class="btn-check att-radio" data-status="Present" name="status_{{ st.id }}" id="p_{{ st.id }}" value="Present" {% if cur_status == 'Present' %}checked{% endif %}>
-                                        <label class="btn btn-outline-success fw-semibold" for="p_{{ st.id }}"><i class="fas fa-check me-1"></i>Present</label>
+                                        <label class="btn btn-outline-success fw-semibold" for="p_{{ st.id }}"><i class="fas fa-check me-1"></i>{{ _('Present') }}</label>
 
                                         <input type="radio" class="btn-check att-radio" data-status="Late" name="status_{{ st.id }}" id="l_{{ st.id }}" value="Late" {% if cur_status == 'Late' %}checked{% endif %}>
-                                        <label class="btn btn-outline-warning fw-semibold" for="l_{{ st.id }}"><i class="fas fa-clock me-1"></i>Late</label>
+                                        <label class="btn btn-outline-warning fw-semibold" for="l_{{ st.id }}"><i class="fas fa-clock me-1"></i>{{ _('Late') }}</label>
 
                                         <input type="radio" class="btn-check att-radio" data-status="Absent" name="status_{{ st.id }}" id="a_{{ st.id }}" value="Absent" {% if cur_status == 'Absent' %}checked{% endif %}>
-                                        <label class="btn btn-outline-danger fw-semibold" for="a_{{ st.id }}"><i class="fas fa-times me-1"></i>Absent</label>
+                                        <label class="btn btn-outline-danger fw-semibold" for="a_{{ st.id }}"><i class="fas fa-times me-1"></i>{{ _('Absent') }}</label>
                                     </div>
                                 </td>
                                 <td class="pe-3">
-                                    <input type="text" name="remarks_{{ st.id }}" class="form-control form-control-sm" placeholder="Sick / Leave..." value="{{ existing.remarks if existing and existing.remarks else '' }}">
+                                    <input type="text" name="remarks_{{ st.id }}" class="form-control form-control-sm" placeholder="{{ _('Sick / Leave...') }}" value="{{ existing.remarks if existing and existing.remarks else '' }}">
                                 </td>
                             </tr>
                             {% endfor %}
@@ -226,17 +226,17 @@
 
             <div class="card-footer bg-light text-end py-3">
                 <button type="submit" class="btn btn-success btn-lg fw-bold px-5 shadow-sm">
-                    <i class="fas fa-save me-2"></i> Save Attendance ({{ att_date }})
+                    <i class="fas fa-save me-2"></i> {{ _('Save Attendance') }} ({{ att_date }})
                 </button>
             </div>
         </div>
     </form>
     {% elif selected_class %}
-        <div class="alert alert-warning text-center">নির্বাচিত ক্লাসে কোনো শিক্ষার্থী পাওয়া যায়নি।</div>
+        <div class="alert alert-warning text-center">{{ _('No students found in the selected class.') }}</div>
     {% else %}
         <div class="alert alert-light border text-center text-muted py-5">
             <i class="fas fa-clipboard-check fa-3x mb-3 text-success opacity-50"></i>
-            <h5>দৈনিক হাজিরা নিতে উপরে Class এবং Date নির্বাচন করে Load Students ক্লিক করুন।</h5>
+            <h5>{{ _('Select Class and Date above and click Load Students to take daily attendance.') }}</h5>
         </div>
     {% endif %}
 {% endif %}
