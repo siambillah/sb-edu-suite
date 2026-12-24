@@ -385,9 +385,10 @@
         </div>
         <div class="row g-4">
             {% for st in leadership_cards %}
+            {% set st_avatar = media_url(st.avatar_path) if st.avatar_path else url_for('static', filename='img/avatar_neutral.svg') %}
             <div class="col-6 col-md-3">
                 <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
-                    <img src="{{ url_for('static', filename=st.avatar_path) }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-3 border" style="width: 86px; height: 86px; object-fit: cover; object-position: top;">
+                    <img src="{{ st_avatar }}" alt="{{ st.name }}" class="rounded-circle mx-auto mb-3 border bg-light" style="width: 86px; height: 86px; object-fit: cover; object-position: top;">
                     <div class="fw-bold text-dark">{{ st.name_bn if (is_bn and st.name_bn) else st.name }}</div>
                     <div class="small text-primary fw-medium mt-1 mb-2">{{ st.designation }}</div>
                     {% if st.subjects %}

@@ -617,18 +617,22 @@ def build_public_site_home_context():
     )
 
     today_str = datetime.now().strftime('%Y-%m-%d')
-    popup_candidates = (
-        scope_model_query(WebsiteNotice.query, WebsiteNotice)
-        .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
-        .filter(WebsiteNotice.show_as_popup == True)  # noqa: E712
-        .order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc())
-        .limit(5)
-        .all()
-    )
-    popup_notices = [
-        n for n in popup_candidates
-        if not n.popup_expires_at or str(n.popup_expires_at).strip() >= today_str
-    ]
+    popup_notices = []
+    try:
+        popup_candidates = (
+            scope_model_query(WebsiteNotice.query, WebsiteNotice)
+            .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+            .filter(WebsiteNotice.show_as_popup == True)  # noqa: E712
+            .order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc())
+            .limit(5)
+            .all()
+        )
+        popup_notices = [
+            n for n in popup_candidates
+            if not n.popup_expires_at or str(n.popup_expires_at).strip() >= today_str
+        ]
+    except Exception:
+        popup_notices = []
 
     gallery_items = (
         scope_model_query(WebsiteGallery.query, WebsiteGallery)
