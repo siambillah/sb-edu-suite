@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="{{ display_school_name or (site_setting.school_name if site_setting and site_setting.school_name else 'SB EduSuite') }}">
     <meta name="apple-mobile-web-app-title" content="{{ display_school_name or (site_setting.school_name if site_setting and site_setting.school_name else 'SB EduSuite') }}">
     <title>{% block title %}{{ display_school_name or (site_setting.school_name if site_setting and site_setting.school_name else 'SB EduSuite') }}{% endblock %}</title>
-    <link rel="icon" type="image/png" href="{{ safe_url_for('main.pwa_icon', fallback='/pwa-icon/192.png', size=192) }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ safe_url_for('main.pwa_icon', fallback='/pwa-icon/180.png', size=180) }}">
-    <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}">
+    <link rel="icon" type="image/png" href="{{ safe_url_for('main.pwa_icon', fallback='/pwa-icon/192.png', size=192) }}?v={{ pwa_ver or '3' }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ safe_url_for('main.pwa_icon', fallback='/pwa-icon/180.png', size=180) }}?v={{ pwa_ver or '3' }}">
+    <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}?v={{ pwa_ver or '3' }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">

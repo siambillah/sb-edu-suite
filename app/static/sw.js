@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sb-school-pwa-v2';
+const CACHE_NAME = 'sb-school-pwa-v3';
 const PRECACHE_URLS = [
   '/static/vendor/bootstrap/css/bootstrap.min.css',
   '/static/vendor/bootstrap/js/bootstrap.bundle.min.js',

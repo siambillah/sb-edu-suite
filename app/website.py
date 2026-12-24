@@ -313,13 +313,7 @@ def _build_teacher_cards(staff_rows, user_rows, linked_uids, inst_type='school')
 
     cards = []
     for idx, st in enumerate(staff_rows):
-        desig_lower = (st.designation or '').lower()
-        if 'principal' in desig_lower and 'vice' not in desig_lower:
-            avatar = 'img/demo/principal_portrait.jpg'
-        elif any(k in (st.name or '').lower() for k in ('mst.', 'fatema', 'nusrat', 'farhana', 'salma', 'ayesha', 'female')):
-            avatar = 'img/demo/teacher_2.jpg'
-        else:
-            avatar = 'img/demo/teacher_1.jpg'
+        avatar = (getattr(st, 'photo_path', None) or '').strip() or None
         cards.append({
             'name': st.name,
             'name_bn': st.name_bn,
@@ -339,7 +333,7 @@ def _build_teacher_cards(staff_rows, user_rows, linked_uids, inst_type='school')
                 'department': 'শিক্ষাবিভাগ' if is_bn else 'Academic Dept.',
                 'phone': u.phone,
                 'joining_date': None,
-                'avatar_path': 'img/demo/teacher_1.jpg',
+                'avatar_path': None,
                 'subjects': assigned_map.get(u.id, ['সাধারণ শিক্ষা' if is_bn else 'General Studies'])[:4],
             })
     return cards

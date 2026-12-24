@@ -493,6 +493,7 @@ class StaffProfile(db.Model):
     shift_end = db.Column(db.String(10), default='14:00')
     late_grace_minutes = db.Column(db.Integer, default=15)
     joining_date = db.Column(db.String(20), nullable=True)
+    photo_path = db.Column(db.String(255), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 

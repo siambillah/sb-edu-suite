@@ -17,7 +17,7 @@
             {% for t in teachers %}
             <div class="col-sm-6 col-md-4 col-lg-3">
                 <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
-                    {% set avatar_src = media_url(t.avatar_path) if t.avatar_path else url_for('static', filename='img/demo/teacher_1.jpg') %}
+                    {% set avatar_src = media_url(t.avatar_path) if t.avatar_path else url_for('static', filename='img/avatar_neutral.svg') %}
                     <img src="{{ avatar_src }}" alt="{{ t.name }}" class="rounded-circle mb-3 border" style="width: 92px; height: 92px; object-fit: cover; object-position: top;">
                     <h6 class="fw-bold text-dark mb-1">{{ t.name_bn if (current_lang == 'bn' and t.name_bn) else t.name }}</h6>
                     <div class="small text-primary fw-semibold mb-2">{{ t.designation }}</div>

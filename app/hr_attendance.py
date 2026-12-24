@@ -26,12 +26,29 @@ from app.services.biometric_sync import (
     parse_adms_attlog,
     parse_biometric_log_file,
 )
+from app.paths import get_uploads_dir
 from app.services.excel_handler import generate_xlsx_bytes
+from app.services.media_service import save_compressed_image
 from app.services.module_service import module_required
 from app.services.share_service import amount_to_words
 from app.services.tenant_service import get_scoped_or_404, get_tenant_setting, scope_model_query
+import uuid
+from werkzeug.utils import secure_filename
 
 hr_bp = Blueprint('hr', __name__)
+
+
+def _save_staff_photo(file_obj):
+    if not file_obj or not getattr(file_obj, 'filename', ''):
+        return None
+    orig = secure_filename(file_obj.filename)
+    ext = os.path.splitext(orig)[1].lower()
+    if ext not in ('.png', '.jpg', '.jpeg', '.webp'):
+        return None
+    fname = f"staff_{uuid.uuid4().hex[:12]}{ext}"
+    dest = os.path.join(get_uploads_dir(), 'staff', fname)
+    save_compressed_image(file_obj, dest, max_size=(800, 800), quality=85)
+    return f"uploads/staff/{fname}"
 
 
 def _safe_int(val, default=None):
@@ -259,6 +276,11 @@ def staff_list():
             staff.shift_end = (request.form.get('shift_end') or '14:00').strip()
             staff.late_grace_minutes = max(0, _safe_int(request.form.get('late_grace_minutes'), 15))
             staff.joining_date = (request.form.get('joining_date') or '').strip() or None
+            if request.form.get('remove_photo') == '1':
+                staff.photo_path = None
+            uploaded_photo = _save_staff_photo(request.files.get('photo'))
+            if uploaded_photo:
+                staff.photo_path = uploaded_photo
             db.session.commit()
             log_activity("STAFF_UPDATED", "StaffProfile", staff.id, f"Updated {staff.name}")
             flash(f"Staff '{staff.name}' updated successfully.", "success")
@@ -291,6 +313,7 @@ def staff_list():
             shift_end=(request.form.get('shift_end') or '14:00').strip(),
             late_grace_minutes=max(0, _safe_int(request.form.get('late_grace_minutes'), 15)),
             joining_date=(request.form.get('joining_date') or '').strip() or None,
+            photo_path=_save_staff_photo(request.files.get('photo')),
             is_active=True,
         )
         db.session.add(staff)

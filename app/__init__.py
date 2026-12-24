@@ -221,6 +221,9 @@ def ensure_database_schema_for_engine(engine):
             ("branch_id", "INTEGER"),
             ("voucher_id", "INTEGER"),
         ],
+        "staff_profile": [
+            ("photo_path", "VARCHAR(255)"),
+        ],
     }
 
     index_specs = [
@@ -457,19 +460,26 @@ def create_app():
                 if cf['filename'] == target_fname:
                     custom_font_item = cf
                     break
+        import hashlib
         from app.services.i18n import get_current_lang
         _lang = get_current_lang()
         _s_en = (getattr(st, 'school_name', None) or '').strip() if st else ''
         _s_bn = (getattr(st, 'school_name_bn', None) or '').strip() if st else ''
         _a_en = (getattr(st, 'school_address', None) or '').strip() if st else ''
         _a_bn = (getattr(st, 'school_address_bn', None) or '').strip() if st else ''
+        _logo = (getattr(st, 'school_logo', None) or '').strip() if st else ''
+        _tenant_obj = getattr(g, 'current_tenant', None)
+        _slug = (getattr(_tenant_obj, 'slug', None) or 'default').strip() if _tenant_obj else 'default'
+        _disp_name = (_s_bn if (_lang == 'bn' and _s_bn) else (_s_en or _s_bn or 'SB EduSuite'))
+        _pwa_ver = hashlib.md5(f"{_slug}:{_logo}:{_disp_name}:{_lang}".encode('utf-8')).hexdigest()[:10]
         return {
             'available_custom_fonts': custom_fonts,
             'active_ui_accent': accent,
             'active_bangla_font': font_choice,
             'active_custom_font_item': custom_font_item,
-            'display_school_name': (_s_bn if (_lang == 'bn' and _s_bn) else (_s_en or _s_bn or 'SB EduSuite')),
+            'display_school_name': _disp_name,
             'display_school_address': (_a_bn if (_lang == 'bn' and _a_bn) else (_a_en or _a_bn)),
+            'pwa_ver': _pwa_ver,
         }
 
     app.before_request(resolve_tenant_and_branch)

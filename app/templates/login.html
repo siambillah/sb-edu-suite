@@ -4,8 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
+    <meta name="application-name" content="{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}">
+    <meta name="apple-mobile-web-app-title" content="{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}">
     <title>{{ _('Login') }} - {{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}</title>
-    <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('main.pwa_icon', size=192) }}?v={{ pwa_ver or '3' }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('main.pwa_icon', size=180) }}?v={{ pwa_ver or '3' }}">
+    <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}?v={{ pwa_ver or '3' }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">

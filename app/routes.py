@@ -159,7 +159,7 @@ def pwa_manifest():
 
     logo_rel = (getattr(setting, 'school_logo', None) or '').strip() if setting else ''
     slug_part = (getattr(tenant, 'slug', None) or 'default').strip() if tenant else 'default'
-    ver_hash = hashlib.md5(f"{slug_part}:{logo_rel}:{app_name}".encode('utf-8')).hexdigest()[:10]
+    ver_hash = hashlib.md5(f"{slug_part}:{logo_rel}:{app_name}:{lang}".encode('utf-8')).hexdigest()[:10]
 
     manifest_data = {
         'id': '/',
@@ -242,7 +242,7 @@ def pwa_icon(size):
                 out = io.BytesIO()
                 canvas.convert('RGB').save(out, format='PNG', optimize=True)
                 resp = Response(out.getvalue(), mimetype='image/png')
-                resp.headers['Cache-Control'] = 'public, max-age=3600'
+                resp.headers['Cache-Control'] = 'no-cache, must-revalidate'
                 return resp
         except Exception:
             pass
@@ -250,7 +250,7 @@ def pwa_icon(size):
     static_img_dir = os.path.join(get_bundle_root(), 'app', 'static', 'img')
     fallback_name = 'pwa-512.png' if target_size >= 256 else 'pwa-192.png'
     resp = send_from_directory(static_img_dir, fallback_name, mimetype='image/png')
-    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    resp.headers['Cache-Control'] = 'no-cache, must-revalidate'
     return resp
 
 
