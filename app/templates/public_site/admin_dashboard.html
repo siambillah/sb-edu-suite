@@ -9,25 +9,38 @@
         <p class="text-muted small mb-0">{{ _('Manage school public website info, principal photo, navigation menus, hero slider, academic programs, and pages.') }}</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Website CMS') if can_publish else _('My Pages & Drafts') }}</a>
+        {% if can_publish %}
+        <a href="{{ url_for('website.admin_review_queue') }}" class="btn btn-sm btn-outline-danger fw-semibold">
+            <i class="fas fa-clipboard-check me-1"></i>{{ _('Review Queue') }}
+            {% if pending_review_count %}<span class="badge bg-danger ms-1">{{ format_num(pending_review_count) }}</span>{% endif %}
+        </a>
+        {% endif %}
         <a href="{{ url_for('website.admin_committee') }}" class="btn btn-sm btn-outline-success fw-semibold"><i class="fas fa-users me-1"></i>{{ _('Committees') }} ({{ format_num(stats.committee_groups or 0) }})</a>
         <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }} ({{ format_num(stats.notices) }})</a>
         <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Gallery') }} ({{ format_num(stats.gallery) }})</a>
+        {% if has_perm('admissions.manage') %}
         <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold">{{ _('Online Admission') }} ({{ format_num(stats.pending_admissions) }})</a>
+        {% endif %}
         <a href="{{ url_for('main.public_home') }}" target="_blank" class="btn btn-sm btn-dark fw-semibold"><i class="fas fa-external-link-alt me-1"></i>{{ _('Public Website') }}</a>
     </div>
 </div>
 
+{% if can_site_profile %}
 <!-- Quick Section Jump Links -->
 <div class="d-flex flex-wrap gap-2 mb-4">
     <a href="#cms-general-section" class="btn btn-sm btn-light border"><i class="fas fa-user-tie me-1 text-primary"></i>হেডমাস্টার ও প্রতিষ্ঠান প্রোফাইল</a>
     <a href="#cms-seo-section" class="btn btn-sm btn-light border"><i class="fas fa-search me-1 text-danger"></i>কাস্টম SEO ও সাইটম্যাপ</a>
+    {% if gov_caps and gov_caps.nav_json %}
     <a href="#cms-nav-section" class="btn btn-sm btn-light border"><i class="fas fa-bars me-1 text-success"></i>হেডার ও ফুটার মেনু</a>
+    {% endif %}
     <a href="#cms-hero-section" class="btn btn-sm btn-light border"><i class="fas fa-images me-1 text-info"></i>হিরো স্লাইডার ({{ format_num(hero_slides|length) }})</a>
     <a href="#cms-programs-section" class="btn btn-sm btn-light border"><i class="fas fa-graduation-cap me-1 text-warning"></i>একাডেমিক প্রোগ্রাম ও শিফট ({{ format_num(academic_programs|length) }})</a>
 </div>
+{% endif %}
 
 <div class="row g-4 mb-4" id="cms-general-section">
+    {% if can_site_profile %}
     <!-- School Website Info & Principal Photo/Message -->
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm">
@@ -109,6 +122,31 @@
                             <input type="text" name="office_hours_en" class="form-control form-control-sm" value="{{ setting.office_hours_en or '' }}" placeholder="Sat – Thu, 8:00 AM – 2:30 PM">
                         </div>
                     </div>
+                    <div class="border rounded-3 p-2 bg-light mb-3">
+                        <input type="hidden" name="admission_banner_present" value="1">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="admission_banner_enabled" value="1" id="admBannerEn" {% if setting.admission_banner_enabled %}checked{% endif %}>
+                            <label class="form-check-label small fw-bold text-primary" for="admBannerEn">
+                                <i class="fas fa-clock me-1"></i>{{ _('Scheduled Homepage Admission Banner') }}
+                            </label>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <input type="text" name="admission_banner_title" class="form-control form-control-sm" value="{{ setting.admission_banner_title or '' }}" placeholder="Banner Title (EN)">
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" name="admission_banner_title_bn" class="form-control form-control-sm" value="{{ setting.admission_banner_title_bn or '' }}" placeholder="ভর্তি ব্যানার শিরোনাম (বাংলা)">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-muted mb-0" style="font-size:0.72rem;">{{ _('Auto-Publish At') }}</label>
+                                <input type="datetime-local" name="admission_banner_publish_at" class="form-control form-control-sm" value="{{ setting.admission_banner_publish_at or '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-muted mb-0" style="font-size:0.72rem;">{{ _('Auto-Expire At') }}</label>
+                                <input type="datetime-local" name="admission_banner_expires_at" class="form-control form-control-sm" value="{{ setting.admission_banner_expires_at or '' }}">
+                            </div>
+                        </div>
+                    </div>
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
                         <i class="fas fa-save me-1"></i> {{ _('Save') }}
                     </button>
@@ -116,14 +154,16 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
-    <!-- Website Pages (About, Principal, History, Contact) -->
-    <div class="col-lg-7">
+    <!-- Website Pages (About, Principal, History, Contact & Custom Pages) -->
+    <div class="{{ 'col-lg-7' if can_site_profile else 'col-12' }}">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white fw-bold py-3">
-                <i class="fas fa-file-alt text-success me-2"></i>Website Pages (About / Principal / History / Contact)
+                <i class="fas fa-file-alt text-success me-2"></i>{{ 'Website Pages (About / Principal / History / Contact)' if can_site_profile else _('My Pages & Drafts') }}
             </div>
             <div class="card-body">
+                {% if can_site_profile %}
                 <ul class="nav nav-pills mb-3" id="cmsPageTabs" role="tablist">
                     {% for s in standard_slugs %}
                     <li class="nav-item" role="presentation">
@@ -185,6 +225,7 @@
                     </div>
                     {% endfor %}
                 </div>
+                {% endif %}
 
                 <!-- Custom CMS Pages -->
                 <div class="mt-4 pt-3 border-top">
@@ -198,11 +239,29 @@
                             <div>
                                 <a href="{{ url_for('website.page_view', slug=cp.slug) }}" target="_blank" class="fw-semibold text-decoration-none">/page/{{ cp.slug }}</a>
                                 <span class="text-muted ms-1">— {{ cp.title_bn or cp.title }}</span>
-                                {% if cp.is_active is sameas false %}<span class="badge bg-secondary ms-1">Hidden</span>{% endif %}
+                                {% set cp_rev = cp.review_status or ('published' if (cp.is_active is none or cp.is_active) else 'draft') %}
+                                {% if cp_rev == 'pending_review' %}
+                                    <span class="badge bg-warning text-dark ms-1">{{ _('Pending Review') }}</span>
+                                {% elif cp_rev == 'rejected' %}
+                                    <span class="badge bg-danger ms-1">{{ _('Rejected') }}</span>
+                                {% elif cp_rev == 'draft' or cp.is_active is sameas false %}
+                                    <span class="badge bg-secondary ms-1">{{ _('Draft') }}</span>
+                                {% else %}
+                                    <span class="badge bg-success ms-1">{{ _('Published') }}</span>
+                                {% endif %}
                             </div>
-                            <form method="POST" action="{{ url_for('website.admin_delete_page', id=cp.id) }}" class="d-inline" onsubmit="return confirm('Delete custom page /page/{{ cp.slug }}?');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
-                            </form>
+                            <div class="d-inline-flex gap-1">
+                                {% if (not can_publish) and cp.created_by_id == current_user.id and cp.review_status in ('draft', 'rejected') %}
+                                <form method="POST" action="{{ url_for('website.admin_submit_for_review', entity_type='page', item_id=cp.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2" title="{{ _('Submit for Review') }}"><i class="fas fa-paper-plane"></i></button>
+                                </form>
+                                {% endif %}
+                                {% if can_publish %}
+                                <form method="POST" action="{{ url_for('website.admin_delete_page', id=cp.id) }}" class="d-inline" onsubmit="return confirm('Delete custom page /page/{{ cp.slug }}?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                                </form>
+                                {% endif %}
+                            </div>
                         </div>
                         {% endfor %}
                     </div>
@@ -229,7 +288,11 @@
                             <input type="text" name="meta_description" class="form-control form-control-sm" placeholder="SEO Meta Description (Optional)">
                         </div>
                         <div class="col-md-2 d-grid">
+                            {% if can_publish %}
                             <button type="submit" class="btn btn-sm btn-outline-primary fw-bold"><i class="fas fa-plus"></i> Add</button>
+                            {% else %}
+                            <button type="submit" name="submit_action" value="submit_review" class="btn btn-sm btn-primary fw-bold"><i class="fas fa-paper-plane"></i> {{ _('Submit for Review') }}</button>
+                            {% endif %}
                         </div>
                     </form>
                 </div>
@@ -238,11 +301,18 @@
     </div>
 </div>
 
+{% if can_site_profile %}
 <!-- Custom SEO & Google Ranking Support -->
 <div class="card border-0 shadow-sm mb-4" id="cms-seo-section">
     <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="fw-bold"><i class="fas fa-search text-danger me-2"></i>কাস্টম SEO ও Google র‍্যাংকিং সেটিংস (Custom SEO &amp; Sitemap)</div>
         <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('website.notices_rss') }}" target="_blank" class="btn btn-sm btn-outline-warning text-dark">
+                <i class="fas fa-rss me-1"></i>/notices.xml
+            </a>
+            <a href="{{ url_for('website.og_card_image') }}" target="_blank" class="btn btn-sm btn-outline-success">
+                <i class="fas fa-image me-1"></i>/og-card.png
+            </a>
             <a href="{{ url_for('website.robots_txt') }}" target="_blank" class="btn btn-sm btn-outline-secondary">
                 <i class="fas fa-robot me-1"></i>/robots.txt
             </a>
@@ -272,12 +342,18 @@
                                value="{{ setting.seo_meta_keywords or '' }}"
                                placeholder="মাদরাসা, দাখিল, হিফজ, স্কুল ভর্তি, online admission, Dhaka">
                     </div>
+                    {% if gov_caps and gov_caps.technical_seo %}
                     <div class="mb-3">
                         <label class="form-label fw-semibold small">Google Search Console Verification Code</label>
                         <input type="text" name="seo_google_verification" class="form-control form-control-sm font-monospace" maxlength="150"
                                value="{{ setting.seo_google_verification or '' }}"
                                placeholder="টোকেন অথবা সম্পূর্ণ &lt;meta name=&quot;google-site-verification&quot; ...&gt; ট্যাগ পেস্ট করুন">
                     </div>
+                    {% else %}
+                    <div class="alert alert-light border small text-muted py-2 mb-3">
+                        <i class="fas fa-lock me-1"></i>{{ _('Technical SEO controls (Google Search Console verification & Search Indexing robots.txt toggle) are locked by SuperAdmin to prevent accidental site de-indexing.') }}
+                    </div>
+                    {% endif %}
                 </div>
                 <div class="col-lg-5">
                     <div class="p-3 border rounded-3 bg-light mb-3">
@@ -306,6 +382,7 @@
                         <input type="text" name="seo_og_image_url" class="form-control form-control-sm" value="{{ setting.seo_og_image if (setting.seo_og_image and setting.seo_og_image.startswith('http')) else '' }}" placeholder="অথবা ছবির URL দিন (https://...)">
                     </div>
 
+                    {% if gov_caps and gov_caps.technical_seo %}
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" name="seo_allow_indexing" value="1" id="seoAllowIndexing"
                                {% if (setting.seo_allow_indexing is none) or setting.seo_allow_indexing %}checked{% endif %}>
@@ -313,6 +390,7 @@
                             Google / সার্চ ইঞ্জিন ইনডেক্সিং চালু রাখুন (Allow Search Indexing)
                         </label>
                     </div>
+                    {% endif %}
 
                     <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">
                         <i class="fas fa-save me-1"></i>SEO সেটিংস সংরক্ষণ করুন (Save SEO)
@@ -323,6 +401,7 @@
     </div>
 </div>
 
+{% if gov_caps and gov_caps.nav_json %}
 <!-- Header & Footer Navigation Customization -->
 <div class="card border-0 shadow-sm mb-4" id="cms-nav-section">
     <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -416,6 +495,7 @@
         </div>
     </div>
 </div>
+{% endif %}
 
 <!-- Dynamic Hero Slider Manager -->
 <div class="card border-0 shadow-sm mb-4" id="cms-hero-section">
@@ -611,6 +691,7 @@
         </div>
     </div>
 </div>
+{% endif %}
 
 <script>
 (function () {

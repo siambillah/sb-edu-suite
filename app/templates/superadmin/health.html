@@ -5,9 +5,15 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
         <h3 class="fw-bold mb-1"><i class="fas fa-heartbeat text-danger me-2"></i>{{ _('SuperAdmin') }} &mdash; {{ _('Health Monitor') }}</h3>
-        <p class="text-muted mb-0">{{ _('Server storage, SQLite integrity checks, backup status, and tenant database overview.') }}</p>
+        <p class="text-muted mb-0">{{ _('Server storage, tenant storage quotas, automated offsite backup alerts, and SQLite integrity checks.') }}</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('superadmin.health_monitor_json') }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-code me-1"></i>JSON API
+        </a>
+        <a href="{{ url_for('superadmin.platform_settings') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-shield-alt me-1"></i>{{ _('Platform Settings') }}
+        </a>
         <a href="{{ url_for('superadmin.tenants') }}" class="btn btn-outline-primary btn-sm">
             <i class="fas fa-building me-1"></i>{{ _('Tenants') }}
         </a>
@@ -16,6 +22,46 @@
         </a>
     </div>
 </div>
+
+<!-- Phase 6.6: Storage Quota & Offsite Backup Alerts -->
+{% if storage_alerts %}
+<div class="alert alert-warning border-warning shadow-sm mb-3">
+    <div class="fw-bold mb-1"><i class="fas fa-hdd text-danger me-2"></i>{{ _('Storage Quota Warning') }} (&ge; {{ sys_info.storage_warn_pct }}%)</div>
+    <ul class="small mb-0 ps-3">
+        {% for al in storage_alerts %}
+        <li>
+            <strong>{{ al.tenant_name }}</strong> (<code>{{ al.slug }}</code>):
+            <span class="badge {{ 'bg-danger' if al.level == 'critical' else 'bg-warning text-dark' }}">{{ al.pct }}%</span>
+            — {{ al.used_mb }} MB / {{ al.quota_mb }} MB
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if backup_alerts or not sys_info.offsite_google_connected %}
+<div class="alert alert-info border-info shadow-sm mb-4">
+    <div class="fw-bold mb-1"><i class="fas fa-cloud-upload-alt text-primary me-2"></i>{{ _('Automated & Offsite Backup Alerts') }}</div>
+    <div class="small mb-1">
+        {{ _('Offsite Google Cloud Backup') }}:
+        {% if sys_info.offsite_google_connected %}
+            <span class="badge bg-success">{{ _('Connected') }}</span>
+        {% else %}
+            <span class="badge bg-warning text-dark">{{ _('Not Connected (Local Only)') }}</span>
+        {% endif %}
+    </div>
+    {% if backup_alerts %}
+    <div class="small text-muted">
+        {{ _('Tenants with missing or stale backups') }} (&gt; {{ sys_info.backup_alert_days }} {{ _('days') }}):
+        {% for ba in backup_alerts %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1">
+                {{ ba.tenant_name }}{% if ba.age_days is not none %} ({{ ba.age_days }}d){% else %} ({{ _('No Snapshot') }}){% endif %}
+            </span>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endif %}
 
 <!-- System Summary Row -->
 <div class="row g-3 mb-4">
@@ -74,10 +120,10 @@
     </div>
 </div>
 
-<!-- Tenant Databases Health Table -->
+<!-- Tenant Databases & Storage Quota Health Table -->
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h6 class="fw-bold mb-0"><i class="fas fa-database text-primary me-2"></i>{{ _('Tenant Databases') }} ({{ format_num(tenant_health|length) }})</h6>
+        <h6 class="fw-bold mb-0"><i class="fas fa-database text-primary me-2"></i>{{ _('Tenant Databases & Storage Quotas') }} ({{ format_num(tenant_health|length) }})</h6>
         <small class="text-muted"><code>{{ sys_info.data_dir }}</code> ({{ sys_info.data_dir_mb }} MB)</small>
     </div>
     <div class="table-responsive">
@@ -86,10 +132,10 @@
                 <tr>
                     <th>{{ _('School / Tenant') }}</th>
                     <th>{{ _('Status') }}</th>
-                    <th>{{ _('DB Size') }}</th>
+                    <th style="min-width:190px;">{{ _('Storage Quota (DB + Uploads)') }}</th>
                     <th>{{ _('Integrity') }}</th>
                     <th>{{ _('Students / Users') }}</th>
-                    <th>{{ _('Expiry') }}</th>
+                    <th>{{ _('Backup Freshness') }}</th>
                     <th class="text-end">{{ _('Backup') }}</th>
                 </tr>
             </thead>
@@ -110,12 +156,14 @@
                         {% endif %}
                     </td>
                     <td class="small">
-                        {% if row.db_exists %}
-                            <strong>{{ row.db_mb }} MB</strong>
-                            {% if row.wal_mb > 0 %}<div class="text-muted">WAL: {{ row.wal_mb }} MB</div>{% endif %}
-                        {% else %}
-                            <span class="badge bg-danger">{{ _('Missing') }}</span>
-                        {% endif %}
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ row.storage_used_mb }} / {{ '%.0f'|format(row.storage_quota_mb) }} MB</strong>
+                            <span class="{{ 'text-danger fw-bold' if row.storage_status == 'critical' else ('text-warning-emphasis fw-bold' if row.storage_status == 'warning' else 'text-muted') }}">{{ row.storage_pct }}%</span>
+                        </div>
+                        <div class="progress my-1" style="height: 6px;">
+                            <div class="progress-bar {{ 'bg-danger' if row.storage_status == 'critical' else ('bg-warning' if row.storage_status == 'warning' else 'bg-success') }}" style="width: {{ [row.storage_pct, 100]|min }}%;"></div>
+                        </div>
+                        <div class="text-muted" style="font-size:0.72rem;">DB: {{ row.db_mb }} MB &bull; Uploads: {{ row.uploads_mb }} MB</div>
                     </td>
                     <td>
                         {% if row.integrity == 'ok' %}
@@ -128,15 +176,11 @@
                         {{ format_num(row.students) }} {{ _('students') }} &bull; {{ format_num(row.users) }} {{ _('users') }}
                     </td>
                     <td class="small">
-                        {% if row.tenant.plan == 'LIFETIME' %}
-                            <span class="badge bg-info bg-opacity-10 text-primary">LIFETIME</span>
-                        {% elif row.tenant.expires_at %}
-                            <div>{{ format_num(row.tenant.expires_at) }}</div>
-                            {% if row.days_left is not none %}
-                                <small class="{{ 'text-danger fw-bold' if row.days_left < 7 else 'text-muted' }}">{{ format_num(row.days_left) }}d</small>
-                            {% endif %}
+                        {% if row.backup_info.latest_time %}
+                            <div class="{{ 'text-danger fw-semibold' if row.backup_stale else 'text-success' }}">{{ row.backup_info.latest_time }}</div>
+                            <small class="text-muted">{{ row.backup_info.age_days }}d ago</small>
                         {% else %}
-                            <span class="text-muted">-</span>
+                            <span class="badge bg-warning-subtle text-dark border">{{ _('No Snapshot') }}</span>
                         {% endif %}
                     </td>
                     <td class="text-end">

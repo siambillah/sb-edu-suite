@@ -9,6 +9,22 @@
 {% block title %}{{ (cfg.seo_meta_title if (cfg and cfg.seo_meta_title) else school_title) }}{% endblock %}
 
 {% block content %}
+{% if admission_banner_active and cfg %}
+<!-- Scheduled Admission Banner (Phase 6.2 Auto-Publish & Auto-Expiry) -->
+<div class="bg-primary text-white py-2 d-print-none">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div class="fw-semibold">
+            <i class="fas fa-graduation-cap me-2"></i>
+            {{ (cfg.admission_banner_title_bn if (is_bn and cfg.admission_banner_title_bn) else (cfg.admission_banner_title or cfg.admission_banner_title_bn or ('অনলাইন ভর্তি চলছে!' if is_bn else 'Online Admission Open Now!'))) }}
+        </div>
+        {% if cms_on %}
+        <a href="{{ url_for('website.admission') }}" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill py-0 px-3">
+            <i class="fas fa-arrow-right me-1"></i>{{ 'এখনই আবেদন করুন' if is_bn else 'Apply Now' }}
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {% if notices %}
 <!-- Controlled Notice Ticker Bar (Pause / Play) -->
 <div class="pub-ticker-bar py-2 d-print-none" id="sbNoticeTickerBar">

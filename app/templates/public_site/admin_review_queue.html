@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Editorial Review Queue') }} - {{ _('Website CMS') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="fas fa-clipboard-check text-danger me-2"></i>{{ _('Editorial Review Queue') }}</h4>
+        <p class="text-muted small mb-0">{{ _('Review content submitted by Content Creators. Approve & Publish in one click or send back to Draft with editorial notes.') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }}</a>
+        <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Gallery') }}</a>
+        <a href="{{ url_for('website.admin_committee') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Committees') }}</a>
+    </div>
+</div>
+
+<!-- Status Filter Tabs -->
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a class="nav-link py-1 px-3 {{ 'active bg-danger' if status_filter == 'pending_review' else 'bg-white border text-dark' }}" href="{{ url_for('website.admin_review_queue', status='pending_review') }}">
+            <i class="fas fa-clock me-1"></i>{{ _('Pending Review') }}
+            <span class="badge {{ 'bg-white text-danger' if status_filter == 'pending_review' else 'bg-danger' }} ms-1">{{ format_num(counts.pending_review) }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link py-1 px-3 {{ 'active' if status_filter == 'draft' else 'bg-white border text-dark' }}" href="{{ url_for('website.admin_review_queue', status='draft') }}">
+            <i class="fas fa-pencil-alt me-1"></i>{{ _('Drafts') }}
+            <span class="badge bg-secondary ms-1">{{ format_num(counts.draft) }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link py-1 px-3 {{ 'active bg-secondary' if status_filter == 'rejected' else 'bg-white border text-dark' }}" href="{{ url_for('website.admin_review_queue', status='rejected') }}">
+            <i class="fas fa-times-circle me-1"></i>{{ _('Rejected') }}
+            <span class="badge bg-dark ms-1">{{ format_num(counts.rejected) }}</span>
+        </a>
+    </li>
+</ul>
+
+{% if queue_items %}
+<div class="row g-3">
+    {% for it in queue_items %}
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div class="flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="badge bg-primary-subtle text-primary border text-uppercase">{{ it.type_label }}</span>
+                            {% if it.review_status == 'pending_review' %}
+                                <span class="badge bg-warning text-dark"><i class="fas fa-hourglass-half me-1"></i>{{ _('Pending Review') }}</span>
+                            {% elif it.review_status == 'rejected' %}
+                                <span class="badge bg-danger">{{ _('Rejected') }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ _('Draft') }}</span>
+                            {% endif %}
+                            {% if it.creator_name %}
+                                <span class="small text-muted"><i class="fas fa-user me-1"></i>{{ _('By') }}: <strong>{{ it.creator_name }}</strong></span>
+                            {% endif %}
+                            {% if it.created_at %}
+                                <span class="small text-muted">&bull; {{ it.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            {% endif %}
+                        </div>
+
+                        <h6 class="fw-bold mb-1">
+                            {{ it.title }}
+                            {% if it.subtitle %}<small class="text-muted fw-normal">({{ it.subtitle }})</small>{% endif %}
+                        </h6>
+
+                        {% if it.preview_text %}
+                        <p class="small text-muted mb-2" style="white-space: pre-line;">{{ it.preview_text[:400] }}{% if it.preview_text|length > 400 %}...{% endif %}</p>
+                        {% endif %}
+
+                        {% if it.image_path %}
+                        <div class="mb-2">
+                            <img src="{{ media_url(it.image_path) }}" alt="{{ it.title }}" class="rounded border" style="max-height: 110px; object-fit: cover;">
+                        </div>
+                        {% endif %}
+
+                        {% if it.review_note %}
+                        <div class="alert alert-light border py-1 px-2 small mb-2">
+                            <i class="fas fa-comment-dots text-primary me-1"></i><strong>{{ _('Previous Review Note') }}:</strong> {{ it.review_note }}
+                        </div>
+                        {% endif %}
+
+                        {% if it.preview_url %}
+                        <a href="{{ it.preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                            <i class="fas fa-external-link-alt me-1"></i>{{ _('Preview') }}
+                        </a>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex flex-column gap-2" style="min-width: 260px;">
+                        <form method="POST" action="{{ url_for('website.admin_review_approve', entity_type=it.entity_type, item_id=it.id) }}">
+                            <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
+                                <i class="fas fa-check-circle me-1"></i>{{ _('Approve & Publish') }}
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('website.admin_review_reject', entity_type=it.entity_type, item_id=it.id) }}" class="border rounded-3 p-2 bg-light">
+                            <input type="text" name="review_note" class="form-control form-control-sm mb-2" maxlength="300" placeholder="{{ _('Editorial feedback note (optional)...') }}">
+                            <div class="d-flex gap-1">
+                                <button type="submit" name="target_status" value="draft" class="btn btn-outline-warning text-dark btn-sm flex-grow-1 fw-semibold">
+                                    <i class="fas fa-undo me-1"></i>{{ _('Send Back to Draft') }}
+                                </button>
+                                <button type="submit" name="target_status" value="rejected" class="btn btn-outline-danger btn-sm" title="{{ _('Reject') }}">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card border-0 shadow-sm p-5 text-center text-muted">
+    <i class="fas fa-check-double fa-3x text-success mb-3 opacity-50"></i>
+    <h6 class="fw-bold text-dark">{{ _('Queue is clear!') }}</h6>
+    <p class="small mb-0">{{ _('No items waiting in this status.') }}</p>
+</div>
+{% endif %}
+{% endblock %}

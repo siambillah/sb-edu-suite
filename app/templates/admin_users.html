@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Users & Roles') }} - {{ system_settings.school_name if system_settings else 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-users-cog text-primary me-2"></i>{{ _('User & Role Management') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Create and manage Editor, Content Creator, Teacher, and Accountant accounts with role-based permissions.') }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('main.add_teacher') }}" class="btn btn-outline-success btn-sm">
+            <i class="fas fa-chalkboard-teacher me-1"></i>{{ _('Manage Teachers') }}
+        </a>
+        <a href="{{ url_for('main.admin_password_reset_requests') }}" class="btn btn-outline-warning text-dark btn-sm">
+            <i class="fas fa-user-lock me-1"></i>{{ _('Password Requests') }}
+            {% if pending_password_reset_count %}
+                <span class="badge bg-danger ms-1">{{ format_num(pending_password_reset_count) }}</span>
+            {% endif %}
+        </a>
+    </div>
+</div>
+
+{% if temp_pw_info %}
+<div class="alert alert-success border-success shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <div class="fw-bold mb-1"><i class="fas fa-key me-1"></i>{{ _('Temporary Credentials Generated') }}</div>
+        <div class="small">
+            {{ _('Name') }}: <strong>{{ temp_pw_info.name }}</strong> &bull;
+            {{ _('Username') }}: <code>{{ temp_pw_info.username }}</code> &bull;
+            {{ _('Role') }}: <span class="badge bg-primary text-uppercase">{{ temp_pw_info.role }}</span> &bull;
+            {{ _('Password') }}: <code class="fs-6 px-2 py-1 bg-white border rounded text-danger fw-bold" id="tempUserPwCode">{{ temp_pw_info.password }}</code>
+        </div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-success fw-semibold" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('tempUserPwCode').textContent)">
+        <i class="fas fa-copy me-1"></i>{{ _('Copy Password') }}
+    </button>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- Create New Account -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-user-plus text-success me-2"></i>{{ _('Create New User Account') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.admin_users') }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Full Name') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g. Md. Rafiqul Islam">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Username') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="username" class="form-control form-control-sm" required placeholder="e.g. editor_rafiq">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Role') }} <span class="text-danger">*</span></label>
+                            <select name="role" class="form-select form-select-sm" required>
+                                {% for rk in assignable_roles %}
+                                {% set lbl = role_labels.get(rk, (rk, rk)) %}
+                                <option value="{{ rk }}">{{ lbl[1] if current_lang == 'bn' else lbl[0] }} ({{ rk }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Email') }}</label>
+                            <input type="email" name="email" class="form-control form-control-sm" placeholder="user@madrasa.edu.bd">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                            <input type="text" name="phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                        </div>
+                    </div>
+                    {% if available_branches and module_enabled('multi_branch') %}
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Branch') }}</label>
+                        <select name="branch_id" class="form-select form-select-sm">
+                            {% for br in available_branches %}
+                            <option value="{{ br.id }}" {% if current_branch and current_branch.id == br.id %}selected{% endif %}>{{ br.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Password Mode') }}</label>
+                        <select name="password_mode" class="form-select form-select-sm" id="createUserPwMode" onchange="document.getElementById('createUserPwWrap').style.display = this.value === 'auto' ? 'none' : ''">
+                            <option value="custom">{{ _('Set Custom Password') }}</option>
+                            <option value="auto">{{ _('Auto-Generate Strong Password') }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-2" id="createUserPwWrap">
+                        <label class="form-label small fw-semibold">{{ _('Password') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="password" class="form-control form-control-sm" placeholder="{{ _('Min 8 chars, letters + numbers') }}">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="must_change_password" value="1" id="createMustChangePw" checked>
+                        <label class="form-check-label small" for="createMustChangePw">{{ _('Force password change on next login') }}</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
+                        <i class="fas fa-plus-circle me-1"></i>{{ _('Create User') }}
+                    </button>
+                </form>
+
+                <hr class="my-3">
+                <div class="small text-muted">
+                    <div class="fw-bold text-dark mb-1"><i class="fas fa-info-circle text-primary me-1"></i>{{ _('Role Guide') }}</div>
+                    <ul class="ps-3 mb-0" style="font-size:0.78rem;">
+                        <li><strong>Editor:</strong> {{ _('Direct publish, edit, approve & delete Notices, Pages, Gallery & Committees.') }}</li>
+                        <li><strong>Content Creator:</strong> {{ _('Create & edit own drafts and submit to Review Queue (cannot publish directly).') }}</li>
+                        <li><strong>Teacher:</strong> {{ _('Marks entry, attendance, homework, routines & question builder.') }}</li>
+                        <li><strong>Accountant:</strong> {{ _('Fees, receipts, vouchers, cashbook, ledger & payroll.') }}</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users Directory -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="fw-bold mb-0"><i class="fas fa-list text-primary me-2"></i>{{ _('All Institution Users') }} ({{ format_num(users|length) }})</h6>
+                <form method="GET" action="{{ url_for('main.admin_users') }}" class="d-flex flex-wrap gap-1 align-items-center">
+                    <input type="text" name="q" value="{{ q_text }}" class="form-control form-control-sm" style="width:150px;" placeholder="{{ _('Search...') }}">
+                    <select name="role" class="form-select form-select-sm" style="width:130px;">
+                        <option value="">{{ _('All Roles') }}</option>
+                        {% for rk, lbl in role_labels.items() %}
+                        <option value="{{ rk }}" {% if role_filter == rk %}selected{% endif %}>{{ lbl[1] if current_lang == 'bn' else lbl[0] }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="status" class="form-select form-select-sm" style="width:110px;">
+                        <option value="">{{ _('All Status') }}</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>{{ _('Active') }}</option>
+                        <option value="suspended" {% if status_filter == 'suspended' %}selected{% endif %}>{{ _('Suspended') }}</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fas fa-filter"></i></button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>{{ _('User') }}</th>
+                            <th>{{ _('Role') }}</th>
+                            <th>{{ _('Contact') }}</th>
+                            <th>{{ _('Status') }}</th>
+                            <th class="text-end">{{ _('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        {% set can_edit = manageable_map.get(u.id, False) %}
+                        {% set r_lbl = role_labels.get(u.role, (u.role, u.role)) %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ u.name }}</div>
+                                <small class="text-muted"><code>{{ u.username }}</code>{% if u.id == current_user.id %} <span class="badge bg-info-subtle text-primary">You</span>{% endif %}</small>
+                            </td>
+                            <td>
+                                {% set u_ov = user_overrides_map.get(u.id, {'grant': [], 'revoke': []}) %}
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle">{{ r_lbl[1] if current_lang == 'bn' else r_lbl[0] }}</span>
+                                {% if u_ov.grant or u_ov.revoke %}
+                                    <span class="badge bg-info-subtle text-dark border ms-1" title="Custom permission overrides">
+                                        +{{ u_ov.grant|length }}/-{{ u_ov.revoke|length }}
+                                    </span>
+                                {% endif %}
+                                {% if u.must_change_password %}
+                                    <div class="small text-warning-emphasis mt-1" style="font-size:0.7rem;"><i class="fas fa-key me-1"></i>{{ _('Must change PW') }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">
+                                {% if u.email %}<div><i class="fas fa-envelope me-1"></i>{{ u.email }}</div>{% endif %}
+                                {% if u.phone %}<div><i class="fas fa-phone me-1"></i>{{ u.phone }}</div>{% endif %}
+                                {% if not u.email and not u.phone %}-{% endif %}
+                            </td>
+                            <td>
+                                {% if u.is_active is none or u.is_active %}
+                                    <span class="badge bg-success">{{ _('Active') }}</span>
+                                {% else %}
+                                    <span class="badge bg-danger">{{ _('Suspended') }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if can_edit %}
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editUserModal{{ u.id }}" title="{{ _('Edit Role & Info') }}">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-warning text-dark" data-bs-toggle="modal" data-bs-target="#resetPwModal{{ u.id }}" title="{{ _('Reset Password') }}">
+                                        <i class="fas fa-key"></i>
+                                    </button>
+                                    <form method="POST" action="{{ url_for('main.admin_toggle_user_active', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('Toggle account status for {{ u.username }}?');">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if (u.is_active is none or u.is_active) else 'btn-outline-success' }}" title="{{ _('Suspend') if (u.is_active is none or u.is_active) else _('Activate') }}">
+                                            <i class="fas {{ 'fa-user-slash' if (u.is_active is none or u.is_active) else 'fa-user-check' }}"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                                {% else %}
+                                    <span class="badge bg-light text-muted border"><i class="fas fa-lock me-1"></i>{{ _('Protected') }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No users found.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% for u in users %}
+{% if manageable_map.get(u.id, False) %}
+<!-- Edit User Role Modal -->
+<div class="modal fade" id="editUserModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('main.admin_update_user_role', user_id=u.id) }}">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold">{{ _('Edit User & Role') }}: {{ u.username }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Full Name') }}</label>
+                        <input type="text" name="name" class="form-control form-control-sm" value="{{ u.name }}" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Role') }}</label>
+                        <select name="role" class="form-select form-select-sm" required>
+                            {% for rk in assignable_roles %}
+                            {% set lbl = role_labels.get(rk, (rk, rk)) %}
+                            <option value="{{ rk }}" {% if u.role == rk %}selected{% endif %}>{{ lbl[1] if current_lang == 'bn' else lbl[0] }} ({{ rk }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Email') }}</label>
+                            <input type="email" name="email" class="form-control form-control-sm" value="{{ u.email or '' }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                            <input type="text" name="phone" class="form-control form-control-sm" value="{{ u.phone or '' }}">
+                        </div>
+                    </div>
+                    {% if available_branches and module_enabled('multi_branch') %}
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Branch') }}</label>
+                        <select name="branch_id" class="form-select form-select-sm">
+                            {% for br in available_branches %}
+                            <option value="{{ br.id }}" {% if u.branch_id == br.id %}selected{% endif %}>{{ br.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                    {% set u_ov = user_overrides_map.get(u.id, {'grant': [], 'revoke': []}) %}
+                    <input type="hidden" name="overrides_submitted" value="1">
+                    <div class="border rounded-3 p-2 bg-light mt-2">
+                        <div class="small fw-bold text-primary mb-1"><i class="fas fa-sliders-h me-1"></i>{{ _('Per-User Permission Overrides (Optional)') }}</div>
+                        <div class="row g-1">
+                            {% for pkey, plbl in delegatable_perms.items() %}
+                            <div class="col-12 d-flex justify-content-between align-items-center small border-bottom py-1">
+                                <span>{{ plbl[1] if current_lang == 'bn' else plbl[0] }}</span>
+                                <span class="d-inline-flex gap-2">
+                                    <label class="form-check-label text-success">
+                                        <input type="checkbox" class="form-check-input" name="grant_perms" value="{{ pkey }}" {% if pkey in u_ov.grant %}checked{% endif %}> {{ _('Grant') }}
+                                    </label>
+                                    <label class="form-check-label text-danger">
+                                        <input type="checkbox" class="form-check-input" name="revoke_perms" value="{{ pkey }}" {% if pkey in u_ov.revoke %}checked{% endif %}> {{ _('Revoke') }}
+                                    </label>
+                                </span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-bold">{{ _('Save') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reset Password Modal -->
+<div class="modal fade" id="resetPwModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('main.admin_reset_user_password', user_id=u.id) }}">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold">{{ _('Reset Password') }}: {{ u.name }} (<code>{{ u.username }}</code>)</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ _('Reset Mode') }}</label>
+                        <select name="mode" class="form-select form-select-sm" onchange="document.getElementById('customPwBox{{ u.id }}').style.display = this.value === 'custom' ? '' : 'none'">
+                            <option value="auto">{{ _('Auto-Generate Strong Temp Password') }}</option>
+                            <option value="custom">{{ _('Enter Custom Password') }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-2" id="customPwBox{{ u.id }}" style="display:none;">
+                        <label class="form-label small fw-semibold">{{ _('New Password') }}</label>
+                        <input type="text" name="new_password" class="form-control form-control-sm" placeholder="{{ _('Min 8 chars, letters + numbers') }}">
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" name="must_change_password" value="1" id="forcePwChg{{ u.id }}" checked>
+                        <label class="form-check-label small" for="forcePwChg{{ u.id }}">{{ _('Force password change on next login') }}</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                    <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold"><i class="fas fa-key me-1"></i>{{ _('Reset Password') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

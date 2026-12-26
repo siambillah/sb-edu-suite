@@ -43,12 +43,14 @@ from app.models import (
 from app.services.accounting_service import create_credit_voucher_for_fee
 from app.services.sslcommerz import generate_receipt_no
 from app.paths import get_uploads_dir
-from app.services.auth_service import admin_required
+from app.services.auth_service import admin_required, has_permission, permission_required
+from app.services.governance_service import can_manage_nav_json, can_manage_technical_seo
 from app.services.calendar_service import get_header_calendar_dates
 from app.services.i18n import translate as _
-from app.services.media_service import save_compressed_image
+from app.services.media_service import generate_og_card_png, save_compressed_image, save_webp_optimized_image
 from app.services.module_service import is_module_enabled, module_required
 from app.services.seo_service import (
+    build_notices_rss_xml,
     build_robots_txt,
     build_seo_context,
     build_sitemap_xml,
@@ -144,7 +146,8 @@ def _save_uploaded_file(file_storage, prefix, allowed_exts):
     os.makedirs(upload_dir, exist_ok=True)
     dest_path = os.path.join(upload_dir, final_name)
     if ext in _IMAGE_EXTS:
-        save_compressed_image(file_storage, dest_path)
+        saved_path = save_webp_optimized_image(file_storage, dest_path)
+        final_name = os.path.basename(saved_path)
     else:
         file_storage.save(dest_path)
     return final_name, None
@@ -617,18 +620,77 @@ def inject_website_helpers():
     }
 
 
+TRASH_RETENTION_DAYS = 30
+
+
+def _not_deleted(model):
+    return model.deleted_at.is_(None)
+
+
+def _parse_schedule_dt(raw_val: str | None, *, end_of_day: bool = False) -> datetime | None:
+    s = (raw_val or '').strip()
+    if not s:
+        return None
+    s = s.replace(' ', 'T')
+    for fmt in ('%Y-%m-%dT%H:%M', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d'):
+        try:
+            dt = datetime.strptime(s[:19], fmt)
+            if fmt == '%Y-%m-%d' and end_of_day:
+                return dt.replace(hour=23, minute=59, second=59)
+            return dt
+        except ValueError:
+            continue
+    return None
+
+
+def is_within_schedule(publish_at: str | None, expires_at: str | None, now: datetime | None = None) -> bool:
+    """Phase 6.2: Returns True if `now` is >= publish_at (if set) and <= expires_at (if set)."""
+    cur = now or datetime.now()
+    start_dt = _parse_schedule_dt(publish_at, end_of_day=False)
+    if start_dt and cur < start_dt:
+        return False
+    end_dt = _parse_schedule_dt(expires_at, end_of_day=True)
+    if end_dt and cur > end_dt:
+        return False
+    return True
+
+
+def _is_pub_review(model):
+    """Filter expression matching published or legacy NULL review_status rows."""
+    return (model.review_status == 'published') | (model.review_status.is_(None))
+
+
+def _can_creator_edit_item(item) -> bool:
+    if has_permission(current_user, 'cms.publish'):
+        return True
+    if not current_user.is_authenticated or item is None:
+        return False
+    return (
+        getattr(item, 'created_by_id', None) == current_user.id
+        and (getattr(item, 'review_status', None) or 'draft') in ('draft', 'rejected', 'pending_review')
+    )
+
+
+def _resolve_creator_review_status(form) -> str:
+    action = (form.get('submit_action') or 'submit_review').strip().lower()
+    return 'draft' if action == 'draft' else 'pending_review'
+
+
 def build_public_site_home_context():
     """Returns tenant/branch-scoped context for the school public homepage."""
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.asc()).all()
 
-    notices = (
+    raw_notices = (
         scope_model_query(WebsiteNotice.query, WebsiteNotice)
         .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(WebsiteNotice))
+        .filter(_not_deleted(WebsiteNotice))
         .order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc())
-        .limit(10)
+        .limit(30)
         .all()
     )
+    notices = [n for n in raw_notices if is_within_schedule(n.publish_at, n.expires_at)][:10]
 
     today_str = datetime.now().strftime('%Y-%m-%d')
     popup_notices = []
@@ -636,26 +698,37 @@ def build_public_site_home_context():
         popup_candidates = (
             scope_model_query(WebsiteNotice.query, WebsiteNotice)
             .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+            .filter(_is_pub_review(WebsiteNotice))
+            .filter(_not_deleted(WebsiteNotice))
             .filter(WebsiteNotice.show_as_popup == True)  # noqa: E712
             .order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc())
-            .limit(5)
+            .limit(10)
             .all()
         )
         popup_notices = [
             n for n in popup_candidates
-            if not n.popup_expires_at or str(n.popup_expires_at).strip() >= today_str
-        ]
+            if is_within_schedule(n.publish_at, n.expires_at)
+            and (not n.popup_expires_at or str(n.popup_expires_at).strip() >= today_str)
+        ][:5]
     except Exception:
         popup_notices = []
 
     gallery_items = (
         scope_model_query(WebsiteGallery.query, WebsiteGallery)
+        .filter(_is_pub_review(WebsiteGallery))
+        .filter(_not_deleted(WebsiteGallery))
         .order_by(WebsiteGallery.sort_order.asc(), WebsiteGallery.id.desc())
         .limit(8)
         .all()
     )
 
-    page_rows = scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).all()
+    page_rows = (
+        scope_model_query(WebsitePage.query, WebsitePage, include_branch=False)
+        .filter((WebsitePage.is_active == True) | (WebsitePage.is_active.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(WebsitePage))
+        .filter(_not_deleted(WebsitePage))
+        .all()
+    )
     pages = {p.slug: p for p in page_rows}
 
     students_count = (
@@ -732,6 +805,8 @@ def build_public_site_home_context():
     active_committee_groups = (
         scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False)
         .filter((CommitteeGroup.is_active == True) | (CommitteeGroup.is_active.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(CommitteeGroup))
+        .filter(_not_deleted(CommitteeGroup))
         .order_by(CommitteeGroup.sort_order.asc(), CommitteeGroup.id.asc())
         .all()
     )
@@ -745,17 +820,29 @@ def build_public_site_home_context():
                 CommitteeMember.group_id.in_(active_group_ids),
                 CommitteeMember.show_on_home == True,  # noqa: E712
                 (CommitteeMember.is_active == True) | (CommitteeMember.is_active.is_(None)),  # noqa: E712
+                _is_pub_review(CommitteeMember),
+                _not_deleted(CommitteeMember),
             )
             .all()
         )
         raw_featured.sort(key=lambda m: (grp_order_map.get(m.group_id, (999, 999)), m.sort_order or 0, m.id))
         featured_committee_members = raw_featured[:8]
 
+    admission_banner_active = bool(
+        setting
+        and getattr(setting, 'admission_banner_enabled', False)
+        and is_within_schedule(
+            getattr(setting, 'admission_banner_publish_at', None),
+            getattr(setting, 'admission_banner_expires_at', None),
+        )
+    )
+
     return {
         'classes': classes,
         'exams': exams,
         'notices': notices,
         'popup_notices': popup_notices,
+        'admission_banner_active': admission_banner_active,
         'gallery_items': gallery_items,
         'pages': pages,
         'leadership_staff': staff_teachers[:4],
@@ -784,18 +871,27 @@ def build_public_site_home_context():
 @module_required('website_cms')
 def notices():
     category = (request.args.get('category') or '').strip()
-    q = scope_model_query(WebsiteNotice.query, WebsiteNotice).filter(
-        (WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None))  # noqa: E712
+    q = (
+        scope_model_query(WebsiteNotice.query, WebsiteNotice)
+        .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(WebsiteNotice))
+        .filter(_not_deleted(WebsiteNotice))
     )
     if category:
         q = q.filter(WebsiteNotice.category == category)
-    notice_list = q.order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc()).all()
+    notice_list = [
+        n for n in q.order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc()).all()
+        if is_within_schedule(n.publish_at, n.expires_at)
+    ]
 
-    all_cats_rows = (
-        scope_model_query(WebsiteNotice.query, WebsiteNotice)
+    all_cats_rows = [
+        n for n in scope_model_query(WebsiteNotice.query, WebsiteNotice)
         .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(WebsiteNotice))
+        .filter(_not_deleted(WebsiteNotice))
         .all()
-    )
+        if is_within_schedule(n.publish_at, n.expires_at)
+    ]
     categories = sorted({n.category for n in all_cats_rows if n.category})
 
     return render_template(
@@ -810,7 +906,14 @@ def notices():
 @module_required('website_cms')
 def notice_detail(id):
     notice = get_scoped_or_404(WebsiteNotice, id)
-    if notice.is_published is False and not current_user.is_authenticated:
+    if notice.deleted_at is not None:
+        abort(404)
+    not_live = (
+        (notice.is_published is False)
+        or (notice.review_status and notice.review_status != 'published')
+        or (not is_within_schedule(notice.publish_at, notice.expires_at))
+    )
+    if not_live and not (current_user.is_authenticated and has_permission(current_user, 'cms.draft')):
         abort(404)
     setting = get_tenant_setting()
     notice_seo = build_seo_context(
@@ -849,13 +952,16 @@ def teachers():
 @website_bp.route('/downloads')
 @module_required('website_cms')
 def downloads():
-    notices_with_files = (
+    raw_files = (
         scope_model_query(WebsiteNotice.query, WebsiteNotice)
         .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(WebsiteNotice))
+        .filter(_not_deleted(WebsiteNotice))
         .filter(WebsiteNotice.attachment.isnot(None))
         .order_by(WebsiteNotice.id.desc())
         .all()
     )
+    notices_with_files = [n for n in raw_files if is_within_schedule(n.publish_at, n.expires_at)]
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     return render_template(
         'public_site/downloads.html',
@@ -882,6 +988,8 @@ def committee():
     committee_groups = (
         scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False)
         .filter((CommitteeGroup.is_active == True) | (CommitteeGroup.is_active.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(CommitteeGroup))
+        .filter(_not_deleted(CommitteeGroup))
         .order_by(CommitteeGroup.sort_order.asc(), CommitteeGroup.id.asc())
         .all()
     )
@@ -893,6 +1001,8 @@ def committee():
             .filter(
                 CommitteeMember.group_id.in_(group_ids),
                 (CommitteeMember.is_active == True) | (CommitteeMember.is_active.is_(None)),  # noqa: E712
+                _is_pub_review(CommitteeMember),
+                _not_deleted(CommitteeMember),
             )
             .order_by(CommitteeMember.sort_order.asc(), CommitteeMember.id.asc())
             .all()
@@ -930,7 +1040,11 @@ def donate():
 @module_required('website_cms')
 def gallery():
     category = (request.args.get('category') or '').strip()
-    base_q = scope_model_query(WebsiteGallery.query, WebsiteGallery)
+    base_q = (
+        scope_model_query(WebsiteGallery.query, WebsiteGallery)
+        .filter(_is_pub_review(WebsiteGallery))
+        .filter(_not_deleted(WebsiteGallery))
+    )
     all_items = base_q.order_by(WebsiteGallery.sort_order.asc(), WebsiteGallery.id.desc()).all()
     categories = sorted({g_item.category for g_item in all_items if g_item.category})
 
@@ -1182,13 +1296,22 @@ def sitemap_xml():
     pub_notices = []
     all_pages = []
     if cms_on:
-        pub_notices = (
+        raw_pub_notices = (
             scope_model_query(WebsiteNotice.query, WebsiteNotice, include_branch=False)
             .filter_by(is_published=True)
+            .filter(_is_pub_review(WebsiteNotice))
+            .filter(_not_deleted(WebsiteNotice))
             .order_by(WebsiteNotice.id.desc())
             .all()
         )
-        all_pages = scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).all()
+        pub_notices = [n for n in raw_pub_notices if is_within_schedule(n.publish_at, n.expires_at)]
+        all_pages = (
+            scope_model_query(WebsitePage.query, WebsitePage, include_branch=False)
+            .filter((WebsitePage.is_active == True) | (WebsitePage.is_active.is_(None)))  # noqa: E712
+            .filter(_is_pub_review(WebsitePage))
+            .filter(_not_deleted(WebsitePage))
+            .all()
+        )
     xml_body = build_sitemap_xml(
         setting=setting,
         tenant=tenant,
@@ -1202,19 +1325,87 @@ def sitemap_xml():
     return resp
 
 
+@website_bp.route('/notices.xml')
+def notices_rss():
+    """Phase 6.7: Public RSS 2.0 feed for published, active, schedule-eligible notices."""
+    setting = get_tenant_setting()
+    tenant = getattr(g, 'current_tenant', None)
+    pub_notices = []
+    if is_module_enabled('website_cms'):
+        raw_pub_notices = (
+            scope_model_query(WebsiteNotice.query, WebsiteNotice, include_branch=False)
+            .filter((WebsiteNotice.is_published == True) | (WebsiteNotice.is_published.is_(None)))  # noqa: E712
+            .filter(_is_pub_review(WebsiteNotice))
+            .filter(_not_deleted(WebsiteNotice))
+            .order_by(WebsiteNotice.id.desc())
+            .limit(40)
+            .all()
+        )
+        pub_notices = [n for n in raw_pub_notices if is_within_schedule(n.publish_at, n.expires_at)][:25]
+    xml_body = build_notices_rss_xml(setting=setting, tenant=tenant, notices=pub_notices)
+    resp = Response(xml_body, mimetype='application/rss+xml; charset=utf-8')
+    resp.headers['Cache-Control'] = 'public, max-age=300'
+    return resp
+
+
+@website_bp.route('/og-card.png')
+def og_card_image():
+    """Phase 6.7: Auto-optimized 1200x630 Open Graph PNG card for WhatsApp/Facebook sharing."""
+    setting = get_tenant_setting()
+    tenant = getattr(g, 'current_tenant', None)
+    school_name = (
+        (getattr(setting, 'school_name', None) or '').strip()
+        or (getattr(tenant, 'name', None) or '').strip()
+        or 'SB EduSuite'
+    )
+    tagline = (getattr(setting, 'website_tagline', None) or '').strip()
+    meta_parts = []
+    if getattr(setting, 'eiin_number', None):
+        meta_parts.append(f"EIIN: {setting.eiin_number.strip()}")
+    if getattr(setting, 'established_year', None):
+        meta_parts.append(f"Est. {setting.established_year.strip()}")
+    if getattr(setting, 'phone', None):
+        meta_parts.append(setting.phone.strip())
+    meta_line = "  |  ".join(meta_parts)
+    accent = (getattr(setting, 'ui_theme_preset', None) or 'slate_blue').strip()
+
+    logo_abs = None
+    raw_logo = (getattr(setting, 'school_logo', None) or '').strip()
+    if raw_logo:
+        fname = raw_logo[len('uploads/'):] if raw_logo.startswith('uploads/') else raw_logo
+        cand = os.path.join(get_uploads_dir(), fname)
+        if os.path.isfile(cand):
+            logo_abs = cand
+
+    png_bytes = generate_og_card_png(
+        school_name=school_name,
+        tagline=tagline,
+        meta_line=meta_line,
+        accent=accent,
+        logo_path=logo_abs,
+    )
+    resp = Response(png_bytes, mimetype='image/png')
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
+
+
 @website_bp.route('/page/<slug>')
 @module_required('website_cms')
 def page_view(slug):
     clean_slug = (slug or '').strip().lower()
     page = scope_model_query(
-        WebsitePage.query.filter_by(slug=clean_slug),
+        WebsitePage.query.filter_by(slug=clean_slug).filter(_not_deleted(WebsitePage)),
         WebsitePage,
         include_branch=False,
     ).first()
 
     setting = get_tenant_setting()
-    if page and page.is_active is False and not (
-        current_user.is_authenticated and getattr(current_user, 'role', None) in ('admin', 'superadmin')
+    page_not_live = page and (
+        page.is_active is False
+        or (page.review_status and page.review_status != 'published')
+    )
+    if page_not_live and not (
+        current_user.is_authenticated and has_permission(current_user, 'cms.draft')
     ):
         abort(404)
 
@@ -1252,7 +1443,11 @@ def page_view(slug):
 
     all_pages = {
         p.slug: p
-        for p in scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).all()
+        for p in scope_model_query(WebsitePage.query, WebsitePage, include_branch=False)
+        .filter((WebsitePage.is_active == True) | (WebsitePage.is_active.is_(None)))  # noqa: E712
+        .filter(_is_pub_review(WebsitePage))
+        .filter(_not_deleted(WebsitePage))
+        .all()
     }
     page_seo = build_seo_context(
         setting=setting,
@@ -1270,12 +1465,14 @@ def page_view(slug):
 # ==========================================
 @website_bp.route('/admin/website', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_dashboard():
     setting = _get_or_create_tenant_setting()
     tid = getattr(g, 'current_tenant_id', None)
     bid = getattr(g, 'current_branch_id', None)
+    can_publish = has_permission(current_user, 'cms.publish')
+    can_site_profile = has_permission(current_user, 'cms.site_profile')
 
     if request.method == 'POST':
         updated_anything = False
@@ -1285,8 +1482,13 @@ def admin_dashboard():
             'phone', 'email', 'office_hours_en', 'office_hours_bn', 'remove_principal_photo',
             'eiin_number', 'established_year', 'board_affiliation',
             'institution_history_bn', 'institution_history_en',
+            'admission_banner_present', 'admission_banner_title', 'admission_banner_title_bn',
+            'admission_banner_publish_at', 'admission_banner_expires_at',
         )
         if any(f in request.form for f in setting_fields) or ('principal_photo' in request.files):
+            if not can_site_profile:
+                flash('❌ প্রতিষ্ঠানের প্রোফাইল আপডেট করার পারমিশন আপনার নেই (শুধুমাত্র Editor/Admin)।', 'danger')
+                return redirect(url_for('website.admin_dashboard'))
             if 'website_tagline' in request.form:
                 setting.website_tagline = (request.form.get('website_tagline') or '').strip()[:200] or None
             if 'principal_name' in request.form:
@@ -1311,6 +1513,16 @@ def admin_dashboard():
                 setting.institution_history_bn = (request.form.get('institution_history_bn') or '').strip() or None
             if 'institution_history_en' in request.form:
                 setting.institution_history_en = (request.form.get('institution_history_en') or '').strip() or None
+            if 'admission_banner_present' in request.form or 'admission_banner_enabled' in request.form:
+                setting.admission_banner_enabled = bool(request.form.get('admission_banner_enabled'))
+            if 'admission_banner_title' in request.form:
+                setting.admission_banner_title = (request.form.get('admission_banner_title') or '').strip()[:160] or None
+            if 'admission_banner_title_bn' in request.form:
+                setting.admission_banner_title_bn = (request.form.get('admission_banner_title_bn') or '').strip()[:160] or None
+            if 'admission_banner_publish_at' in request.form:
+                setting.admission_banner_publish_at = (request.form.get('admission_banner_publish_at') or '').strip()[:20] or None
+            if 'admission_banner_expires_at' in request.form:
+                setting.admission_banner_expires_at = (request.form.get('admission_banner_expires_at') or '').strip()[:20] or None
             if request.form.get('remove_principal_photo') == '1':
                 setting.principal_photo = None
                 principal_pg = scope_model_query(
@@ -1342,12 +1554,22 @@ def admin_dashboard():
                 WebsitePage,
                 include_branch=False,
             ).first()
-            if not page:
+            is_new_page = page is None
+            if page is not None and page.deleted_at is not None:
+                # Re-creating a soft-deleted slug revives it cleanly
+                page.deleted_at = None
+                page.deleted_by_id = None
+                is_new_page = True
+            elif page is not None and not _can_creator_edit_item(page):
+                flash('❌ আপনি শুধুমাত্র নিজের তৈরি করা ড্রাফট পেজ এডিট করতে পারবেন।', 'danger')
+                return redirect(url_for('website.admin_dashboard'))
+            if is_new_page:
                 page = WebsitePage(
                     tenant_id=tid,
                     branch_id=bid,
                     slug=single_slug[:60],
                     title=(request.form.get('title') or single_slug.title()).strip()[:150],
+                    created_by_id=current_user.id,
                 )
                 db.session.add(page)
             if 'title' in request.form and request.form.get('title').strip():
@@ -1360,8 +1582,17 @@ def admin_dashboard():
                 page.meta_title = (request.form.get('meta_title') or '').strip()[:160] or None
             if 'meta_description' in request.form:
                 page.meta_description = (request.form.get('meta_description') or '').strip()[:320] or None
-            if 'page_active_flag_present' in request.form:
-                page.is_active = bool(request.form.get('is_active'))
+            if can_publish:
+                if 'page_active_flag_present' in request.form:
+                    page.is_active = bool(request.form.get('is_active'))
+                elif is_new_page:
+                    page.is_active = True
+                page.review_status = 'published' if page.is_active else 'draft'
+                page.reviewed_by_id = current_user.id
+                page.reviewed_at = datetime.utcnow()
+            else:
+                page.is_active = False
+                page.review_status = _resolve_creator_review_status(request.form)
             img_file = request.files.get('image') or request.files.get('image_file')
             if img_file and img_file.filename:
                 saved_img, err = _save_uploaded_file(img_file, f"page_{single_slug}", _IMAGE_EXTS)
@@ -1369,7 +1600,7 @@ def admin_dashboard():
                     flash(err, 'danger')
                     return redirect(url_for('website.admin_dashboard'))
                 page.image_path = f"uploads/{saved_img}"
-                if single_slug == 'principal':
+                if single_slug == 'principal' and can_site_profile:
                     setting.principal_photo = f"uploads/{saved_img}"
             page.updated_at = datetime.utcnow()
             updated_anything = True
@@ -1380,6 +1611,9 @@ def admin_dashboard():
             title_bn_key = f"page_{p_slug}_title_bn"
             content_key = f"page_{p_slug}_content"
             if any(k in request.form for k in (title_key, title_bn_key, content_key)):
+                if not can_site_profile:
+                    flash('❌ স্ট্যান্ডার্ড পেজ সরাসরি এডিট করার পারমিশন শুধুমাত্র Editor/Admin-এর।', 'danger')
+                    return redirect(url_for('website.admin_dashboard'))
                 page = scope_model_query(
                     WebsitePage.query.filter_by(slug=p_slug),
                     WebsitePage,
@@ -1391,6 +1625,8 @@ def admin_dashboard():
                         branch_id=bid,
                         slug=p_slug,
                         title=(request.form.get(title_key) or p_slug.title()).strip()[:150],
+                        created_by_id=current_user.id,
+                        review_status='published',
                     )
                     db.session.add(page)
                 if title_key in request.form and request.form.get(title_key).strip():
@@ -1399,25 +1635,34 @@ def admin_dashboard():
                     page.title_bn = (request.form.get(title_bn_key) or '').strip()[:150] or None
                 if content_key in request.form:
                     page.content = (request.form.get(content_key) or '').strip() or None
+                page.review_status = 'published' if (page.is_active is None or page.is_active) else 'draft'
                 page.updated_at = datetime.utcnow()
                 updated_anything = True
 
         if updated_anything:
             db.session.commit()
             log_activity('WEBSITE_CMS_UPDATED', 'SystemSetting', setting.id, 'Updated public website CMS settings/pages')
-            flash(_('Website settings and pages updated successfully!'), 'success')
+            if can_publish:
+                flash(_('Website settings and pages updated successfully!'), 'success')
+            else:
+                flash('📝 আপনার পেজ ড্রাফট/রিভিউ কিউতে সংরক্ষণ করা হয়েছে। Editor বা Admin অনুমোদন করলে এটি পাবলিশ হবে।', 'info')
         return redirect(url_for('website.admin_dashboard'))
 
-    all_pages_list = scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).order_by(WebsitePage.id.asc()).all()
+    all_pages_list = (
+        scope_model_query(WebsitePage.query, WebsitePage, include_branch=False)
+        .filter(_not_deleted(WebsitePage))
+        .order_by(WebsitePage.id.asc())
+        .all()
+    )
     existing_pages = {p.slug: p for p in all_pages_list}
     custom_pages = [p for p in all_pages_list if p.slug not in _STANDARD_PAGE_SLUGS]
     stats = {
-        'notices': scope_model_query(WebsiteNotice.query, WebsiteNotice).count(),
-        'gallery': scope_model_query(WebsiteGallery.query, WebsiteGallery).count(),
+        'notices': scope_model_query(WebsiteNotice.query, WebsiteNotice).filter(_not_deleted(WebsiteNotice)).count(),
+        'gallery': scope_model_query(WebsiteGallery.query, WebsiteGallery).filter(_not_deleted(WebsiteGallery)).count(),
         'pending_admissions': scope_model_query(OnlineAdmission.query, OnlineAdmission)
         .filter_by(status='Pending')
         .count(),
-        'committee_groups': scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False).count(),
+        'committee_groups': scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False).filter(_not_deleted(CommitteeGroup)).count(),
     }
     inst_terms = _get_institution_terms(setting)
 
@@ -1432,6 +1677,8 @@ def admin_dashboard():
         footer_menu=_get_public_footer_menu(setting, inst_terms),
         hero_slides=_get_hero_slides(setting),
         academic_programs=_get_academic_programs(setting),
+        can_publish=can_publish,
+        can_site_profile=can_site_profile,
     )
 
 
@@ -1455,11 +1702,12 @@ def _slugify_committee(name_en: str, name_bn: str, tid, exclude_id=None) -> str:
 
 @website_bp.route('/admin/website/committee', methods=['GET'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_committee():
     groups = (
         scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False)
+        .filter(_not_deleted(CommitteeGroup))
         .order_by(CommitteeGroup.sort_order.asc(), CommitteeGroup.id.asc())
         .all()
     )
@@ -1469,6 +1717,7 @@ def admin_committee():
         all_members = (
             scope_model_query(CommitteeMember.query, CommitteeMember, include_branch=False)
             .filter(CommitteeMember.group_id.in_(group_ids))
+            .filter(_not_deleted(CommitteeMember))
             .order_by(CommitteeMember.sort_order.asc(), CommitteeMember.id.asc())
             .all()
         )
@@ -1478,12 +1727,13 @@ def admin_committee():
         'public_site/admin_committee.html',
         groups=groups,
         members_by_group=members_by_group,
+        can_publish=has_permission(current_user, 'cms.publish'),
     )
 
 
 @website_bp.route('/admin/website/committee/presets', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def admin_committee_presets():
     tid = getattr(g, 'current_tenant_id', None)
@@ -1533,11 +1783,12 @@ def admin_committee_presets():
 
 @website_bp.route('/admin/website/committee/groups', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_create_committee_group():
     tid = getattr(g, 'current_tenant_id', None)
     bid = getattr(g, 'current_branch_id', None)
+    can_publish = has_permission(current_user, 'cms.publish')
     name_en = (request.form.get('name_en') or '').strip()[:150]
     name_bn = (request.form.get('name_bn') or '').strip()[:150]
     if not name_en and not name_bn:
@@ -1545,6 +1796,13 @@ def admin_create_committee_group():
         return redirect(url_for('website.admin_committee'))
     if not name_en:
         name_en = name_bn
+
+    if can_publish:
+        is_act = bool(request.form.get('is_active', '1')) if 'is_active' in request.form else True
+        rev_status = 'published' if is_act else 'draft'
+    else:
+        is_act = False
+        rev_status = _resolve_creator_review_status(request.form)
 
     grp = CommitteeGroup(
         tenant_id=tid,
@@ -1556,21 +1814,32 @@ def admin_create_committee_group():
         description_bn=(request.form.get('description_bn') or '').strip() or None,
         term_period=(request.form.get('term_period') or '').strip()[:60] or None,
         sort_order=max(0, _safe_int(request.form.get('sort_order'), 0) or 0),
-        is_active=bool(request.form.get('is_active', '1')) if 'is_active' in request.form else True,
+        is_active=is_act,
+        created_by_id=current_user.id,
+        review_status=rev_status,
+        reviewed_by_id=current_user.id if can_publish else None,
+        reviewed_at=datetime.utcnow() if can_publish else None,
     )
     db.session.add(grp)
     db.session.commit()
-    log_activity('COMMITTEE_GROUP_CREATED', 'CommitteeGroup', grp.id, f"Created committee group: {grp.name_en}")
-    flash(_('Committee group created successfully!'), 'success')
+    log_activity('COMMITTEE_GROUP_CREATED', 'CommitteeGroup', grp.id, f"Created committee group: {grp.name_en} (status={rev_status})")
+    if can_publish:
+        flash(_('Committee group created successfully!'), 'success')
+    else:
+        flash('📝 কমিটি গ্রুপ রিভিউ কিউতে জমা দেওয়া হয়েছে।', 'info')
     return redirect(url_for('website.admin_committee'))
 
 
 @website_bp.route('/admin/website/committee/groups/<int:id>/edit', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_edit_committee_group(id):
     grp = get_scoped_or_404(CommitteeGroup, id, include_branch=False)
+    if not _can_creator_edit_item(grp):
+        flash('❌ আপনি শুধুমাত্র নিজের তৈরি করা ড্রাফট কমিটি গ্রুপ এডিট করতে পারবেন।', 'danger')
+        return redirect(url_for('website.admin_committee'))
+    can_publish = has_permission(current_user, 'cms.publish')
     name_en = (request.form.get('name_en') or '').strip()[:150]
     name_bn = (request.form.get('name_bn') or '').strip()[:150]
     if not name_en and not name_bn:
@@ -1583,7 +1852,12 @@ def admin_edit_committee_group(id):
     grp.description_bn = (request.form.get('description_bn') or '').strip() or None
     grp.term_period = (request.form.get('term_period') or '').strip()[:60] or None
     grp.sort_order = max(0, _safe_int(request.form.get('sort_order'), grp.sort_order or 0) or 0)
-    grp.is_active = bool(request.form.get('is_active'))
+    if can_publish:
+        grp.is_active = bool(request.form.get('is_active'))
+        grp.review_status = 'published' if grp.is_active else 'draft'
+    else:
+        grp.is_active = False
+        grp.review_status = _resolve_creator_review_status(request.form)
     db.session.commit()
     log_activity('COMMITTEE_GROUP_UPDATED', 'CommitteeGroup', grp.id, f"Updated committee group: {grp.name_en}")
     flash(_('Committee group updated!'), 'success')
@@ -1592,26 +1866,32 @@ def admin_edit_committee_group(id):
 
 @website_bp.route('/admin/website/committee/groups/<int:id>/delete', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def admin_delete_committee_group(id):
     grp = get_scoped_or_404(CommitteeGroup, id, include_branch=False)
     gname = grp.name_en
-    CommitteeMember.query.filter_by(group_id=grp.id).delete(synchronize_session=False)
-    db.session.delete(grp)
+    now = datetime.utcnow()
+    grp.deleted_at = now
+    grp.deleted_by_id = current_user.id
+    CommitteeMember.query.filter_by(group_id=grp.id).filter(_not_deleted(CommitteeMember)).update(
+        {CommitteeMember.deleted_at: now, CommitteeMember.deleted_by_id: current_user.id},
+        synchronize_session=False,
+    )
     db.session.commit()
-    log_activity('COMMITTEE_GROUP_DELETED', 'CommitteeGroup', id, f"Deleted committee group: {gname}")
-    flash(_('Committee group deleted.'), 'info')
+    log_activity('COMMITTEE_GROUP_SOFT_DELETED', 'CommitteeGroup', id, f"Moved committee group to Trash: {gname}")
+    flash(_('Committee group moved to 30-day Recycle Bin.'), 'info')
     return redirect(url_for('website.admin_committee'))
 
 
 @website_bp.route('/admin/website/committee/members', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_create_committee_member():
     tid = getattr(g, 'current_tenant_id', None)
     bid = getattr(g, 'current_branch_id', None)
+    can_publish = has_permission(current_user, 'cms.publish')
     group_id = _safe_int(request.form.get('group_id'))
     if not group_id:
         flash(_('Please select a committee group.'), 'danger')
@@ -1635,6 +1915,15 @@ def admin_create_committee_member():
             return redirect(url_for('website.admin_committee'))
         photo_path = f"uploads/{saved}"
 
+    if can_publish:
+        is_act = bool(request.form.get('is_active', '1')) if 'is_active' in request.form else True
+        rev_status = 'published' if is_act else 'draft'
+        show_home = bool(request.form.get('show_on_home'))
+    else:
+        is_act = False
+        rev_status = _resolve_creator_review_status(request.form)
+        show_home = False
+
     member = CommitteeMember(
         tenant_id=tid,
         branch_id=bid,
@@ -1649,22 +1938,33 @@ def admin_create_committee_member():
         phone=(request.form.get('phone') or '').strip()[:30] or None,
         term_period=(request.form.get('term_period') or '').strip()[:60] or None,
         sort_order=max(0, _safe_int(request.form.get('sort_order'), 0) or 0),
-        show_on_home=bool(request.form.get('show_on_home')),
-        is_active=bool(request.form.get('is_active', '1')) if 'is_active' in request.form else True,
+        show_on_home=show_home,
+        is_active=is_act,
+        created_by_id=current_user.id,
+        review_status=rev_status,
+        reviewed_by_id=current_user.id if can_publish else None,
+        reviewed_at=datetime.utcnow() if can_publish else None,
     )
     db.session.add(member)
     db.session.commit()
-    log_activity('COMMITTEE_MEMBER_CREATED', 'CommitteeMember', member.id, f"Added {member.name_en} to {grp.name_en}")
-    flash(_('Committee member added successfully!'), 'success')
+    log_activity('COMMITTEE_MEMBER_CREATED', 'CommitteeMember', member.id, f"Added {member.name_en} to {grp.name_en} (status={rev_status})")
+    if can_publish:
+        flash(_('Committee member added successfully!'), 'success')
+    else:
+        flash('📝 কমিটি সদস্য রিভিউ কিউতে জমা দেওয়া হয়েছে।', 'info')
     return redirect(url_for('website.admin_committee'))
 
 
 @website_bp.route('/admin/website/committee/members/<int:id>/edit', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_edit_committee_member(id):
     member = get_scoped_or_404(CommitteeMember, id, include_branch=False)
+    if not _can_creator_edit_item(member):
+        flash('❌ আপনি শুধুমাত্র নিজের তৈরি করা ড্রাফট সদস্য এডিট করতে পারবেন।', 'danger')
+        return redirect(url_for('website.admin_committee'))
+    can_publish = has_permission(current_user, 'cms.publish')
     new_gid = _safe_int(request.form.get('group_id'))
     if new_gid and new_gid != member.group_id:
         grp = get_scoped_or_404(CommitteeGroup, new_gid, include_branch=False)
@@ -1687,8 +1987,13 @@ def admin_edit_committee_member(id):
     member.phone = (request.form.get('phone') or '').strip()[:30] or None
     member.term_period = (request.form.get('term_period') or '').strip()[:60] or None
     member.sort_order = max(0, _safe_int(request.form.get('sort_order'), member.sort_order or 0) or 0)
-    member.show_on_home = bool(request.form.get('show_on_home'))
-    member.is_active = bool(request.form.get('is_active'))
+    if can_publish:
+        member.show_on_home = bool(request.form.get('show_on_home'))
+        member.is_active = bool(request.form.get('is_active'))
+        member.review_status = 'published' if member.is_active else 'draft'
+    else:
+        member.is_active = False
+        member.review_status = _resolve_creator_review_status(request.form)
 
     if request.form.get('remove_photo') == '1':
         member.photo_path = None
@@ -1708,7 +2013,7 @@ def admin_edit_committee_member(id):
 
 @website_bp.route('/admin/website/committee/members/<int:id>/toggle-home', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def admin_toggle_committee_member_home(id):
     member = get_scoped_or_404(CommitteeMember, id, include_branch=False)
@@ -1721,24 +2026,28 @@ def admin_toggle_committee_member_home(id):
 
 @website_bp.route('/admin/website/committee/members/<int:id>/delete', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def admin_delete_committee_member(id):
     member = get_scoped_or_404(CommitteeMember, id, include_branch=False)
     mname = member.name_en
-    db.session.delete(member)
+    member.deleted_at = datetime.utcnow()
+    member.deleted_by_id = current_user.id
     db.session.commit()
-    log_activity('COMMITTEE_MEMBER_DELETED', 'CommitteeMember', id, f"Deleted committee member: {mname}")
-    flash(_('Committee member deleted.'), 'info')
+    log_activity('COMMITTEE_MEMBER_SOFT_DELETED', 'CommitteeMember', id, f"Moved committee member to Trash: {mname}")
+    flash(_('Committee member moved to 30-day Recycle Bin.'), 'info')
     return redirect(url_for('website.admin_committee'))
 
 
 @website_bp.route('/admin/website/navigation', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.site_profile')
 @module_required('website_cms')
 def admin_save_navigation():
     setting = _get_or_create_tenant_setting()
+    if not can_manage_nav_json(current_user, setting):
+        flash('🔒 হেডার/ফুটার নেভিগেশন JSON এডিটর SuperAdmin দ্বারা লক করা আছে।', 'danger')
+        return redirect(url_for('website.admin_dashboard'))
     action = (request.form.get('action') or 'save').strip().lower()
     target = (request.form.get('target') or 'header').strip().lower()
 
@@ -1812,7 +2121,7 @@ def _sanitize_cta_url(raw_url: str) -> str:
 
 @website_bp.route('/admin/website/hero-slides', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.site_profile')
 @module_required('website_cms')
 def admin_save_hero_slides():
     setting = _get_or_create_tenant_setting()
@@ -1896,7 +2205,7 @@ def admin_save_hero_slides():
 
 @website_bp.route('/admin/website/programs', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.site_profile')
 @module_required('website_cms')
 def admin_save_programs():
     setting = _get_or_create_tenant_setting()
@@ -1961,15 +2270,16 @@ def admin_save_programs():
 
 @website_bp.route('/admin/website/seo', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.site_profile')
 @module_required('website_cms')
 def admin_save_seo():
     setting = _get_or_create_tenant_setting()
     setting.seo_meta_title = (request.form.get('seo_meta_title') or '').strip()[:160] or None
     setting.seo_meta_description = (request.form.get('seo_meta_description') or '').strip()[:320] or None
     setting.seo_meta_keywords = (request.form.get('seo_meta_keywords') or '').strip()[:500] or None
-    setting.seo_google_verification = clean_google_verification_token(request.form.get('seo_google_verification'))
-    setting.seo_allow_indexing = bool(request.form.get('seo_allow_indexing'))
+    if can_manage_technical_seo(current_user, setting):
+        setting.seo_google_verification = clean_google_verification_token(request.form.get('seo_google_verification'))
+        setting.seo_allow_indexing = bool(request.form.get('seo_allow_indexing'))
 
     if request.form.get('remove_seo_og_image') == '1':
         setting.seo_og_image = None
@@ -1998,7 +2308,7 @@ def admin_save_seo():
 
 @website_bp.route('/admin/website/pages/<int:id>/delete', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def admin_delete_page(id):
     page = get_scoped_or_404(WebsitePage, id, include_branch=False)
@@ -2006,18 +2316,20 @@ def admin_delete_page(id):
         flash(_('Standard website pages cannot be deleted.'), 'warning')
         return redirect(url_for('website.admin_dashboard'))
     slug = page.slug
-    db.session.delete(page)
+    page.deleted_at = datetime.utcnow()
+    page.deleted_by_id = current_user.id
     db.session.commit()
-    log_activity('WEBSITE_PAGE_DELETED', 'WebsitePage', id, f"Deleted custom page /page/{slug}")
-    flash(_('Custom page deleted.'), 'info')
+    log_activity('WEBSITE_PAGE_SOFT_DELETED', 'WebsitePage', id, f"Moved custom page /page/{slug} to Trash")
+    flash(_('Custom page moved to 30-day Recycle Bin.'), 'info')
     return redirect(url_for('website.admin_dashboard'))
 
 
 @website_bp.route('/admin/website/notices', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_notices():
+    can_publish = has_permission(current_user, 'cms.publish')
     if request.method == 'POST':
         title = (request.form.get('title') or '').strip()
         if not title:
@@ -2033,11 +2345,20 @@ def admin_notices():
                 return redirect(url_for('website.admin_notices'))
             attachment_path = f"uploads/{saved_att}"
 
-        if 'publish_flag_present' in request.form:
-            is_published = bool(request.form.get('is_published'))
+        if can_publish:
+            if 'publish_flag_present' in request.form:
+                is_published = bool(request.form.get('is_published'))
+            else:
+                raw_pub = request.form.get('is_published')
+                is_published = True if raw_pub is None else str(raw_pub).lower() in ('1', 'true', 'on', 'yes')
+            rev_status = 'published' if is_published else 'draft'
+            is_pinned = bool(request.form.get('is_pinned'))
+            show_popup = bool(request.form.get('show_as_popup'))
         else:
-            raw_pub = request.form.get('is_published')
-            is_published = True if raw_pub is None else str(raw_pub).lower() in ('1', 'true', 'on', 'yes')
+            is_published = False
+            rev_status = _resolve_creator_review_status(request.form)
+            is_pinned = False
+            show_popup = False
 
         notice = WebsiteNotice(
             tenant_id=getattr(g, 'current_tenant_id', None),
@@ -2047,34 +2368,56 @@ def admin_notices():
             category=(request.form.get('category') or 'General').strip()[:40] or 'General',
             content=(request.form.get('content') or '').strip() or None,
             attachment=attachment_path,
-            is_pinned=bool(request.form.get('is_pinned')),
+            is_pinned=is_pinned,
             is_published=is_published,
-            show_as_popup=bool(request.form.get('show_as_popup')),
+            show_as_popup=show_popup,
             popup_expires_at=(request.form.get('popup_expires_at') or '').strip()[:20] or None,
             published_at=(request.form.get('published_at') or '').strip()[:20] or datetime.now().strftime('%Y-%m-%d'),
+            publish_at=(request.form.get('publish_at') or '').strip()[:20] or None,
+            expires_at=(request.form.get('expires_at') or '').strip()[:20] or None,
             meta_title=(request.form.get('meta_title') or '').strip()[:160] or None,
             meta_description=(request.form.get('meta_description') or '').strip()[:320] or None,
+            created_by_id=current_user.id,
+            review_status=rev_status,
+            reviewed_by_id=current_user.id if can_publish else None,
+            reviewed_at=datetime.utcnow() if can_publish else None,
         )
         db.session.add(notice)
         db.session.commit()
-        log_activity('NOTICE_CREATED', 'WebsiteNotice', notice.id, f"Published notice: {notice.title}")
-        flash(_('Notice added successfully!'), 'success')
+        log_activity('NOTICE_CREATED', 'WebsiteNotice', notice.id, f"Created notice: {notice.title} (status={rev_status})")
+        if can_publish:
+            flash(_('Notice added successfully!'), 'success')
+        else:
+            if rev_status == 'pending_review':
+                flash('📝 নোটিশটি রিভিউ কিউতে জমা দেওয়া হয়েছে। Editor/Admin অনুমোদন করলে এটি ওয়েবসাইটে প্রকাশ হবে।', 'info')
+            else:
+                flash('📝 নোটিশটি ড্রাফট হিসেবে সংরক্ষিত হয়েছে।', 'info')
         return redirect(url_for('website.admin_notices'))
 
     notice_list = (
         scope_model_query(WebsiteNotice.query, WebsiteNotice)
+        .filter(_not_deleted(WebsiteNotice))
         .order_by(WebsiteNotice.is_pinned.desc(), WebsiteNotice.id.desc())
         .all()
     )
-    return render_template('public_site/admin_notices.html', notices=notice_list)
+    return render_template(
+        'public_site/admin_notices.html',
+        notices=notice_list,
+        can_publish=can_publish,
+        is_within_schedule=is_within_schedule,
+    )
 
 
 @website_bp.route('/admin/website/notices/<int:id>/edit', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_edit_notice(id):
     notice = get_scoped_or_404(WebsiteNotice, id)
+    if not _can_creator_edit_item(notice):
+        flash('❌ আপনি শুধুমাত্র নিজের তৈরি করা ড্রাফট নোটিশ এডিট করতে পারবেন।', 'danger')
+        return redirect(url_for('website.admin_notices'))
+    can_publish = has_permission(current_user, 'cms.publish')
     title = (request.form.get('title') or '').strip()
     if not title:
         flash(_('Notice title is required.'), 'danger')
@@ -2089,24 +2432,35 @@ def admin_edit_notice(id):
         notice.content = (request.form.get('content') or '').strip() or None
     if 'published_at' in request.form and (request.form.get('published_at') or '').strip():
         notice.published_at = request.form.get('published_at').strip()[:20]
+    if 'publish_at' in request.form:
+        notice.publish_at = (request.form.get('publish_at') or '').strip()[:20] or None
+    if 'expires_at' in request.form:
+        notice.expires_at = (request.form.get('expires_at') or '').strip()[:20] or None
     if 'meta_title' in request.form:
         notice.meta_title = (request.form.get('meta_title') or '').strip()[:160] or None
     if 'meta_description' in request.form:
         notice.meta_description = (request.form.get('meta_description') or '').strip()[:320] or None
-    if 'publish_flag_present' in request.form:
-        notice.is_pinned = bool(request.form.get('is_pinned'))
-        notice.is_published = bool(request.form.get('is_published'))
-        notice.show_as_popup = bool(request.form.get('show_as_popup'))
+    if can_publish:
+        if 'publish_flag_present' in request.form:
+            notice.is_pinned = bool(request.form.get('is_pinned'))
+            notice.is_published = bool(request.form.get('is_published'))
+            notice.show_as_popup = bool(request.form.get('show_as_popup'))
+            notice.review_status = 'published' if notice.is_published else 'draft'
+            notice.reviewed_by_id = current_user.id
+            notice.reviewed_at = datetime.utcnow()
+    else:
+        notice.is_published = False
+        notice.review_status = _resolve_creator_review_status(request.form)
 
     db.session.commit()
-    log_activity('NOTICE_UPDATED', 'WebsiteNotice', notice.id, f"Updated notice: {notice.title}")
+    log_activity('NOTICE_UPDATED', 'WebsiteNotice', notice.id, f"Updated notice: {notice.title} (status={notice.review_status})")
     flash(_('Notice updated successfully!'), 'success')
     return redirect(url_for('website.admin_notices'))
 
 
 @website_bp.route('/admin/website/notices/<int:id>/toggle-popup', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def toggle_notice_popup(id):
     notice = get_scoped_or_404(WebsiteNotice, id)
@@ -2127,23 +2481,25 @@ def toggle_notice_popup(id):
 
 @website_bp.route('/admin/website/notices/<int:id>/delete', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def delete_notice(id):
     notice = get_scoped_or_404(WebsiteNotice, id)
     title = notice.title
-    db.session.delete(notice)
+    notice.deleted_at = datetime.utcnow()
+    notice.deleted_by_id = current_user.id
     db.session.commit()
-    log_activity('NOTICE_DELETED', 'WebsiteNotice', id, f"Deleted notice: {title}")
-    flash(_('Notice deleted.'), 'info')
+    log_activity('NOTICE_SOFT_DELETED', 'WebsiteNotice', id, f"Moved notice to Trash: {title}")
+    flash(_('Notice moved to 30-day Recycle Bin.'), 'info')
     return redirect(url_for('website.admin_notices'))
 
 
 @website_bp.route('/admin/website/gallery', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@permission_required('cms.draft')
 @module_required('website_cms')
 def admin_gallery():
+    can_publish = has_permission(current_user, 'cms.publish') or has_permission(current_user, 'cms.gallery_publish')
     if request.method == 'POST':
         title = (request.form.get('title') or '').strip()
         if not title:
@@ -2163,6 +2519,7 @@ def admin_gallery():
             flash(_('Please upload an image file.'), 'danger')
             return redirect(url_for('website.admin_gallery'))
 
+        rev_status = 'published' if can_publish else _resolve_creator_review_status(request.form)
         item = WebsiteGallery(
             tenant_id=getattr(g, 'current_tenant_id', None),
             branch_id=getattr(g, 'current_branch_id', None),
@@ -2171,38 +2528,377 @@ def admin_gallery():
             image_path=image_path[:255],
             caption=(request.form.get('caption') or '').strip()[:255] or None,
             sort_order=_safe_int(request.form.get('sort_order')) or 0,
+            created_by_id=current_user.id,
+            review_status=rev_status,
+            reviewed_by_id=current_user.id if can_publish else None,
+            reviewed_at=datetime.utcnow() if can_publish else None,
         )
         db.session.add(item)
         db.session.commit()
-        log_activity('GALLERY_ADDED', 'WebsiteGallery', item.id, f"Added gallery photo: {item.title}")
-        flash(_('Gallery photo added successfully!'), 'success')
+        log_activity('GALLERY_ADDED', 'WebsiteGallery', item.id, f"Added gallery photo: {item.title} (status={rev_status})")
+        if can_publish:
+            flash(_('Gallery photo added successfully!'), 'success')
+        else:
+            flash('📝 গ্যালারি ছবিটি রিভিউ কিউতে জমা দেওয়া হয়েছে। Editor/Admin অনুমোদন করলে এটি ওয়েবসাইটে দেখাবে।', 'info')
         return redirect(url_for('website.admin_gallery'))
 
     items = (
         scope_model_query(WebsiteGallery.query, WebsiteGallery)
+        .filter(_not_deleted(WebsiteGallery))
         .order_by(WebsiteGallery.sort_order.asc(), WebsiteGallery.id.desc())
         .all()
     )
-    return render_template('public_site/admin_gallery.html', gallery_items=items)
+    return render_template('public_site/admin_gallery.html', gallery_items=items, can_publish=can_publish)
 
 
 @website_bp.route('/admin/website/gallery/<int:id>/delete', methods=['POST'])
 @login_required
-@admin_required
+@permission_required('cms.publish')
 @module_required('website_cms')
 def delete_gallery(id):
     item = get_scoped_or_404(WebsiteGallery, id)
     title = item.title
+    item.deleted_at = datetime.utcnow()
+    item.deleted_by_id = current_user.id
+    db.session.commit()
+    log_activity('GALLERY_SOFT_DELETED', 'WebsiteGallery', id, f"Moved gallery photo to Trash: {title}")
+    flash(_('Gallery photo moved to 30-day Recycle Bin.'), 'info')
+    return redirect(url_for('website.admin_gallery'))
+
+
+# ==========================================
+# PHASE 5.4: EDITORIAL REVIEW QUEUE & WORKFLOW
+# ==========================================
+_REVIEW_ENTITY_MAP = {
+    'notice': (WebsiteNotice, True, 'Notice'),
+    'page': (WebsitePage, False, 'Page'),
+    'gallery': (WebsiteGallery, True, 'Gallery'),
+    'committee_group': (CommitteeGroup, False, 'Committee Group'),
+    'committee_member': (CommitteeMember, False, 'Committee Member'),
+}
+
+
+@website_bp.route('/admin/website/review-queue', methods=['GET'])
+@login_required
+@permission_required('cms.review')
+@module_required('website_cms')
+def admin_review_queue():
+    status_filter = (request.args.get('status') or 'pending_review').strip().lower()
+    if status_filter not in ('pending_review', 'draft', 'rejected'):
+        status_filter = 'pending_review'
+
+    counts = {'pending_review': 0, 'draft': 0, 'rejected': 0}
+    queue_items = []
+
+    for e_key, (model, inc_branch, label) in _REVIEW_ENTITY_MAP.items():
+        rows = (
+            scope_model_query(model.query, model, include_branch=inc_branch)
+            .filter(_not_deleted(model))
+            .filter(model.review_status.in_(['pending_review', 'draft', 'rejected']))
+            .order_by(model.id.desc())
+            .all()
+        )
+        for obj in rows:
+            st = (obj.review_status or 'draft').strip().lower()
+            if st in counts:
+                counts[st] += 1
+            if st != status_filter:
+                continue
+
+            if e_key == 'notice':
+                title = obj.title
+                subtitle = obj.category
+                preview_text = obj.content or ''
+                image_path = None
+                preview_url = url_for('website.notice_detail', id=obj.id)
+                created_at = obj.created_at
+            elif e_key == 'page':
+                title = obj.title
+                subtitle = f"/page/{obj.slug}"
+                preview_text = obj.content or ''
+                image_path = obj.image_path
+                preview_url = url_for('website.page_view', slug=obj.slug)
+                created_at = obj.updated_at
+            elif e_key == 'gallery':
+                title = obj.title
+                subtitle = obj.category
+                preview_text = obj.caption or ''
+                image_path = obj.image_path
+                preview_url = None
+                created_at = obj.created_at
+            elif e_key == 'committee_group':
+                title = obj.name_en
+                subtitle = obj.name_bn or obj.term_period or ''
+                preview_text = obj.description_en or obj.description_bn or ''
+                image_path = None
+                preview_url = None
+                created_at = obj.created_at
+            else:
+                title = obj.name_en
+                subtitle = obj.designation_en
+                preview_text = obj.bio_en or obj.bio_bn or ''
+                image_path = obj.photo_path
+                preview_url = None
+                created_at = obj.created_at
+
+            creator_name = ''
+            if getattr(obj, 'creator', None):
+                creator_name = obj.creator.name or obj.creator.username
+
+            queue_items.append({
+                'entity_type': e_key,
+                'type_label': label,
+                'id': obj.id,
+                'title': title,
+                'subtitle': subtitle,
+                'preview_text': preview_text,
+                'image_path': image_path,
+                'preview_url': preview_url,
+                'review_status': st,
+                'review_note': obj.review_note,
+                'creator_name': creator_name,
+                'created_at': created_at,
+            })
+
+    return render_template(
+        'public_site/admin_review_queue.html',
+        queue_items=queue_items,
+        counts=counts,
+        status_filter=status_filter,
+    )
+
+
+@website_bp.route('/admin/website/review-queue/<entity_type>/<int:item_id>/approve', methods=['POST'])
+@login_required
+@permission_required('cms.review')
+@module_required('website_cms')
+def admin_review_approve(entity_type, item_id):
+    spec = _REVIEW_ENTITY_MAP.get(entity_type)
+    if not spec:
+        abort(404)
+    model, inc_branch, label = spec
+    item = get_scoped_or_404(model, item_id, include_branch=inc_branch)
+    item.review_status = 'published'
+    item.reviewed_by_id = current_user.id
+    item.reviewed_at = datetime.utcnow()
+    note = (request.form.get('review_note') or '').strip()[:300] or None
+    if note:
+        item.review_note = note
+    if hasattr(item, 'is_published'):
+        item.is_published = True
+    if hasattr(item, 'is_active'):
+        item.is_active = True
+    db.session.commit()
+    log_activity(
+        'EDITORIAL_APPROVED',
+        model.__name__,
+        item.id,
+        f'Approved & published {label} #{item.id}',
+    )
+    flash(f'✅ {label} অনুমোদন ও পাবলিশ করা হয়েছে!', 'success')
+    return redirect(url_for('website.admin_review_queue'))
+
+
+@website_bp.route('/admin/website/review-queue/<entity_type>/<int:item_id>/reject', methods=['POST'])
+@login_required
+@permission_required('cms.review')
+@module_required('website_cms')
+def admin_review_reject(entity_type, item_id):
+    spec = _REVIEW_ENTITY_MAP.get(entity_type)
+    if not spec:
+        abort(404)
+    model, inc_branch, label = spec
+    item = get_scoped_or_404(model, item_id, include_branch=inc_branch)
+    target_status = (request.form.get('target_status') or 'draft').strip().lower()
+    if target_status not in ('draft', 'rejected'):
+        target_status = 'draft'
+    item.review_status = target_status
+    item.reviewed_by_id = current_user.id
+    item.reviewed_at = datetime.utcnow()
+    item.review_note = (request.form.get('review_note') or '').strip()[:300] or None
+    if hasattr(item, 'is_published'):
+        item.is_published = False
+    if hasattr(item, 'is_active'):
+        item.is_active = False
+    db.session.commit()
+    log_activity(
+        'EDITORIAL_SENT_BACK',
+        model.__name__,
+        item.id,
+        f'Set {label} #{item.id} to {target_status} (note={item.review_note or "-"})',
+    )
+    if target_status == 'rejected':
+        flash(f'ℹ️ {label} বাতিল (Rejected) করা হয়েছে।', 'info')
+    else:
+        flash(f'↩️ {label} ড্রাফটে ফেরত পাঠানো হয়েছে (Send Back to Draft)।', 'warning')
+    return redirect(url_for('website.admin_review_queue'))
+
+
+@website_bp.route('/admin/website/submit-review/<entity_type>/<int:item_id>', methods=['POST'])
+@login_required
+@permission_required('cms.draft')
+@module_required('website_cms')
+def admin_submit_for_review(entity_type, item_id):
+    spec = _REVIEW_ENTITY_MAP.get(entity_type)
+    if not spec:
+        abort(404)
+    model, inc_branch, label = spec
+    item = get_scoped_or_404(model, item_id, include_branch=inc_branch)
+    if not _can_creator_edit_item(item):
+        flash('❌ আপনি শুধুমাত্র নিজের ড্রাফট রিভিউয়ের জন্য সাবমিট করতে পারবেন।', 'danger')
+        return redirect(url_for('website.admin_notices'))
+    item.review_status = 'pending_review'
+    if hasattr(item, 'is_published'):
+        item.is_published = False
+    if hasattr(item, 'is_active'):
+        item.is_active = False
+    db.session.commit()
+    log_activity('EDITORIAL_SUBMITTED', model.__name__, item.id, f'Submitted {label} #{item.id} for editorial review')
+    flash(f'📤 {label} রিভিউয়ের জন্য জমা দেওয়া হয়েছে!', 'success')
+    fallback_map = {
+        'notice': 'website.admin_notices',
+        'page': 'website.admin_dashboard',
+        'gallery': 'website.admin_gallery',
+        'committee_group': 'website.admin_committee',
+        'committee_member': 'website.admin_committee',
+    }
+    return redirect(url_for(fallback_map.get(entity_type, 'website.admin_notices')))
+
+
+# ==========================================
+# PHASE 6.3: 30-DAY SOFT DELETE RECYCLE BIN (TRASH)
+# ==========================================
+@website_bp.route('/admin/website/trash', methods=['GET'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_trash():
+    now = datetime.utcnow()
+    trash_items = []
+    expired_count = 0
+
+    for e_key, (model, inc_branch, label) in _REVIEW_ENTITY_MAP.items():
+        rows = (
+            scope_model_query(model.query, model, include_branch=inc_branch)
+            .filter(model.deleted_at.isnot(None))
+            .order_by(model.deleted_at.desc())
+            .all()
+        )
+        for obj in rows:
+            age_days = max(0, (now - obj.deleted_at).days) if obj.deleted_at else 0
+            days_left = max(0, TRASH_RETENTION_DAYS - age_days)
+            is_expired = age_days >= TRASH_RETENTION_DAYS
+            if is_expired:
+                expired_count += 1
+
+            if e_key == 'notice':
+                title, subtitle = obj.title, obj.category
+            elif e_key == 'page':
+                title, subtitle = obj.title, f"/page/{obj.slug}"
+            elif e_key == 'gallery':
+                title, subtitle = obj.title, obj.category
+            elif e_key == 'committee_group':
+                title, subtitle = obj.name_en, obj.name_bn or ''
+            else:
+                title, subtitle = obj.name_en, obj.designation_en
+
+            del_by_name = ''
+            if getattr(obj, 'deleted_by', None):
+                del_by_name = obj.deleted_by.name or obj.deleted_by.username
+
+            trash_items.append({
+                'entity_type': e_key,
+                'type_label': label,
+                'id': obj.id,
+                'title': title,
+                'subtitle': subtitle,
+                'deleted_at': obj.deleted_at,
+                'deleted_by_name': del_by_name,
+                'days_left': days_left,
+                'is_expired': is_expired,
+            })
+
+    trash_items.sort(key=lambda x: x['deleted_at'] or datetime.min, reverse=True)
+    return render_template('public_site/admin_trash.html', trash_items=trash_items, expired_count=expired_count)
+
+
+@website_bp.route('/admin/website/trash/<entity_type>/<int:item_id>/restore', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_trash_restore(entity_type, item_id):
+    spec = _REVIEW_ENTITY_MAP.get(entity_type)
+    if not spec:
+        abort(404)
+    model, inc_branch, label = spec
+    item = get_scoped_or_404(model, item_id, include_branch=inc_branch)
+    if item.deleted_at is None:
+        flash(f'ℹ️ {label} ইতিমধ্যেই সক্রিয় রয়েছে।', 'info')
+        return redirect(url_for('website.admin_trash'))
+    age_days = (datetime.utcnow() - item.deleted_at).days
+    if age_days >= TRASH_RETENTION_DAYS:
+        flash('⚠️ ৩০ দিনের রিটেনশন মেয়াদ শেষ হয়ে যাওয়ায় এটি আর Restore করা যাবে না।', 'danger')
+        return redirect(url_for('website.admin_trash'))
+
+    item.deleted_at = None
+    item.deleted_by_id = None
+    if entity_type == 'committee_group':
+        CommitteeMember.query.filter_by(group_id=item.id).filter(CommitteeMember.deleted_at.isnot(None)).update(
+            {CommitteeMember.deleted_at: None, CommitteeMember.deleted_by_id: None},
+            synchronize_session=False,
+        )
+    db.session.commit()
+    log_activity('TRASH_RESTORED', model.__name__, item.id, f'Restored {label} #{item.id} from 30-day Trash')
+    flash(f'✅ {label} সফলভাবে Restore করা হয়েছে!', 'success')
+    return redirect(url_for('website.admin_trash'))
+
+
+@website_bp.route('/admin/website/trash/<entity_type>/<int:item_id>/purge', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_trash_purge(entity_type, item_id):
+    spec = _REVIEW_ENTITY_MAP.get(entity_type)
+    if not spec:
+        abort(404)
+    model, inc_branch, label = spec
+    item = get_scoped_or_404(model, item_id, include_branch=inc_branch)
+    if entity_type == 'committee_group':
+        CommitteeMember.query.filter_by(group_id=item.id).delete(synchronize_session=False)
     db.session.delete(item)
     db.session.commit()
-    log_activity('GALLERY_DELETED', 'WebsiteGallery', id, f"Deleted gallery photo: {title}")
-    flash(_('Gallery photo deleted.'), 'info')
-    return redirect(url_for('website.admin_gallery'))
+    log_activity('TRASH_PURGED', model.__name__, item_id, f'Permanently purged {label} #{item_id}')
+    flash(f'🗑️ {label} স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'info')
+    return redirect(url_for('website.admin_trash'))
+
+
+@website_bp.route('/admin/website/trash/purge-expired', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_trash_purge_expired():
+    cutoff = datetime.utcnow() - timedelta(days=TRASH_RETENTION_DAYS)
+    purged_total = 0
+    for e_key, (model, inc_branch, _label) in _REVIEW_ENTITY_MAP.items():
+        expired_rows = (
+            scope_model_query(model.query, model, include_branch=inc_branch)
+            .filter(model.deleted_at.isnot(None), model.deleted_at <= cutoff)
+            .all()
+        )
+        for obj in expired_rows:
+            if e_key == 'committee_group':
+                CommitteeMember.query.filter_by(group_id=obj.id).delete(synchronize_session=False)
+            db.session.delete(obj)
+            purged_total += 1
+    db.session.commit()
+    log_activity('TRASH_PURGE_EXPIRED', 'WebsiteCMS', 'Trash', f'Purged {purged_total} expired items (>30 days)')
+    flash(f'🧹 মেয়াদোত্তীর্ণ {purged_total}টি আইটেম স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'info')
+    return redirect(url_for('website.admin_trash'))
 
 
 @website_bp.route('/admin/website/admissions')
 @login_required
-@admin_required
+@permission_required('admissions.manage')
 @module_required('website_cms')
 def admin_admissions():
     status_filter = (request.args.get('status') or 'all').strip()

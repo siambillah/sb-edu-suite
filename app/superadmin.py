@@ -10,18 +10,26 @@ import sys
 import flask
 from flask import (
     Blueprint, render_template, request, redirect, url_for,
-    flash, session, g, current_app, send_file
+    flash, session, g, current_app, send_file, jsonify
 )
-from flask_login import login_required
+from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
 from app import db
 from app.models import (
-    SchoolTenant, TenantInvoice, Branch, User, Student, log_activity
+    SchoolTenant, TenantInvoice, Branch, SystemSetting, User, Student, log_activity
 )
-from app.paths import get_data_dir, get_db_path, get_tenant_db_path, tenant_db_exists
+from app.paths import (
+    get_data_dir, get_db_path, get_tenant_db_path, get_tenant_dir,
+    get_tenant_uploads_dir, get_token_path, get_uploads_dir, tenant_db_exists,
+)
 from app.services.auth_service import admin_required, superadmin_required
-from app.services.backup_service import create_backup_zip_bytes, create_raw_sqlite_snapshot_bytes
+from app.services.backup_service import create_backup_zip_bytes, create_raw_sqlite_snapshot_bytes, restore_backup_zip
+from app.services.governance_service import (
+    get_platform_setting,
+    invalidate_platform_setting_cache,
+    sanitize_safe_url,
+)
 from app.services.i18n import translate as _
 from app.services.module_service import (
     ALL_MODULE_KEYS, MODULES, PLAN_PRESETS, calculate_monthly_rate,
@@ -204,6 +212,15 @@ def tenants():
         expires_at = (request.form.get('expires_at') or '').strip() or None
         max_students = _safe_int(request.form.get('max_students'))
         contact_phone = (request.form.get('contact_phone') or '').strip() or None
+        raw_quota = (request.form.get('storage_quota_mb') or '').strip()
+        storage_quota_mb = 500.0
+        if raw_quota:
+            try:
+                q_val = float(raw_quota)
+                if math.isfinite(q_val) and q_val >= 1.0:
+                    storage_quota_mb = round(q_val, 2)
+            except (ValueError, TypeError):
+                pass
 
         try:
             pricing_cfg = _extract_module_pricing_inputs(request.form, plan=plan, existing_tenant=None)
@@ -251,6 +268,7 @@ def tenants():
             monthly_rate=pricing_cfg['monthly_rate'],
             rate_override=pricing_cfg['rate_override'],
             module_rates=pricing_cfg['module_rates_json'],
+            storage_quota_mb=storage_quota_mb,
         )
         db.session.add(tenant)
         db.session.commit()
@@ -387,6 +405,14 @@ def update_tenant(id):
     tenant.monthly_rate = pricing_cfg['monthly_rate']
     tenant.rate_override = pricing_cfg['rate_override']
     tenant.module_rates = pricing_cfg['module_rates_json']
+    raw_quota = (request.form.get('storage_quota_mb') or '').strip()
+    if raw_quota:
+        try:
+            q_val = float(raw_quota)
+            if math.isfinite(q_val) and q_val >= 1.0:
+                tenant.storage_quota_mb = round(q_val, 2)
+        except (ValueError, TypeError):
+            pass
 
     db.session.commit()
     if tenant.slug != 'default' and tenant.id != 1 and tenant_db_exists(tenant.slug):
@@ -440,6 +466,167 @@ def backup_tenant(id):
         as_attachment=True,
         download_name=f"{tenant.slug}_backup_{ts}.zip",
     )
+
+
+@superadmin_bp.route('/superadmin/tenants/<int:id>/restore', methods=['POST'])
+@login_required
+@superadmin_required
+def restore_tenant_backup(id):
+    tenant = SchoolTenant.query.get_or_404(id)
+    backup_file = request.files.get('backup_zip')
+    if not backup_file or not backup_file.filename:
+        flash('⚠️ অনুগ্রহ করে একটি `.zip` ব্যাকআপ ফাইল নির্বাচন করুন।', 'warning')
+        return redirect(url_for('superadmin.tenants'))
+
+    with tenant_db_context(current_app, tenant):
+        ok, msg = restore_backup_zip(current_app, db, backup_file)
+
+    if ok:
+        log_activity(
+            'TENANT_BACKUP_RESTORED',
+            'SchoolTenant',
+            tenant.id,
+            f'SuperAdmin restored ZIP backup for {tenant.slug}: {msg}',
+        )
+        flash(f'✅ Tenant "{tenant.name}" restored: {msg}', 'success')
+    else:
+        flash(f'❌ Restore ব্যর্থ হয়েছে ({tenant.name}): {msg}', 'danger')
+    return redirect(url_for('superadmin.tenants'))
+
+
+# =========================================================
+# PHASE 6.1: SUPERADMIN IMPERSONATION ("LOGIN AS INSTITUTION ADMIN")
+# =========================================================
+@superadmin_bp.route('/superadmin/tenants/<int:id>/impersonate', methods=['POST'])
+@login_required
+@superadmin_required
+def impersonate_tenant(id):
+    from app.services.password_service import compute_password_fingerprint
+
+    tenant = SchoolTenant.query.get_or_404(id)
+    orig_uid = current_user.id
+    orig_uname = current_user.username
+    orig_name = current_user.name
+    orig_tenant = getattr(g, 'current_tenant', None)
+    orig_slug = orig_tenant.slug if orig_tenant else 'default'
+
+    is_def = (tenant.slug == 'default') or (tenant.id == 1)
+    target_admin = None
+    with tenant_db_context(current_app, tenant):
+        if is_def:
+            target_admin = (
+                User.query.filter(
+                    (User.tenant_id == tenant.id) | (User.tenant_id.is_(None)),
+                    User.role == 'admin',
+                    (User.is_active == True) | (User.is_active.is_(None)),  # noqa: E712
+                )
+                .order_by(User.id.asc())
+                .first()
+            )
+        else:
+            target_admin = (
+                User.query.filter(
+                    User.role == 'admin',
+                    (User.is_active == True) | (User.is_active.is_(None)),  # noqa: E712
+                )
+                .order_by(User.id.asc())
+                .first()
+            )
+        if target_admin is None:
+            flash(f'⚠️ "{tenant.name}" প্রতিষ্ঠানে কোনো সক্রিয় Admin অ্যাকাউন্ট পাওয়া যায়নি।', 'warning')
+            return redirect(url_for('superadmin.tenants'))
+
+        target_uid = target_admin.id
+        target_uname = target_admin.username
+        target_name = target_admin.name
+        target_pw_fp = compute_password_fingerprint(target_admin.password_hash)
+
+        if not is_def:
+            log_activity(
+                'SUPERADMIN_IMPERSONATE_START',
+                'User',
+                target_uid,
+                f'SuperAdmin {orig_uname} started impersonating {target_uname} on tenant {tenant.slug}',
+                user_id_override=orig_uid,
+                username_override=orig_uname,
+            )
+
+    # Audit in master DB as well
+    log_activity(
+        'SUPERADMIN_IMPERSONATE_START',
+        'SchoolTenant',
+        tenant.id,
+        f'SuperAdmin {orig_uname} impersonated {target_uname} ({tenant.slug})',
+        user_id_override=orig_uid,
+        username_override=orig_uname,
+    )
+
+    session['_impersonator'] = {
+        'user_id': orig_uid,
+        'username': orig_uname,
+        'name': orig_name,
+        'origin_slug': orig_slug,
+        'tenant_id': tenant.id,
+        'tenant_slug': tenant.slug,
+        'tenant_name': tenant.name,
+        'target_username': target_uname,
+        'target_name': target_name,
+    }
+    session['preview_tenant_slug'] = tenant.slug
+    session['_user_id'] = str(target_uid)
+    session['_fresh'] = True
+    session['_pw_fp'] = target_pw_fp
+    session['_auth_tenant_slug'] = tenant.slug
+    session.pop('active_branch_id', None)
+
+    flash(f'🛡️ Impersonation চালু হয়েছে: {tenant.name} ({target_uname})। কাজ শেষে উপরের লাল ব্যানার থেকে Exit করুন।', 'warning')
+    return redirect(url_for('main.index'))
+
+
+@superadmin_bp.route('/superadmin/exit-impersonation', methods=['POST'])
+@login_required
+def exit_impersonation():
+    from app.services.password_service import compute_password_fingerprint
+
+    imp = session.get('_impersonator')
+    if not isinstance(imp, dict) or not imp.get('user_id'):
+        flash('ℹ️ কোনো Impersonation সেশন সক্রিয় নেই।', 'info')
+        return redirect(url_for('main.index'))
+
+    orig_uid = int(imp['user_id'])
+    target_slug = imp.get('tenant_slug', '')
+    target_uname = imp.get('target_username', '')
+
+    default_t = SchoolTenant.query.filter_by(slug='default').first()
+    with tenant_db_context(current_app, default_t):
+        orig_user = db.session.get(User, orig_uid)
+        if orig_user is None:
+            session.pop('_impersonator', None)
+            session.pop('preview_tenant_slug', None)
+            flash('⚠️ মূল SuperAdmin অ্যাকাউন্ট পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করুন।', 'warning')
+            return redirect(url_for('main.login'))
+
+        orig_pw_fp = compute_password_fingerprint(orig_user.password_hash)
+        orig_uname = orig_user.username
+        log_activity(
+            'SUPERADMIN_IMPERSONATE_END',
+            'SchoolTenant',
+            imp.get('tenant_id'),
+            f'SuperAdmin {orig_uname} exited impersonation of {target_uname} ({target_slug})',
+            user_id_override=orig_uid,
+            username_override=orig_uname,
+        )
+
+    session.pop('_impersonator', None)
+    session.pop('preview_tenant_slug', None)
+    session.pop('active_branch_id', None)
+    session['_user_id'] = str(orig_uid)
+    session['_fresh'] = True
+    session['_pw_fp'] = orig_pw_fp
+    session['_auth_tenant_slug'] = 'default'
+
+    flash(f'✅ Impersonation শেষ হয়েছে। আপনি আবার SuperAdmin ({orig_uname}) সেশনে ফিরে এসেছেন।', 'success')
+    return redirect(url_for('superadmin.tenants'))
 
 
 # =========================================================
@@ -865,10 +1052,17 @@ def _file_mb(path: str) -> float:
     return 0.0
 
 
-def _inspect_backups(data_dir: str) -> dict:
-    backups_dir = os.path.join(data_dir, 'backups')
+def _inspect_backups(base_dir: str) -> dict:
+    backups_dir = os.path.join(base_dir, 'backups')
     if not os.path.isdir(backups_dir):
-        return {'exists': False, 'count': 0, 'total_mb': 0.0, 'latest_name': None, 'latest_time': None}
+        return {
+            'exists': False,
+            'count': 0,
+            'total_mb': 0.0,
+            'latest_name': None,
+            'latest_time': None,
+            'age_days': None,
+        }
     items = []
     for entry in os.listdir(backups_dir):
         full = os.path.join(backups_dir, entry)
@@ -880,12 +1074,14 @@ def _inspect_backups(data_dir: str) -> dict:
     items.sort(reverse=True)
     latest_name = items[0][1] if items else None
     latest_time = datetime.fromtimestamp(items[0][0]).strftime('%Y-%m-%d %H:%M') if items else None
+    age_days = round(max(0.0, (datetime.now().timestamp() - items[0][0]) / 86400.0), 1) if items else None
     return {
         'exists': True,
         'count': len(items),
         'total_mb': round(_dir_size_bytes(backups_dir) / (1024 * 1024), 2),
         'latest_name': latest_name,
         'latest_time': latest_time,
+        'age_days': age_days,
     }
 
 
@@ -897,10 +1093,11 @@ def _try_is_dev_all_modules() -> bool:
         return os.environ.get('SB_DEV_ALL_MODULES', '1').strip().lower() not in ('0', 'false', 'no', 'off')
 
 
-@superadmin_bp.route('/superadmin/health', methods=['GET'])
-@login_required
-@superadmin_required
-def health_monitor():
+def _collect_health_snapshot():
+    ps = get_platform_setting()
+    warn_pct = int(getattr(ps, 'storage_warn_pct', None) or 80)
+    backup_alert_days = int(getattr(ps, 'backup_alert_days', None) or 7)
+
     data_dir = get_data_dir()
     try:
         disk = shutil.disk_usage(data_dir)
@@ -919,9 +1116,13 @@ def health_monitor():
     primary_check = _sqlite_quick_check(primary_db_path)
     primary_mb = _file_mb(primary_db_path)
     primary_wal_mb = _file_mb(primary_db_path + '-wal')
+    offsite_google_connected = os.path.isfile(get_token_path())
 
     tenant_rows = SchoolTenant.query.order_by(SchoolTenant.id.asc()).all()
     tenant_health = []
+    storage_alerts = []
+    backup_alerts = []
+
     for t in tenant_rows:
         is_def = (t.slug == 'default') or (t.id == 1)
         db_p = primary_db_path if is_def else get_tenant_db_path(t.slug)
@@ -929,6 +1130,25 @@ def health_monitor():
         integrity = primary_check if is_def else (_sqlite_quick_check(db_p) if exists else 'missing')
         db_mb = _file_mb(db_p)
         wal_mb = _file_mb(db_p + '-wal')
+
+        uploads_path = get_uploads_dir() if is_def else get_tenant_uploads_dir(t.slug)
+        uploads_mb = round(_dir_size_bytes(uploads_path) / (1024 * 1024), 2)
+        storage_used_mb = round(db_mb + wal_mb + uploads_mb, 2)
+        quota_mb = float(getattr(t, 'storage_quota_mb', None) or 500.0)
+        if quota_mb <= 0:
+            quota_mb = 500.0
+        storage_pct = round((storage_used_mb / quota_mb) * 100.0, 1)
+        if storage_pct >= 95.0:
+            storage_status = 'critical'
+        elif storage_pct >= warn_pct:
+            storage_status = 'warning'
+        else:
+            storage_status = 'ok'
+
+        t_backup_info = backup_info if is_def else _inspect_backups(get_tenant_dir(t.slug))
+        bk_age = t_backup_info.get('age_days')
+        backup_stale = (t_backup_info.get('count', 0) == 0) or (bk_age is not None and bk_age > backup_alert_days)
+
         try:
             if is_def:
                 with tenant_db_context(current_app, t):
@@ -945,17 +1165,46 @@ def health_monitor():
             st_cnt = 0
             usr_cnt = 0
 
-        tenant_health.append({
+        row = {
             'tenant': t,
             'is_default': is_def,
             'db_exists': exists,
             'db_mb': db_mb,
             'wal_mb': wal_mb,
+            'uploads_mb': uploads_mb,
+            'storage_used_mb': storage_used_mb,
+            'storage_quota_mb': quota_mb,
+            'storage_pct': storage_pct,
+            'storage_status': storage_status,
+            'backup_info': t_backup_info,
+            'backup_stale': backup_stale,
             'integrity': integrity,
             'students': st_cnt,
             'users': usr_cnt,
             'days_left': _days_until(t.expires_at),
-        })
+        }
+        tenant_health.append(row)
+
+        if storage_status in ('warning', 'critical'):
+            storage_alerts.append({
+                'tenant_id': t.id,
+                'tenant_name': t.name,
+                'slug': t.slug,
+                'used_mb': storage_used_mb,
+                'quota_mb': quota_mb,
+                'pct': storage_pct,
+                'level': storage_status,
+            })
+        if backup_stale:
+            backup_alerts.append({
+                'tenant_id': t.id,
+                'tenant_name': t.name,
+                'slug': t.slug,
+                'backup_count': t_backup_info.get('count', 0),
+                'latest_time': t_backup_info.get('latest_time'),
+                'age_days': bk_age,
+                'threshold_days': backup_alert_days,
+            })
 
     sys_info = {
         'python_version': sys.version.split()[0],
@@ -964,15 +1213,218 @@ def health_monitor():
         'data_dir': data_dir,
         'data_dir_mb': data_dir_mb,
         'dev_all_modules': _try_is_dev_all_modules(),
+        'offsite_google_connected': offsite_google_connected,
+        'storage_warn_pct': warn_pct,
+        'backup_alert_days': backup_alert_days,
+    }
+    return {
+        'sys_info': sys_info,
+        'disk_info': disk_info,
+        'backup_info': backup_info,
+        'primary_db_mb': primary_mb,
+        'primary_wal_mb': primary_wal_mb,
+        'primary_check': primary_check,
+        'tenant_health': tenant_health,
+        'storage_alerts': storage_alerts,
+        'backup_alerts': backup_alerts,
     }
 
+
+@superadmin_bp.route('/superadmin/health', methods=['GET'])
+@login_required
+@superadmin_required
+def health_monitor():
+    snap = _collect_health_snapshot()
+    return render_template('superadmin/health.html', **snap)
+
+
+@superadmin_bp.route('/superadmin/health.json', methods=['GET'])
+@login_required
+@superadmin_required
+def health_monitor_json():
+    snap = _collect_health_snapshot()
+    return jsonify({
+        'ok': True,
+        'disk': snap['disk_info'],
+        'primary_db': {
+            'mb': snap['primary_db_mb'],
+            'wal_mb': snap['primary_wal_mb'],
+            'integrity': snap['primary_check'],
+        },
+        'offsite_google_connected': snap['sys_info']['offsite_google_connected'],
+        'storage_warn_pct': snap['sys_info']['storage_warn_pct'],
+        'backup_alert_days': snap['sys_info']['backup_alert_days'],
+        'storage_alerts': snap['storage_alerts'],
+        'backup_alerts': snap['backup_alerts'],
+        'tenants': [
+            {
+                'id': r['tenant'].id,
+                'slug': r['tenant'].slug,
+                'name': r['tenant'].name,
+                'storage_used_mb': r['storage_used_mb'],
+                'storage_quota_mb': r['storage_quota_mb'],
+                'storage_pct': r['storage_pct'],
+                'storage_status': r['storage_status'],
+                'backup_stale': r['backup_stale'],
+                'integrity': r['integrity'],
+            }
+            for r in snap['tenant_health']
+        ],
+    })
+
+
+# =========================================================
+# PHASE 5.1 & 5.2: SUPERADMIN PLATFORM GOVERNANCE & DELEGATION
+# =========================================================
+def _get_or_create_setting_for_tenant(tenant):
+    is_def = (tenant.slug == 'default') or (tenant.id == 1)
+    st = SystemSetting.query.filter_by(tenant_id=tenant.id).order_by(SystemSetting.id.asc()).first()
+    if not st and is_def:
+        st = SystemSetting.query.filter(SystemSetting.tenant_id.is_(None)).order_by(SystemSetting.id.asc()).first()
+    if not st:
+        st = SystemSetting(
+            tenant_id=tenant.id,
+            school_name=(tenant.name or 'School')[:150],
+            setup_completed=True,
+        )
+        db.session.add(st)
+        db.session.flush()
+    return st
+
+
+@superadmin_bp.route('/superadmin/platform-settings', methods=['GET', 'POST'])
+@login_required
+@superadmin_required
+def platform_settings():
+    ps = get_platform_setting()
+
+    if request.method == 'POST':
+        section = (request.form.get('section') or 'all').strip().lower()
+
+        if section in ('all', 'footer'):
+            mode = (request.form.get('copyright_year_mode') or 'auto').strip().lower()
+            ps.copyright_year_mode = mode if mode in ('auto', 'manual') else 'auto'
+            ps.copyright_year_text = (request.form.get('copyright_year_text') or '').strip()[:30] or None
+            ps.footer_copyright_text = (request.form.get('footer_copyright_text') or '').strip()[:250] or None
+            ps.footer_copyright_text_bn = (request.form.get('footer_copyright_text_bn') or '').strip()[:250] or None
+            ps.show_powered_by = bool(request.form.get('show_powered_by'))
+            ps.powered_by_name = (request.form.get('powered_by_name') or 'SB EduSuite').strip()[:100] or 'SB EduSuite'
+            ps.powered_by_url = sanitize_safe_url(request.form.get('powered_by_url'))
+            ps.show_platform_link = bool(request.form.get('show_platform_link'))
+            ps.show_developer_credit = bool(request.form.get('show_developer_credit'))
+            ps.developer_name = (request.form.get('developer_name') or 'Siam Billah').strip()[:100] or 'Siam Billah'
+            ps.developer_url = sanitize_safe_url(request.form.get('developer_url')) or 'https://github.com/siambillah'
+
+        if section in ('all', 'maintenance'):
+            ps.maintenance_enabled = bool(request.form.get('maintenance_enabled'))
+            ps.maintenance_title = (request.form.get('maintenance_title') or '').strip()[:160] or None
+            ps.maintenance_title_bn = (request.form.get('maintenance_title_bn') or '').strip()[:160] or None
+            ps.maintenance_message = (request.form.get('maintenance_message') or '').strip() or None
+            ps.maintenance_message_bn = (request.form.get('maintenance_message_bn') or '').strip() or None
+            ps.maintenance_eta = (request.form.get('maintenance_eta') or '').strip()[:80] or None
+
+        if section in ('all', 'announcement'):
+            ps.announcement_enabled = bool(request.form.get('announcement_enabled'))
+            lvl = (request.form.get('announcement_level') or 'info').strip().lower()
+            ps.announcement_level = lvl if lvl in ('info', 'warning', 'danger', 'success') else 'info'
+            ps.announcement_text = (request.form.get('announcement_text') or '').strip()[:300] or None
+            ps.announcement_text_bn = (request.form.get('announcement_text_bn') or '').strip()[:300] or None
+            ps.announcement_link_url = sanitize_safe_url(request.form.get('announcement_link_url'))
+            ps.announcement_link_label = (request.form.get('announcement_link_label') or '').strip()[:80] or None
+
+        if section in ('all', 'alerts'):
+            w_pct = _safe_int(request.form.get('storage_warn_pct'), ps.storage_warn_pct or 80)
+            ps.storage_warn_pct = max(50, min(99, w_pct or 80))
+            b_days = _safe_int(request.form.get('backup_alert_days'), ps.backup_alert_days or 7)
+            ps.backup_alert_days = max(1, min(90, b_days or 7))
+
+        ps.updated_at = datetime.utcnow()
+        db.session.commit()
+        invalidate_platform_setting_cache()
+        log_activity(
+            'PLATFORM_SETTINGS_UPDATED',
+            'PlatformSetting',
+            ps.id,
+            f'Updated platform governance (section={section}, year_mode={ps.copyright_year_mode}, maintenance={ps.maintenance_enabled}, announcement={ps.announcement_enabled})',
+        )
+        flash(_('Platform settings updated successfully!'), 'success')
+        return redirect(url_for('superadmin.platform_settings'))
+
+    all_tenants = SchoolTenant.query.order_by(SchoolTenant.id.asc()).all()
+    tenant_governance = []
+    for t in all_tenants:
+        cfg_dict = {
+            'footer_override_enabled': False,
+            'copyright_year_mode': '',
+            'copyright_year_text': '',
+            'footer_custom_text': '',
+            'footer_custom_text_bn': '',
+            'hide_powered_by': False,
+            'hide_platform_link': False,
+            'hide_developer_credit': False,
+            'maintenance_enabled': False,
+            'maintenance_message': '',
+            'maintenance_message_bn': '',
+            'allow_admin_technical_seo': False,
+            'allow_admin_integrations': False,
+            'allow_admin_nav_json': False,
+            'allow_admin_backup_restore': False,
+        }
+        try:
+            with tenant_db_context(current_app, t):
+                st = _get_or_create_setting_for_tenant(t)
+                for key in list(cfg_dict.keys()):
+                    val = getattr(st, key, None)
+                    if isinstance(cfg_dict[key], bool):
+                        cfg_dict[key] = bool(val)
+                    else:
+                        cfg_dict[key] = val or ''
+        except Exception:
+            pass
+        tenant_governance.append({'tenant': t, 'cfg': cfg_dict})
+
     return render_template(
-        'superadmin/health.html',
-        sys_info=sys_info,
-        disk_info=disk_info,
-        backup_info=backup_info,
-        primary_db_mb=primary_mb,
-        primary_wal_mb=primary_wal_mb,
-        primary_check=primary_check,
-        tenant_health=tenant_health,
+        'superadmin/platform_settings.html',
+        ps=ps,
+        tenant_governance=tenant_governance,
+        current_year=datetime.now().year,
     )
+
+
+@superadmin_bp.route('/superadmin/platform-settings/tenant/<int:tenant_id>', methods=['POST'])
+@login_required
+@superadmin_required
+def update_tenant_governance(tenant_id):
+    tenant = SchoolTenant.query.get_or_404(tenant_id)
+    with tenant_db_context(current_app, tenant):
+        st = _get_or_create_setting_for_tenant(tenant)
+        st.footer_override_enabled = bool(request.form.get('footer_override_enabled'))
+        t_mode = (request.form.get('copyright_year_mode') or '').strip().lower()
+        st.copyright_year_mode = t_mode if t_mode in ('auto', 'manual') else None
+        st.copyright_year_text = (request.form.get('copyright_year_text') or '').strip()[:30] or None
+        st.footer_custom_text = (request.form.get('footer_custom_text') or '').strip()[:250] or None
+        st.footer_custom_text_bn = (request.form.get('footer_custom_text_bn') or '').strip()[:250] or None
+        st.hide_powered_by = bool(request.form.get('hide_powered_by'))
+        st.hide_platform_link = bool(request.form.get('hide_platform_link'))
+        st.hide_developer_credit = bool(request.form.get('hide_developer_credit'))
+
+        st.maintenance_enabled = bool(request.form.get('maintenance_enabled'))
+        st.maintenance_message = (request.form.get('maintenance_message') or '').strip() or None
+        st.maintenance_message_bn = (request.form.get('maintenance_message_bn') or '').strip() or None
+
+        st.allow_admin_technical_seo = bool(request.form.get('allow_admin_technical_seo'))
+        st.allow_admin_integrations = bool(request.form.get('allow_admin_integrations'))
+        st.allow_admin_nav_json = bool(request.form.get('allow_admin_nav_json'))
+        st.allow_admin_backup_restore = bool(request.form.get('allow_admin_backup_restore'))
+        db.session.commit()
+
+        summary = (
+            f'Tenant {tenant.slug}: maint={st.maintenance_enabled}, '
+            f'footer_ov={st.footer_override_enabled}, wl_powered={st.hide_powered_by}, '
+            f'del_seo={st.allow_admin_technical_seo}, del_int={st.allow_admin_integrations}, '
+            f'del_nav={st.allow_admin_nav_json}, del_restore={st.allow_admin_backup_restore}'
+        )
+
+    log_activity('TENANT_GOVERNANCE_UPDATED', 'SchoolTenant', tenant.id, summary)
+    flash(f'✅ Tenant "{tenant.name}" governance & delegation settings updated.', 'success')
+    return redirect(url_for('superadmin.platform_settings') + f'#tenantGov{tenant.id}')

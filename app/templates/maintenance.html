@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang if current_lang else 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ maintenance.title if maintenance else _('Scheduled Maintenance') }} - {{ display_school_name or (tenant.name if tenant else 'SB EduSuite') }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', 'Segoe UI', 'Nirmala UI', sans-serif;
+        }
+        .maint-card {
+            max-width: 560px;
+            width: 100%;
+            border-radius: 1.25rem;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.10);
+        }
+    </style>
+</head>
+<body>
+    <div class="card maint-card p-4 p-md-5 text-center bg-white">
+        <div class="d-flex justify-content-end mb-2">
+            <div class="btn-group btn-group-sm">
+                <a href="{{ url_for('main.set_lang', lang='en') }}" class="btn {{ 'btn-primary' if (current_lang or 'en') == 'en' else 'btn-outline-secondary' }}">EN</a>
+                <a href="{{ url_for('main.set_lang', lang='bn') }}" class="btn {{ 'btn-primary' if current_lang == 'bn' else 'btn-outline-secondary' }}">বাংলা</a>
+            </div>
+        </div>
+        <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle bg-warning bg-opacity-10 text-warning" style="width: 82px; height: 82px;">
+            <i class="fas fa-tools fa-2x"></i>
+        </div>
+        <h3 class="fw-bold text-dark mb-2">{{ maintenance.title if maintenance else _('Scheduled Maintenance') }}</h3>
+        {% if display_school_name or (tenant and tenant.name) %}
+            <p class="fw-semibold text-primary mb-2">{{ display_school_name or tenant.name }}</p>
+        {% endif %}
+        <p class="text-muted mb-3">
+            {{ maintenance.message if maintenance else _('We are currently performing scheduled upgrades and maintenance. Please check back shortly.') }}
+        </p>
+        {% if maintenance and maintenance.eta %}
+            <div class="alert alert-light border d-inline-block mx-auto px-3 py-2 mb-4 small">
+                <i class="fas fa-clock text-primary me-1"></i>
+                <strong>{{ _('Estimated Return') }}:</strong> {{ maintenance.eta }}
+            </div>
+        {% endif %}
+        <div class="d-flex justify-content-center gap-2 flex-wrap mt-2">
+            <a href="{{ url_for('main.login') }}" class="btn btn-outline-primary rounded-pill px-4 btn-sm fw-semibold">
+                <i class="fas fa-user-shield me-1"></i> {{ _('SuperAdmin Login') }}
+            </a>
+        </div>
+        <div class="mt-4 pt-3 border-top small text-muted">
+            &copy; {{ footer_cfg.copyright_year if footer_cfg else '' }} {{ footer_cfg.custom_text if (footer_cfg and footer_cfg.custom_text) else (display_school_name or 'SB EduSuite') }}
+            {% if footer_cfg and footer_cfg.show_powered_by %}
+                &middot; Powered by <strong>{{ footer_cfg.powered_by_name }}</strong>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

@@ -204,6 +204,7 @@ def sync_tenant_mirror_row(tenant_engine, tenant: SchoolTenant):
         'monthly_rate': tenant.monthly_rate,
         'rate_override': bool(tenant.rate_override) if tenant.rate_override is not None else False,
         'module_rates': tenant.module_rates,
+        'storage_quota_mb': float(tenant.storage_quota_mb) if getattr(tenant, 'storage_quota_mb', None) is not None else 500.0,
         'created_at': tenant.created_at,
     }
     with tenant_engine.begin() as conn:
@@ -226,6 +227,13 @@ def tenant_db_context(app, tenant):
         entered_ctx = app.app_context()
         entered_ctx.__enter__()
     try:
+        prev_login_uid = None
+        try:
+            _lu = getattr(g, '_login_user', None)
+            if _lu is not None and getattr(_lu, 'is_authenticated', False):
+                prev_login_uid = getattr(_lu, 'id', None)
+        except Exception:
+            prev_login_uid = None
         db.session.remove()
         prev_g_eng = getattr(g, '_tenant_db_engine', None)
         prev_g_up = getattr(g, '_tenant_uploads_dir', None)
@@ -269,12 +277,41 @@ def tenant_db_context(app, tenant):
             _tenant_engine_ctxvar.reset(token)
             g._tenant_db_engine = prev_g_eng
             g._tenant_uploads_dir = prev_g_up
-            g.current_tenant = prev_g_tenant
             g.current_tenant_id = prev_g_tid
-            g.current_branch = prev_g_branch
             g.current_branch_id = prev_g_bid
+            try:
+                g.current_tenant = db.session.get(SchoolTenant, prev_g_tid) if prev_g_tid is not None else prev_g_tenant
+            except Exception:
+                g.current_tenant = prev_g_tenant
+            try:
+                g.current_branch = db.session.get(Branch, prev_g_bid) if prev_g_bid is not None else prev_g_branch
+            except Exception:
+                g.current_branch = prev_g_branch
+            if prev_login_uid is not None:
+                try:
+                    reloaded_u = db.session.get(User, prev_login_uid)
+                    if reloaded_u is not None:
+                        g._login_user = reloaded_u
+                except Exception:
+                    pass
             if has_prev_avail:
-                g.available_branches = prev_g_avail_branches
+                try:
+                    if prev_g_tid is not None:
+                        is_prev_def = (g.current_tenant is not None and g.current_tenant.slug == 'default') or (prev_g_tid == 1)
+                        bq = Branch.query
+                        if is_prev_def:
+                            bq = bq.filter((Branch.tenant_id == prev_g_tid) | (Branch.tenant_id.is_(None)))
+                        else:
+                            bq = bq.filter(Branch.tenant_id == prev_g_tid)
+                        g.available_branches = (
+                            bq.filter((Branch.is_active == True) | (Branch.is_active.is_(None)))  # noqa: E712
+                            .order_by(Branch.is_main.desc(), Branch.id.asc())
+                            .all()
+                        )
+                    else:
+                        g.available_branches = prev_g_avail_branches
+                except Exception:
+                    g.available_branches = prev_g_avail_branches
             elif hasattr(g, 'available_branches'):
                 delattr(g, 'available_branches')
             invalidate_module_cache()
@@ -412,14 +449,15 @@ def resolve_tenant_and_branch():
     host = _extract_host()
     tenant, matched_explicit = _resolve_tenant_with_match(host)
 
-    # Localhost / single-host preview support (e.g. Live Demo sandbox)
-    if not matched_explicit:
+    # SuperAdmin Impersonation or Localhost preview support
+    is_impersonating = bool(session.get('_impersonator'))
+    if (not matched_explicit) or is_impersonating:
         preview_slug = (session.get('preview_tenant_slug') or '').strip().lower()
         if preview_slug and preview_slug != 'default':
             preview_tenant = SchoolTenant.query.filter(
                 func.lower(SchoolTenant.slug) == preview_slug
             ).first()
-            if preview_tenant and preview_tenant.status != 'suspended':
+            if preview_tenant and (preview_tenant.status != 'suspended' or is_impersonating):
                 tenant = preview_tenant
 
     g.current_tenant = tenant
@@ -492,7 +530,7 @@ def resolve_tenant_and_branch():
     g.current_branch_id = selected_branch_id
 
     # Suspension enforcement
-    if tenant and tenant.status == 'suspended':
+    if tenant and tenant.status == 'suspended' and not session.get('_impersonator'):
         ep = request.endpoint or ''
         allowed_eps = {
             'static',

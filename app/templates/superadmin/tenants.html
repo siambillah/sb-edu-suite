@@ -8,6 +8,9 @@
         <p class="text-muted mb-0">{{ _('Create and manage multi-school SaaS tenants, modular plans, isolated databases, and backups.') }}</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('superadmin.platform_settings') }}" class="btn btn-primary btn-sm fw-semibold">
+            <i class="fas fa-shield-alt me-1"></i>{{ _('Platform Settings') }}
+        </a>
         <a href="{{ url_for('superadmin.billing') }}" class="btn btn-outline-success btn-sm">
             <i class="fas fa-file-invoice-dollar me-1"></i>{{ _('SaaS Billing') }}
         </a>
@@ -67,9 +70,15 @@
                             <input type="number" name="max_students" class="form-control form-control-sm" placeholder="500">
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
-                        <input type="text" name="contact_phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                            <input type="text" name="contact_phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">{{ _('Storage Quota (MB)') }}</label>
+                            <input type="number" step="10" min="10" name="storage_quota_mb" class="form-control form-control-sm" value="500">
+                        </div>
                     </div>
 
                     <!-- Modular Add-ons & Monthly Rate -->
@@ -207,6 +216,11 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-flex justify-content-end gap-1 flex-wrap">
+                                    <form method="POST" action="{{ url_for('superadmin.impersonate_tenant', id=t.id) }}" class="d-inline" onsubmit="return confirm('Login as Institution Admin for {{ t.name }}?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-dark" title="{{ _('Login as Institution Admin') }}">
+                                            <i class="fas fa-user-secret me-1"></i>{{ _('Login as Admin') }}
+                                        </button>
+                                    </form>
                                     <a href="{{ url_for('superadmin.backup_tenant', id=t.id) }}" class="btn btn-sm btn-outline-secondary" title="Backup (.zip)">
                                         <i class="fas fa-download me-1"></i>Backup (.zip)
                                     </a>
@@ -296,14 +310,27 @@
                                                 <input type="number" step="1" min="0" name="monthly_rate" class="form-control form-control-sm js-monthly-rate" value="{{ '%.0f'|format(t.monthly_rate) if t.monthly_rate is not none else '' }}" placeholder="Auto">
                                             </div>
                                         </div>
-                                        <div class="col-md-3">
+                                        <div class="col-md-2">
                                             <input type="text" name="contact_phone" class="form-control form-control-sm" value="{{ t.contact_phone or '' }}" placeholder="{{ _('Phone') }}">
                                         </div>
-                                        <div class="col-md-3 text-end">
+                                        <div class="col-md-2">
+                                            <input type="number" step="10" min="10" name="storage_quota_mb" class="form-control form-control-sm" value="{{ '%.0f'|format(t.storage_quota_mb or 500) }}" placeholder="500 MB" title="{{ _('Storage Quota (MB)') }}">
+                                        </div>
+                                        <div class="col-md-2 text-end">
                                             <button type="submit" class="btn btn-sm btn-primary w-100">{{ _('Update') }}</button>
                                         </div>
                                     </div>
                                 </form>
+                                <div class="border-top mt-2 pt-2 px-2 pb-1 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <form method="POST" action="{{ url_for('superadmin.restore_tenant_backup', id=t.id) }}" enctype="multipart/form-data" class="d-flex align-items-center gap-2 flex-wrap" onsubmit="return confirm('Restore ZIP backup for {{ t.name }}? Current DB will be replaced.');">
+                                        <span class="small fw-semibold text-warning-emphasis"><i class="fas fa-undo me-1"></i>{{ _('SuperAdmin Backup Restore') }}:</span>
+                                        <input type="file" name="backup_zip" class="form-control form-control-sm" accept=".zip" style="max-width: 220px;" required>
+                                        <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold">{{ _('Restore ZIP') }}</button>
+                                    </form>
+                                    <a href="{{ url_for('superadmin.platform_settings') }}#tenantGov{{ t.id }}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="fas fa-sliders-h me-1"></i>{{ _('Governance & Delegation') }}
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}

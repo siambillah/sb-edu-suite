@@ -110,14 +110,18 @@ def sync_user_and_staff_email(user: User | None, raw_email: str | None, staff: S
     return True, ""
 
 
-def apply_user_password(user: User, new_password: str, *, update_current_session: bool = False, mark_pending_requests_status: str | None = None, reviewer=None, admin_note: str | None = None):
+def apply_user_password(user: User, new_password: str, *, update_current_session: bool = False, mark_pending_requests_status: str | None = None, reviewer=None, admin_note: str | None = None, must_change_password: bool | None = None):
     """
     Updates user's password hash & timestamp, invalidates all open reset tokens,
-    and optionally updates current session `_pw_fp` and closes pending reset requests.
+    and optionally updates current session `_pw_fp`, `must_change_password`, and closes pending reset requests.
     """
     now = datetime.utcnow()
     user.password_hash = generate_password_hash(new_password)
     user.password_changed_at = now
+    if must_change_password is not None:
+        user.must_change_password = bool(must_change_password)
+    elif update_current_session:
+        user.must_change_password = False
 
     # Invalidate all open tokens for this user
     PasswordResetToken.query.filter(

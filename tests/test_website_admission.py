@@ -245,7 +245,9 @@ class TestWebsiteAndAdmission(BaseTestCase):
             n_id = n.id
         self.client.post(f"/admin/website/notices/{n_id}/delete")
         with self.app.app_context():
-            self.assertIsNone(db.session.get(WebsiteNotice, n_id))
+            n_del = db.session.get(WebsiteNotice, n_id)
+            self.assertIsNotNone(n_del)
+            self.assertIsNotNone(n_del.deleted_at)
 
         # Upload gallery photo & delete
         self.client.post(
@@ -263,7 +265,9 @@ class TestWebsiteAndAdmission(BaseTestCase):
             g_id = g_item.id
         self.client.post(f"/admin/website/gallery/{g_id}/delete")
         with self.app.app_context():
-            self.assertIsNone(db.session.get(WebsiteGallery, g_id))
+            g_del = db.session.get(WebsiteGallery, g_id)
+            self.assertIsNotNone(g_del)
+            self.assertIsNotNone(g_del.deleted_at)
 
     def test_cross_tenant_website_and_admission_idor(self):
         ids = self._seed_school_data()

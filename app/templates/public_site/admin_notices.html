@@ -10,9 +10,17 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Website CMS') }}</a>
+        {% if can_publish %}
+        <a href="{{ url_for('website.admin_review_queue') }}" class="btn btn-sm btn-outline-danger fw-semibold">
+            <i class="fas fa-clipboard-check me-1"></i>{{ _('Review Queue') }}
+            {% if pending_review_count %}<span class="badge bg-danger ms-1">{{ format_num(pending_review_count) }}</span>{% endif %}
+        </a>
+        {% endif %}
         <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Notice Board') }}</a>
         <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Gallery') }}</a>
+        {% if has_perm('admissions.manage') %}
         <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold">{{ _('Online Admission') }}</a>
+        {% endif %}
     </div>
 </div>
 
@@ -54,6 +62,16 @@
                         <textarea name="content" class="form-control" rows="4"></textarea>
                     </div>
                     <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small text-muted mb-1"><i class="fas fa-clock me-1"></i>{{ _('Scheduled Publish (Optional)') }}</label>
+                            <input type="datetime-local" name="publish_at" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-muted mb-1"><i class="fas fa-hourglass-end me-1"></i>{{ _('Auto-Expiry (Optional)') }}</label>
+                            <input type="datetime-local" name="expires_at" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
                         <div class="col-12">
                             <label class="form-label small text-muted mb-1">SEO Meta Title (Optional)</label>
                             <input type="text" name="meta_title" class="form-control form-control-sm" maxlength="160" placeholder="Custom search title">
@@ -67,6 +85,7 @@
                         <label class="form-label fw-semibold">Attachment (PDF/Image)</label>
                         <input type="file" name="attachment" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx">
                     </div>
+                    {% if can_publish %}
                     <div class="d-flex flex-wrap gap-3 mb-2">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="is_pinned" id="chkPinned">
@@ -101,6 +120,19 @@
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
                         <i class="fas fa-paper-plane me-1"></i> {{ _('Save') }}
                     </button>
+                    {% else %}
+                    <div class="alert alert-info py-2 px-3 small mb-2">
+                        <i class="fas fa-info-circle me-1"></i>{{ _('Submitted notices go to the Editorial Review Queue for Editor/Admin approval.') }}
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary flex-fill fw-semibold">
+                            <i class="fas fa-save me-1"></i>{{ _('Save Draft') }}
+                        </button>
+                        <button type="submit" name="submit_action" value="submit_review" class="btn btn-primary flex-fill fw-bold">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Submit for Review') }}
+                        </button>
+                    </div>
+                    {% endif %}
                 </form>
             </div>
         </div>
@@ -135,17 +167,38 @@
                             <td><span class="badge bg-light text-dark border">{{ n.category }}</span></td>
                             <td class="small text-muted">{{ format_num(n.published_at or '') }}</td>
                             <td>
-                                {% if n.is_published %}
-                                <span class="badge bg-success">{{ _('Active') }}</span>
+                                {% set rev = n.review_status or ('published' if n.is_published else 'draft') %}
+                                {% if rev == 'published' and n.is_published %}
+                                    {% if is_within_schedule and not is_within_schedule(n.publish_at, n.expires_at) %}
+                                        <span class="badge bg-info text-dark"><i class="fas fa-clock me-1"></i>{{ _('Scheduled / Expired') }}</span>
+                                    {% else %}
+                                        <span class="badge bg-success">{{ _('Published') }}</span>
+                                    {% endif %}
+                                {% elif rev == 'pending_review' %}
+                                <span class="badge bg-warning text-dark">{{ _('Pending Review') }}</span>
+                                {% elif rev == 'rejected' %}
+                                <span class="badge bg-danger">{{ _('Rejected') }}</span>
                                 {% else %}
-                                <span class="badge bg-secondary">Draft</span>
+                                <span class="badge bg-secondary">{{ _('Draft') }}</span>
+                                {% endif %}
+                                {% if n.review_note %}
+                                <div class="small text-muted mt-1" style="font-size:0.72rem;" title="{{ n.review_note }}"><i class="fas fa-comment-dots me-1"></i>{{ n.review_note[:40] }}</div>
                                 {% endif %}
                             </td>
                             <td class="text-end">
+                                {% set is_own_editable = (n.created_by_id == current_user.id and (n.review_status or 'draft') in ('draft', 'rejected', 'pending_review')) %}
                                 <div class="d-inline-flex gap-1">
+                                    {% if can_publish or is_own_editable %}
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editNoticeModal{{ n.id }}" title="Edit Notice &amp; SEO">
                                         <i class="fas fa-edit"></i>
                                     </button>
+                                    {% endif %}
+                                    {% if (not can_publish) and is_own_editable and (n.review_status in ('draft', 'rejected')) %}
+                                    <form method="POST" action="{{ url_for('website.admin_submit_for_review', entity_type='notice', item_id=n.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary" title="{{ _('Submit for Review') }}"><i class="fas fa-paper-plane"></i></button>
+                                    </form>
+                                    {% endif %}
+                                    {% if can_publish %}
                                     <form method="POST" action="{{ url_for('website.toggle_notice_popup', id=n.id) }}" class="d-inline">
                                         <button type="submit" class="btn btn-sm {{ 'btn-primary' if n.show_as_popup else 'btn-outline-primary' }}" title="{{ 'পপআপ বন্ধ করুন' if n.show_as_popup else 'হোমপেজ পপআপ হিসেবে দেখান' }}">
                                             <i class="fas fa-window-restore"></i>
@@ -154,6 +207,7 @@
                                     <form method="POST" action="{{ url_for('website.delete_notice', id=n.id) }}" class="d-inline" onsubmit="return confirm('Delete this notice?');">
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
                                     </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
@@ -201,6 +255,16 @@
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Content</label>
                         <textarea name="content" rows="4" class="form-control form-control-sm">{{ n.content or '' }}</textarea>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">{{ _('Scheduled Publish (Optional)') }}</label>
+                            <input type="datetime-local" name="publish_at" class="form-control form-control-sm" value="{{ n.publish_at or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">{{ _('Auto-Expiry (Optional)') }}</label>
+                            <input type="datetime-local" name="expires_at" class="form-control form-control-sm" value="{{ n.expires_at or '' }}">
+                        </div>
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-md-6">

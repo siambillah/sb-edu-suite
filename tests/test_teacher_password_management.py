@@ -287,7 +287,21 @@ class TestTeacherPasswordManagement(BaseTestCase):
             self.assertIsNotNone(fb)
             self.assertEqual(fb.source, "forgot_fallback")
 
-        # 2. Admin configures SMTP in /settings (password preserved when left blank, never echoed in HTML)
+        # 2. Admin configures SMTP in /settings (with SuperAdmin integrations delegation enabled)
+        with self.app.app_context():
+            st = SystemSetting.query.first()
+            if not st:
+                t = SchoolTenant.query.first()
+                st = SystemSetting(
+                    tenant_id=t.id if t else 1,
+                    school_name="Test Madrasa",
+                    setup_completed=True,
+                    allow_admin_integrations=True,
+                )
+                db.session.add(st)
+            else:
+                st.allow_admin_integrations = True
+            db.session.commit()
         a_client = self.app.test_client()
         self._login(a_client, "admin", "AdminPass123")
         a_client.post(

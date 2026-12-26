@@ -129,8 +129,7 @@ def build_seo_context(
     raw_img = (
         (page_image or '').strip()
         or (getattr(setting, 'seo_og_image', None) or '').strip()
-        or (getattr(setting, 'school_logo', None) or '').strip()
-        or 'img/demo/hero_campus.jpg'
+        or '/og-card.png'
     )
     abs_og_image = resolve_absolute_media_url(raw_img, base_url)
 
@@ -363,3 +362,55 @@ def build_sitemap_xml(
         body_parts.append("\n".join(parts))
 
     return header + "\n".join(body_parts) + ("\n" if body_parts else "") + "</urlset>\n"
+
+
+def build_notices_rss_xml(setting=None, tenant=None, notices=None) -> str:
+    """
+    Phase 6.7: Generates a valid RSS 2.0 XML feed (`/notices.xml`) for published notices.
+    """
+    from datetime import datetime
+    from email.utils import format_datetime
+
+    base_url = get_tenant_canonical_base_url(tenant=tenant)
+    school_name = (
+        (getattr(setting, 'school_name', None) or '').strip()
+        or (getattr(tenant, 'name', None) or '').strip()
+        or 'SB EduSuite'
+    )
+    desc = (
+        (getattr(setting, 'seo_meta_description', None) or '').strip()
+        or (getattr(setting, 'website_tagline', None) or '').strip()
+        or f"Latest official notices and announcements from {school_name}."
+    )
+    feed_url = f"{base_url}/notices.xml"
+    home_url = f"{base_url}/notices"
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+        '  <channel>',
+        f'    <title>{xml_escape(school_name)} — Notices</title>',
+        f'    <link>{xml_escape(home_url)}</link>',
+        f'    <description>{xml_escape(desc)}</description>',
+        f'    <atom:link href="{xml_escape(feed_url)}" rel="self" type="application/rss+xml" />',
+        f'    <lastBuildDate>{format_datetime(datetime.utcnow())}</lastBuildDate>',
+    ]
+    for n in (notices or []):
+        n_link = f"{base_url}/notices/{n.id}"
+        n_title = (n.title or 'Notice').strip()
+        if getattr(n, 'title_bn', None) and n.title_bn.strip() != n_title:
+            n_title = f"{n_title} ({n.title_bn.strip()})"
+        n_desc = (n.meta_description or n.content or n_title).strip()[:500]
+        pub_dt = getattr(n, 'created_at', None) or datetime.utcnow()
+        lines.extend([
+            '    <item>',
+            f'      <title>{xml_escape(n_title)}</title>',
+            f'      <link>{xml_escape(n_link)}</link>',
+            f'      <guid isPermaLink="true">{xml_escape(n_link)}</guid>',
+            f'      <category>{xml_escape(getattr(n, "category", None) or "General")}</category>',
+            f'      <pubDate>{format_datetime(pub_dt)}</pubDate>',
+            f'      <description>{xml_escape(n_desc)}</description>',
+            '    </item>',
+        ])
+    lines.extend(['  </channel>', '</rss>'])
+    return '\n'.join(lines) + '\n'

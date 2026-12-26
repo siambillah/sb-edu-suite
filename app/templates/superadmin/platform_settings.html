@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Platform Settings') }} - {{ _('SuperAdmin') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-shield-alt text-primary me-2"></i>{{ _('Platform Governance & Settings') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Control global copyright/footer branding, white-label visibility, maintenance mode, dashboard announcements, and per-tenant technical delegation.') }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('superadmin.tenants') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-building me-1"></i>{{ _('Tenants') }}
+        </a>
+        <a href="{{ url_for('superadmin.billing') }}" class="btn btn-outline-success btn-sm">
+            <i class="fas fa-file-invoice-dollar me-1"></i>{{ _('SaaS Billing') }}
+        </a>
+        <a href="{{ url_for('superadmin.health_monitor') }}" class="btn btn-outline-danger btn-sm">
+            <i class="fas fa-heartbeat me-1"></i>{{ _('Health Monitor') }}
+        </a>
+    </div>
+</div>
+
+<!-- Live Footer Preview Banner -->
+<div class="card border-0 shadow-sm mb-4 bg-light">
+    <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+        <div>
+            <span class="badge bg-primary me-2">{{ _('Live Footer Preview') }}</span>
+            <span>&copy; <strong>{{ footer_cfg.copyright_year }}</strong> {{ footer_cfg.custom_text or display_school_name or 'SB EduSuite' }}</span>
+            {% if footer_cfg.show_developer_credit %}
+                <span class="text-muted ms-2">| Developed by <strong>{{ footer_cfg.developer_name }}</strong></span>
+            {% endif %}
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            {% if footer_cfg.show_powered_by %}
+                <span class="badge bg-white text-dark border">Powered by {{ footer_cfg.powered_by_name }}</span>
+            {% else %}
+                <span class="badge bg-dark">White-Label (Powered-by Hidden)</span>
+            {% endif %}
+            {% if ps.maintenance_enabled %}
+                <span class="badge bg-danger"><i class="fas fa-tools me-1"></i>{{ _('Maintenance ON') }}</span>
+            {% endif %}
+            {% if ps.announcement_enabled %}
+                <span class="badge bg-warning text-dark"><i class="fas fa-bullhorn me-1"></i>{{ _('Banner ON') }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- 1. Global Footer, Copyright & White-Label Controls -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-copyright text-primary me-2"></i>{{ _('Global Footer, Copyright & Branding') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('superadmin.platform_settings') }}">
+                    <input type="hidden" name="section" value="footer">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ _('Copyright Year Mode') }}</label>
+                            <select name="copyright_year_mode" class="form-select form-select-sm" id="globalYearMode">
+                                <option value="auto" {% if (ps.copyright_year_mode or 'auto') == 'auto' %}selected{% endif %}>{{ _('Auto (Current Year)') }} — {{ current_year }}</option>
+                                <option value="manual" {% if ps.copyright_year_mode == 'manual' %}selected{% endif %}>{{ _('Manual Override') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ _('Manual Year / Range') }}</label>
+                            <input type="text" name="copyright_year_text" class="form-control form-control-sm" value="{{ ps.copyright_year_text or '' }}" placeholder="e.g. 2026 or 2025–2027" maxlength="30">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ _('Custom Copyright Text (EN)') }}</label>
+                            <input type="text" name="footer_copyright_text" class="form-control form-control-sm" value="{{ ps.footer_copyright_text or '' }}" placeholder="{{ _('Leave blank to use school name') }}" maxlength="250">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ _('Custom Copyright Text (বাংলা)') }}</label>
+                            <input type="text" name="footer_copyright_text_bn" class="form-control form-control-sm" value="{{ ps.footer_copyright_text_bn or '' }}" placeholder="{{ _('খালি রাখলে প্রতিষ্ঠানের নাম দেখাবে') }}" maxlength="250">
+                        </div>
+                    </div>
+
+                    <div class="border rounded-3 p-3 bg-light mb-3">
+                        <div class="small fw-bold text-secondary mb-2">{{ _('Platform & Developer Credits (White-Label Switches)') }}</div>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="show_powered_by" value="1" id="swShowPowered" {% if ps.show_powered_by is none or ps.show_powered_by %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="swShowPowered">{{ _('Show "Powered by ..." in Public Footer') }}</label>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <input type="text" name="powered_by_name" class="form-control form-control-sm" value="{{ ps.powered_by_name or 'SB EduSuite' }}" placeholder="SB EduSuite" maxlength="100">
+                            </div>
+                            <div class="col-6">
+                                <input type="url" name="powered_by_url" class="form-control form-control-sm" value="{{ ps.powered_by_url or '' }}" placeholder="https://... (optional)">
+                            </div>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="show_platform_link" value="1" id="swShowPlatLink" {% if ps.show_platform_link is none or ps.show_platform_link %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="swShowPlatLink">{{ _('Show "SB EduSuite Platform" Link in Public Footer') }}</label>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="show_developer_credit" value="1" id="swShowDev" {% if ps.show_developer_credit is none or ps.show_developer_credit %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="swShowDev">{{ _('Show Developer Credit in Admin & Login Footer') }}</label>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="text" name="developer_name" class="form-control form-control-sm" value="{{ ps.developer_name or 'Siam Billah' }}" placeholder="Siam Billah" maxlength="100">
+                            </div>
+                            <div class="col-6">
+                                <input type="url" name="developer_url" class="form-control form-control-sm" value="{{ ps.developer_url or 'https://github.com/siambillah' }}" placeholder="https://github.com/siambillah">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold w-100">
+                        <i class="fas fa-save me-1"></i>{{ _('Save Footer & Branding Settings') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Global Maintenance Mode & Dashboard Announcement Banner -->
+    <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-tools text-danger me-2"></i>{{ _('Global Maintenance Mode') }}</h6>
+                <span class="badge {{ 'bg-danger' if ps.maintenance_enabled else 'bg-success' }}">{{ _('ACTIVE') if ps.maintenance_enabled else _('OFF') }}</span>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('superadmin.platform_settings') }}">
+                    <input type="hidden" name="section" value="maintenance">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" name="maintenance_enabled" value="1" id="swGlobalMaint" {% if ps.maintenance_enabled %}checked{% endif %}>
+                        <label class="form-check-label small fw-bold text-danger" for="swGlobalMaint">
+                            {{ _('Enable Platform-Wide Maintenance Mode (Public & Institution Users see 503 Maintenance Notice; SuperAdmin bypasses)') }}
+                        </label>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <input type="text" name="maintenance_title" class="form-control form-control-sm" value="{{ ps.maintenance_title or '' }}" placeholder="Title (EN) e.g. Scheduled Maintenance">
+                        </div>
+                        <div class="col-md-6">
+                            <input type="text" name="maintenance_title_bn" class="form-control form-control-sm" value="{{ ps.maintenance_title_bn or '' }}" placeholder="শিরোনাম (বাংলা)">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <textarea name="maintenance_message" class="form-control form-control-sm" rows="2" placeholder="Message (EN)">{{ ps.maintenance_message or '' }}</textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <textarea name="maintenance_message_bn" class="form-control form-control-sm" rows="2" placeholder="বার্তা (বাংলা)">{{ ps.maintenance_message_bn or '' }}</textarea>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <input type="text" name="maintenance_eta" class="form-control form-control-sm" value="{{ ps.maintenance_eta or '' }}" placeholder="ETA e.g. Back at 11:00 PM BST (Optional)">
+                    </div>
+                    <button type="submit" class="btn btn-outline-danger btn-sm fw-bold w-100">
+                        <i class="fas fa-save me-1"></i>{{ _('Save Maintenance Settings') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-bullhorn text-warning me-2"></i>{{ _('Global Dashboard Announcement Banner') }}</h6>
+                <span class="badge {{ 'bg-warning text-dark' if ps.announcement_enabled else 'bg-secondary' }}">{{ _('VISIBLE') if ps.announcement_enabled else _('HIDDEN') }}</span>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('superadmin.platform_settings') }}">
+                    <input type="hidden" name="section" value="announcement">
+                    <div class="row g-2 align-items-center mb-2">
+                        <div class="col-7">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" name="announcement_enabled" value="1" id="swGlobalAnn" {% if ps.announcement_enabled %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="swGlobalAnn">{{ _('Show Banner on All Dashboards') }}</label>
+                            </div>
+                        </div>
+                        <div class="col-5">
+                            <select name="announcement_level" class="form-select form-select-sm">
+                                {% for lv in ('info', 'warning', 'danger', 'success') %}
+                                <option value="{{ lv }}" {% if (ps.announcement_level or 'info') == lv %}selected{% endif %}>{{ lv|upper }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <input type="text" name="announcement_text" class="form-control form-control-sm" value="{{ ps.announcement_text or '' }}" placeholder="Announcement message (English)" maxlength="300">
+                    </div>
+                    <div class="mb-2">
+                        <input type="text" name="announcement_text_bn" class="form-control form-control-sm" value="{{ ps.announcement_text_bn or '' }}" placeholder="জরুরি ঘোষণা (বাংলা)" maxlength="300">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <input type="text" name="announcement_link_url" class="form-control form-control-sm" value="{{ ps.announcement_link_url or '' }}" placeholder="Optional Link URL (/settings or https://...)">
+                        </div>
+                        <div class="col-5">
+                            <input type="text" name="announcement_link_label" class="form-control form-control-sm" value="{{ ps.announcement_link_label or '' }}" placeholder="Button label">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm fw-bold w-100">
+                        <i class="fas fa-save me-1"></i>{{ _('Save Announcement Banner') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fas fa-bell text-info me-2"></i>{{ _('Storage Quota & Offsite Backup Alert Thresholds') }}</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('superadmin.platform_settings') }}" class="row g-2 align-items-end">
+                    <input type="hidden" name="section" value="alerts">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">{{ _('Storage Warning (%)') }}</label>
+                        <input type="number" name="storage_warn_pct" min="50" max="99" class="form-control form-control-sm" value="{{ ps.storage_warn_pct or 80 }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Backup Alert (Days)') }}</label>
+                        <input type="number" name="backup_alert_days" min="1" max="90" class="form-control form-control-sm" value="{{ ps.backup_alert_days or 7 }}">
+                    </div>
+                    <div class="col-md-3 d-grid">
+                        <button type="submit" class="btn btn-outline-info btn-sm fw-bold">{{ _('Save') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Per-Tenant Governance, White-Label & Technical Delegation Matrix -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h6 class="fw-bold mb-0"><i class="fas fa-sliders-h text-success me-2"></i>{{ _('Per-Tenant Governance, White-Label & Technical Delegation') }}</h6>
+            <small class="text-muted">{{ _('By default, Institution Admins cannot access Technical SEO (robots/GSC), System Integrations (SMTP/SSLCommerz/SMS), Navigation JSON, or Backup Restore. Delegate selectively per tenant below.') }}</small>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>{{ _('Institution / Tenant') }}</th>
+                        <th>{{ _('Maintenance') }}</th>
+                        <th>{{ _('White-Label / Footer') }}</th>
+                        <th>{{ _('Technical Delegations Unlocked') }}</th>
+                        <th class="text-end">{{ _('Configure') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in tenant_governance %}
+                    {% set t = row.tenant %}
+                    {% set c = row.cfg %}
+                    <tr id="tenantGov{{ t.id }}">
+                        <td>
+                            <div class="fw-bold">{{ t.name }}</div>
+                            <span class="badge bg-light text-dark border">{{ t.slug }}</span>
+                        </td>
+                        <td>
+                            {% if c.maintenance_enabled %}
+                                <span class="badge bg-danger"><i class="fas fa-tools me-1"></i>Maintenance ON</span>
+                            {% else %}
+                                <span class="badge bg-success-subtle text-success border">Normal</span>
+                            {% endif %}
+                        </td>
+                        <td class="small">
+                            {% if c.footer_override_enabled %}
+                                <span class="badge bg-info-subtle text-primary border">Custom Footer</span>
+                            {% endif %}
+                            {% if c.hide_powered_by or c.hide_platform_link or c.hide_developer_credit %}
+                                <span class="badge bg-dark">White-Label</span>
+                            {% endif %}
+                            {% if not c.footer_override_enabled and not c.hide_powered_by and not c.hide_platform_link and not c.hide_developer_credit %}
+                                <span class="text-muted">{{ _('Inherits Global') }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small">
+                            {% if c.allow_admin_technical_seo %}<span class="badge bg-warning-subtle text-dark border me-1">Tech SEO</span>{% endif %}
+                            {% if c.allow_admin_integrations %}<span class="badge bg-warning-subtle text-dark border me-1">SMTP/Pay/SMS</span>{% endif %}
+                            {% if c.allow_admin_nav_json %}<span class="badge bg-warning-subtle text-dark border me-1">Nav JSON</span>{% endif %}
+                            {% if c.allow_admin_backup_restore %}<span class="badge bg-warning-subtle text-dark border me-1">Restore</span>{% endif %}
+                            {% if not (c.allow_admin_technical_seo or c.allow_admin_integrations or c.allow_admin_nav_json or c.allow_admin_backup_restore) %}
+                                <span class="badge bg-secondary-subtle text-secondary border"><i class="fas fa-lock me-1"></i>{{ _('All Locked (Safe Default)') }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#govForm{{ t.id }}">
+                                <i class="fas fa-cog me-1"></i>{{ _('Manage') }}
+                            </button>
+                        </td>
+                    </tr>
+                    <tr class="collapse bg-light" id="govForm{{ t.id }}">
+                        <td colspan="5">
+                            <form method="POST" action="{{ url_for('superadmin.update_tenant_governance', tenant_id=t.id) }}" class="p-3 bg-white border rounded-3">
+                                <div class="row g-3">
+                                    <!-- Delegation Toggles -->
+                                    <div class="col-md-4">
+                                        <div class="small fw-bold text-primary mb-2"><i class="fas fa-key me-1"></i>{{ _('Technical Delegation (Admin Unlock)') }}</div>
+                                        <div class="form-check form-switch mb-1">
+                                            <input class="form-check-input" type="checkbox" name="allow_admin_technical_seo" value="1" id="delSeo{{ t.id }}" {% if c.allow_admin_technical_seo %}checked{% endif %}>
+                                            <label class="form-check-label small" for="delSeo{{ t.id }}">{{ _('Allow Technical SEO (GSC & robots indexing)') }}</label>
+                                        </div>
+                                        <div class="form-check form-switch mb-1">
+                                            <input class="form-check-input" type="checkbox" name="allow_admin_integrations" value="1" id="delInt{{ t.id }}" {% if c.allow_admin_integrations %}checked{% endif %}>
+                                            <label class="form-check-label small" for="delInt{{ t.id }}">{{ _('Allow System Integrations (SMTP, SSLCommerz, SMS, Google)') }}</label>
+                                        </div>
+                                        <div class="form-check form-switch mb-1">
+                                            <input class="form-check-input" type="checkbox" name="allow_admin_nav_json" value="1" id="delNav{{ t.id }}" {% if c.allow_admin_nav_json %}checked{% endif %}>
+                                            <label class="form-check-label small" for="delNav{{ t.id }}">{{ _('Allow Header/Footer Navigation JSON Editor') }}</label>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" name="allow_admin_backup_restore" value="1" id="delRes{{ t.id }}" {% if c.allow_admin_backup_restore %}checked{% endif %}>
+                                            <label class="form-check-label small" for="delRes{{ t.id }}">{{ _('Allow Backup ZIP Restore') }}</label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Per-Tenant Footer & White-label -->
+                                    <div class="col-md-4 border-start">
+                                        <div class="small fw-bold text-primary mb-2"><i class="fas fa-tag me-1"></i>{{ _('Footer Override & White-Label') }}</div>
+                                        <div class="form-check form-switch mb-2">
+                                            <input class="form-check-input" type="checkbox" name="footer_override_enabled" value="1" id="fOv{{ t.id }}" {% if c.footer_override_enabled %}checked{% endif %}>
+                                            <label class="form-check-label small fw-semibold" for="fOv{{ t.id }}">{{ _('Enable Custom Footer/Year Override') }}</label>
+                                        </div>
+                                        <div class="row g-1 mb-2">
+                                            <div class="col-6">
+                                                <select name="copyright_year_mode" class="form-select form-select-sm">
+                                                    <option value="" {% if not c.copyright_year_mode %}selected{% endif %}>Inherit Global</option>
+                                                    <option value="auto" {% if c.copyright_year_mode == 'auto' %}selected{% endif %}>Auto</option>
+                                                    <option value="manual" {% if c.copyright_year_mode == 'manual' %}selected{% endif %}>Manual</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="text" name="copyright_year_text" class="form-control form-control-sm" value="{{ c.copyright_year_text }}" placeholder="2025–2027">
+                                            </div>
+                                        </div>
+                                        <input type="text" name="footer_custom_text" class="form-control form-control-sm mb-1" value="{{ c.footer_custom_text }}" placeholder="Custom footer text (EN)">
+                                        <input type="text" name="footer_custom_text_bn" class="form-control form-control-sm mb-2" value="{{ c.footer_custom_text_bn }}" placeholder="কাস্টম ফুটার টেক্সট (বাংলা)">
+                                        <div class="d-flex flex-wrap gap-2 small">
+                                            <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="hide_powered_by" value="1" {% if c.hide_powered_by %}checked{% endif %}> Hide Powered-by</label>
+                                            <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="hide_platform_link" value="1" {% if c.hide_platform_link %}checked{% endif %}> Hide Platform Link</label>
+                                            <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="hide_developer_credit" value="1" {% if c.hide_developer_credit %}checked{% endif %}> Hide Dev Credit</label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Per-Tenant Maintenance -->
+                                    <div class="col-md-4 border-start">
+                                        <div class="small fw-bold text-danger mb-2"><i class="fas fa-tools me-1"></i>{{ _('Tenant Maintenance Mode') }}</div>
+                                        <div class="form-check form-switch mb-2">
+                                            <input class="form-check-input" type="checkbox" name="maintenance_enabled" value="1" id="tMaint{{ t.id }}" {% if c.maintenance_enabled %}checked{% endif %}>
+                                            <label class="form-check-label small fw-semibold text-danger" for="tMaint{{ t.id }}">{{ _('Put this Institution in Maintenance Mode') }}</label>
+                                        </div>
+                                        <textarea name="maintenance_message" class="form-control form-control-sm mb-1" rows="2" placeholder="Maintenance notice (EN)">{{ c.maintenance_message }}</textarea>
+                                        <textarea name="maintenance_message_bn" class="form-control form-control-sm mb-2" rows="2" placeholder="রক্ষণাবেক্ষণ নোটিশ (বাংলা)">{{ c.maintenance_message_bn }}</textarea>
+                                        <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
+                                            <i class="fas fa-save me-1"></i>{{ _('Save Tenant Governance') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

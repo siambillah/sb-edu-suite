@@ -165,11 +165,15 @@ class TestCommitteeAndProfile(BaseTestCase):
 
         self.client.post(f"/admin/website/committee/members/{member_id}/delete")
         with self.app.app_context():
-            self.assertIsNone(CommitteeMember.query.get(member_id))
+            m_del = db.session.get(CommitteeMember, member_id)
+            self.assertIsNotNone(m_del)
+            self.assertIsNotNone(m_del.deleted_at)
 
         self.client.post(f"/admin/website/committee/groups/{custom_g_id}/delete")
         with self.app.app_context():
-            self.assertIsNone(CommitteeGroup.query.get(custom_g_id))
+            g_del = db.session.get(CommitteeGroup, custom_g_id)
+            self.assertIsNotNone(g_del)
+            self.assertIsNotNone(g_del.deleted_at)
 
     def test_institution_profile_saved_in_settings_and_cms_and_shown_on_home(self):
         self._create_admin()

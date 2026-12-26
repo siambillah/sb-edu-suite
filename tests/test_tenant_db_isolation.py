@@ -334,10 +334,13 @@ class TestTenantDBIsolation(BaseTestCase):
         self.assertTrue(os.path.abspath(snap_data["path"]).startswith(expected_bk_dir + os.sep))
         self.assertTrue(os.path.isfile(snap_data["path"]))
 
-        # 4. Delete student in tenant DB, then restore from ZIP -> student returns & default DB untouched
+        # 4. Delete student in tenant DB, enable delegated backup restore, then restore from ZIP
         with self.app.app_context():
             t = db.session.get(SchoolTenant, t_id)
             with tenant_db_context(self.app, t):
+                st_cfg = SystemSetting.query.first()
+                if st_cfg:
+                    st_cfg.allow_admin_backup_restore = True
                 Student.query.delete()
                 db.session.commit()
                 self.assertEqual(Student.query.count(), 0)

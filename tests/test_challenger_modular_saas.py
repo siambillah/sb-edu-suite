@@ -274,6 +274,9 @@ class TestChallengerModularSaas(BaseTestCase):
         with self.app.app_context():
             alpha_t = db.session.get(SchoolTenant, alpha_id)
             with tenant_db_context(self.app, alpha_t):
+                alpha_cfg = SystemSetting.query.first()
+                if alpha_cfg:
+                    alpha_cfg.allow_admin_backup_restore = True
                 Student.query.delete()
                 db.session.commit()
         r_rest = c_alpha.post(

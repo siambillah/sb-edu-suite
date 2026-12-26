@@ -29,7 +29,8 @@ from app.models import (
     format_roll_2digit, get_student_attendance_summary, log_activity
 )
 from app.paths import get_uploads_dir, tenant_db_exists
-from app.services.auth_service import admin_required, accountant_or_admin_required, staff_required
+from app.services.auth_service import admin_required, accountant_or_admin_required, staff_required, superadmin_required
+from app.services.governance_service import can_restore_backup
 from app.services.tenant_service import scope_model_query, get_scoped_or_404, get_tenant_setting
 from app.services.accounting_service import create_credit_voucher_for_fee
 from app.services.excel_handler import generate_xlsx_bytes
@@ -765,6 +766,9 @@ def download_backup():
 @admin_required
 def restore_backup():
     _ensure_db_admin_access()
+    if not can_restore_backup(current_user):
+        flash("🔒 ব্যাকআপ রিস্টোর শুধুমাত্র SuperAdmin অথবা অনুমোদিত টেন্যান্টে করা যাবে।", "danger")
+        return redirect(url_for('main.settings'))
     backup_file = request.files.get('backup_zip')
     if not backup_file or not backup_file.filename:
         flash("⚠️ অনুগ্রহ করে একটি `.zip` ব্যাকআপ ফাইল নির্বাচন করুন।", "warning")
@@ -1004,7 +1008,7 @@ def setup_wizard():
 
 @operations_bp.route('/admin/factory-reset', methods=['POST'])
 @login_required
-@admin_required
+@superadmin_required
 def admin_factory_reset():
     _ensure_db_admin_access()
     confirm_text = (request.form.get('confirm_reset') or '').strip().upper()
@@ -1022,7 +1026,7 @@ def admin_factory_reset():
 
 @operations_bp.route('/admin/load-demo', methods=['POST'])
 @login_required
-@admin_required
+@superadmin_required
 def admin_load_demo():
     _ensure_db_admin_access()
     session_year = (request.form.get('demo_session') or '2026').strip()

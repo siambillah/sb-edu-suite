@@ -105,7 +105,7 @@ def enforce_license_and_setup_guard():
         'website.gallery', 'website.admission', 'website.admission_status',
         'website.results', 'website.page_view',
         'website.committee', 'website.downloads', 'website.events', 'website.donate',
-        'website.robots_txt', 'website.sitemap_xml',
+        'website.robots_txt', 'website.sitemap_xml', 'website.notices_rss', 'website.og_card_image',
         'hr.iclock_cdata_handshake', 'hr.iclock_cdata_push', 'hr.iclock_getrequest',
         'payments.pay_portal', 'payments.sslc_initiate', 'payments.sslc_success',
         'payments.sslc_fail', 'payments.sslc_cancel', 'payments.sslc_ipn',
@@ -553,12 +553,14 @@ def admin_reset_teacher_password(id):
     else:
         new_pw = generate_strong_temp_password()
 
+    force_pw_change = bool(request.form.get('must_change_password'))
     apply_user_password(
         teacher,
         new_pw,
         mark_pending_requests_status='approved',
         reviewer=current_user,
         admin_note='Direct admin password reset',
+        must_change_password=force_pw_change if 'must_change_password' in request.form else None,
     )
     db.session.commit()
     session['_one_time_reset_pw'] = {
@@ -871,6 +873,16 @@ def _redirect_for_role(user):
         return url_for('accounting.vouchers')
     if role == 'teacher':
         return url_for('portal.teacher_dashboard')
+    if role == 'editor':
+        try:
+            return url_for('website.admin_dashboard')
+        except Exception:
+            return url_for('main.account_password')
+    if role == 'content_creator':
+        try:
+            return url_for('website.admin_notices')
+        except Exception:
+            return url_for('main.account_password')
     if role in ('student', 'parent'):
         return url_for('portal.parent_dashboard')
     return url_for('main.index')
@@ -897,6 +909,10 @@ def login():
             ).first()
 
         if user and check_password_hash(user.password_hash, password):
+            if getattr(user, 'is_active', True) is False:
+                log_activity("USER_LOGIN_BLOCKED_SUSPENDED", "User", user.id, f"Suspended user {user.username} attempted login")
+                flash('🚫 আপনার অ্যাকাউন্টটি সাময়িকভাবে স্থগিত (Suspended) করা হয়েছে। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।', 'danger')
+                return render_template('login.html')
             from app.services.password_service import compute_password_fingerprint
             session.permanent = True
             login_user(user)
@@ -907,6 +923,9 @@ def login():
             if getattr(user, 'preferred_lang', None) in ('en', 'bn'):
                 session['lang'] = user.preferred_lang
             log_activity("USER_LOGIN", "User", user.id, f"{user.username} ({user.role}) logged in")
+            if getattr(user, 'must_change_password', False):
+                flash('🔐 নিরাপত্তার জন্য প্রথমে আপনার নিজের নতুন পাসওয়ার্ড সেট করুন।', 'warning')
+                return redirect(url_for('main.account_password'))
             flash('Logged in successfully!', 'success')
             return redirect(_redirect_for_role(user))
         else:
@@ -1145,12 +1164,14 @@ def admin_approve_password_reset(req_id):
     else:
         new_pw = generate_strong_temp_password()
 
+    force_pw_change = bool(request.form.get('must_change_password'))
     apply_user_password(
         target_user,
         new_pw,
         mark_pending_requests_status='approved',
         reviewer=current_user,
         admin_note=admin_note,
+        must_change_password=force_pw_change if 'must_change_password' in request.form else None,
     )
     req_obj.status = 'approved'
     req_obj.reviewed_by_id = current_user.id
@@ -1227,11 +1248,294 @@ def admin_reject_password_reset(req_id):
 
 
 # ==========================================
+# PHASE 5.4: DEDICATED USER & ROLE MANAGEMENT (/admin/users)
+# ==========================================
+@main.route('/admin/users', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def admin_users():
+    from app.services.auth_service import (
+        DELEGATABLE_USER_PERMISSIONS,
+        MANAGED_INSTITUTION_ROLES,
+        ROLE_LABELS,
+        can_manage_user,
+        is_superadmin_user,
+        parse_permission_overrides,
+        serialize_permission_overrides,
+    )
+    from app.services.password_service import (
+        generate_strong_temp_password,
+        sync_user_and_staff_email,
+        validate_password_strength,
+    )
+
+    actor_is_super = is_superadmin_user(current_user)
+    assignable_roles = list(MANAGED_INSTITUTION_ROLES) + (['admin'] if actor_is_super else [])
+
+    if request.method == 'POST':
+        name = (request.form.get('name') or '').strip()[:100]
+        username = (request.form.get('username') or '').strip()[:50]
+        role = (request.form.get('role') or 'teacher').strip().lower()
+        email = (request.form.get('email') or '').strip()
+        phone = (request.form.get('phone') or '').strip()[:30] or None
+        raw_branch_id = safe_int(request.form.get('branch_id'))
+        pw_mode = (request.form.get('password_mode') or 'custom').strip().lower()
+        force_pw_change = bool(request.form.get('must_change_password'))
+
+        if not name or not username:
+            flash('⚠️ নাম এবং ইউজারনেম অবশ্যই দিতে হবে।', 'warning')
+            return redirect(url_for('main.admin_users'))
+
+        ok_guard, guard_msg = can_manage_user(current_user, None, new_role=role)
+        if not ok_guard:
+            flash(f'❌ {guard_msg}', 'danger')
+            return redirect(url_for('main.admin_users'))
+
+        existing_u = User.query.filter(db.func.lower(User.username) == username.lower()).first()
+        if existing_u:
+            flash(f'❌ ইউজারনেম "{username}" ইতিমধ্যেই ব্যবহৃত হচ্ছে!', 'danger')
+            return redirect(url_for('main.admin_users'))
+
+        if pw_mode == 'auto':
+            final_pw = generate_strong_temp_password(10)
+        else:
+            final_pw = (request.form.get('password') or '').strip()
+            ok_pw, err_pw = validate_password_strength(final_pw, username=username)
+            if not ok_pw:
+                flash(f'❌ {err_pw}', 'danger')
+                return redirect(url_for('main.admin_users'))
+
+        write_branch_id = raw_branch_id or _resolve_write_branch_id()
+        overrides_json = serialize_permission_overrides(
+            request.form.getlist('grant_perms'),
+            request.form.getlist('revoke_perms'),
+        )
+        new_user = User(
+            tenant_id=getattr(g, 'current_tenant_id', None),
+            branch_id=write_branch_id,
+            name=name,
+            username=username,
+            password_hash=generate_password_hash(final_pw),
+            role=role,
+            phone=phone,
+            is_active=True,
+            must_change_password=force_pw_change,
+            permission_overrides=overrides_json,
+        )
+        db.session.add(new_user)
+        db.session.flush()
+
+        if email:
+            ok_em, err_em = sync_user_and_staff_email(new_user, email, commit=False)
+            if not ok_em:
+                db.session.rollback()
+                flash(f'❌ {err_em}', 'danger')
+                return redirect(url_for('main.admin_users'))
+
+        db.session.commit()
+        log_activity(
+            'USER_CREATED',
+            'User',
+            new_user.id,
+            f'Created user {new_user.username} (role={new_user.role}, must_change_pw={force_pw_change})',
+        )
+        if pw_mode == 'auto':
+            session['_flash_temp_user_pw'] = {
+                'username': new_user.username,
+                'name': new_user.name,
+                'role': new_user.role,
+                'password': final_pw,
+            }
+            flash(f'✅ নতুন ইউজার "{new_user.name}" ({new_user.role}) তৈরি হয়েছে। অস্থায়ী পাসওয়ার্ড নিচে দেখুন।', 'success')
+        else:
+            flash(f'✅ নতুন ইউজার "{new_user.name}" ({new_user.role}) সফলভাবে তৈরি হয়েছে!', 'success')
+        return redirect(url_for('main.admin_users'))
+
+    role_filter = (request.args.get('role') or '').strip().lower()
+    status_filter = (request.args.get('status') or '').strip().lower()
+    q_text = (request.args.get('q') or '').strip()
+
+    q = scope_model_query(User.query, User, include_branch=False)
+    if role_filter:
+        q = q.filter(User.role == role_filter)
+    if status_filter == 'active':
+        q = q.filter((User.is_active == True) | (User.is_active.is_(None)))  # noqa: E712
+    elif status_filter == 'suspended':
+        q = q.filter(User.is_active == False)  # noqa: E712
+    if q_text:
+        pat = f"%{q_text}%"
+        q = q.filter(
+            db.or_(
+                User.name.ilike(pat),
+                User.username.ilike(pat),
+                User.email.ilike(pat),
+                User.phone.ilike(pat),
+            )
+        )
+
+    users_list = q.order_by(User.id.asc()).all()
+    manageable_map = {}
+    user_overrides_map = {}
+    for u in users_list:
+        can_ok, _ = can_manage_user(current_user, u)
+        manageable_map[u.id] = can_ok
+        user_overrides_map[u.id] = parse_permission_overrides(getattr(u, 'permission_overrides', None))
+
+    temp_pw_info = session.pop('_flash_temp_user_pw', None)
+    return render_template(
+        'admin_users.html',
+        users=users_list,
+        manageable_map=manageable_map,
+        user_overrides_map=user_overrides_map,
+        delegatable_perms=DELEGATABLE_USER_PERMISSIONS,
+        assignable_roles=assignable_roles,
+        role_labels=ROLE_LABELS,
+        role_filter=role_filter,
+        status_filter=status_filter,
+        q_text=q_text,
+        temp_pw_info=temp_pw_info,
+    )
+
+
+@main.route('/admin/users/<int:user_id>/update-role', methods=['POST'])
+@login_required
+@admin_required
+def admin_update_user_role(user_id):
+    from app.services.auth_service import can_manage_user, serialize_permission_overrides
+    from app.services.password_service import sync_user_and_staff_email
+
+    target = get_scoped_or_404(User, user_id, include_branch=False)
+    new_role = (request.form.get('role') or target.role or '').strip().lower()
+
+    ok_guard, guard_msg = can_manage_user(current_user, target, new_role=new_role)
+    if not ok_guard:
+        flash(f'❌ {guard_msg}', 'danger')
+        return redirect(url_for('main.admin_users'))
+
+    old_role = target.role
+    target.role = new_role
+    if 'name' in request.form and (request.form.get('name') or '').strip():
+        target.name = request.form.get('name').strip()[:100]
+    if 'phone' in request.form:
+        target.phone = (request.form.get('phone') or '').strip()[:30] or None
+    if 'branch_id' in request.form:
+        bid = safe_int(request.form.get('branch_id'))
+        target.branch_id = bid if bid else target.branch_id
+    if 'overrides_submitted' in request.form or 'grant_perms' in request.form or 'revoke_perms' in request.form:
+        target.permission_overrides = serialize_permission_overrides(
+            request.form.getlist('grant_perms'),
+            request.form.getlist('revoke_perms'),
+        )
+    if 'email' in request.form:
+        ok_em, err_em = sync_user_and_staff_email(target, request.form.get('email'), commit=False)
+        if not ok_em:
+            db.session.rollback()
+            flash(f'❌ {err_em}', 'danger')
+            return redirect(url_for('main.admin_users'))
+
+    db.session.commit()
+    log_activity(
+        'USER_ROLE_UPDATED',
+        'User',
+        target.id,
+        f'Updated {target.username} role: {old_role} -> {target.role}',
+    )
+    flash(f'✅ ইউজার "{target.name}"-এর রোল এবং তথ্য আপডেট করা হয়েছে ({target.role})।', 'success')
+    return redirect(url_for('main.admin_users'))
+
+
+@main.route('/admin/users/<int:user_id>/toggle-active', methods=['POST'])
+@login_required
+@admin_required
+def admin_toggle_user_active(user_id):
+    from app.services.auth_service import can_manage_user
+
+    target = get_scoped_or_404(User, user_id, include_branch=False)
+    ok_guard, guard_msg = can_manage_user(current_user, target)
+    if not ok_guard:
+        flash(f'❌ {guard_msg}', 'danger')
+        return redirect(url_for('main.admin_users'))
+
+    cur_active = True if getattr(target, 'is_active', True) is None else bool(target.is_active)
+    target.is_active = not cur_active
+    db.session.commit()
+    status_lbl = 'Active' if target.is_active else 'Suspended'
+    log_activity(
+        'USER_STATUS_TOGGLED',
+        'User',
+        target.id,
+        f'Set {target.username} ({target.role}) status to {status_lbl}',
+    )
+    flash(
+        f'✅ ইউজার "{target.name}" {"সক্রিয় (Active)" if target.is_active else "স্থগিত (Suspended)"} করা হয়েছে।',
+        'success' if target.is_active else 'warning',
+    )
+    return redirect(url_for('main.admin_users'))
+
+
+@main.route('/admin/users/<int:user_id>/reset-password', methods=['POST'])
+@login_required
+@admin_required
+def admin_reset_user_password(user_id):
+    from app.services.auth_service import can_manage_user
+    from app.services.password_service import (
+        apply_user_password,
+        generate_strong_temp_password,
+        validate_password_strength,
+    )
+
+    target = get_scoped_or_404(User, user_id, include_branch=False)
+    ok_guard, guard_msg = can_manage_user(current_user, target)
+    if not ok_guard:
+        flash(f'❌ {guard_msg}', 'danger')
+        return redirect(url_for('main.admin_users'))
+
+    mode = (request.form.get('mode') or 'auto').strip().lower()
+    force_pw_change = bool(request.form.get('must_change_password'))
+    if mode == 'custom':
+        new_pw = (request.form.get('new_password') or '').strip()
+        ok_pw, err_pw = validate_password_strength(new_pw, username=target.username)
+        if not ok_pw:
+            flash(f'❌ {err_pw}', 'danger')
+            return redirect(url_for('main.admin_users'))
+    else:
+        new_pw = generate_strong_temp_password(10)
+
+    apply_user_password(
+        target,
+        new_pw,
+        update_current_session=False,
+        mark_pending_requests_status='approved',
+        reviewer=current_user,
+        admin_note='Password reset via /admin/users',
+        must_change_password=force_pw_change,
+    )
+    db.session.commit()
+    log_activity(
+        'ADMIN_USER_PASSWORD_RESET',
+        'User',
+        target.id,
+        f'Reset password for {target.username} ({target.role}), must_change_pw={force_pw_change}',
+    )
+    session['_flash_temp_user_pw'] = {
+        'username': target.username,
+        'name': target.name,
+        'role': target.role,
+        'password': new_pw,
+    }
+    flash(f'✅ "{target.name}"-এর পাসওয়ার্ড রিসেট করা হয়েছে। অস্থায়ী পাসওয়ার্ড নিচে দেখুন।', 'success')
+    return redirect(url_for('main.admin_users'))
+
+
+# ==========================================
 # FEATURE 6: DASHBOARD RESULT ANALYTICS, CHARTS & TOP 3 MERIT LIST
 # ==========================================
 @main.route('/dashboard')
 @login_required
 def index():
+    role = (getattr(current_user, 'role', None) or '').strip().lower()
+    if role in ('editor', 'content_creator', 'student', 'parent'):
+        return redirect(_redirect_for_role(current_user))
     st_base_q = scope_model_query(Student.query, Student)
     session_rows = st_base_q.with_entities(Student.session_year).distinct().all()
     available_sessions = sorted({int(str(r[0]).strip()) for r in session_rows if r[0] and str(r[0]).strip().isdigit()})
@@ -1492,44 +1796,49 @@ def settings():
             setting.rocket_number = (request.form.get('rocket_number') or '').strip()[:30] or None
         if 'payment_instructions' in request.form:
             setting.payment_instructions = (request.form.get('payment_instructions') or '').strip() or None
-        if 'sslc_store_id' in request.form:
-            setting.sslc_store_id = (request.form.get('sslc_store_id') or '').strip()[:100] or None
-        if 'sslc_store_pass' in request.form:
-            setting.sslc_store_pass = (request.form.get('sslc_store_pass') or '').strip()[:150] or None
-        if 'sslc_is_sandbox_present' in request.form or 'sslc_store_id' in request.form:
-            setting.sslc_is_sandbox = bool(request.form.get('sslc_is_sandbox'))
-        if 'sms_gateway_url' in request.form:
-            setting.sms_gateway_url = (request.form.get('sms_gateway_url') or '').strip()[:300] or None
-        if 'sms_api_key' in request.form:
-            setting.sms_api_key = (request.form.get('sms_api_key') or '').strip()[:150] or None
 
-        # Outbound SMTP Email Configuration (for automatic teacher password reset & alerts)
-        if 'smtp_section_present' in request.form or 'smtp_host' in request.form:
-            setting.smtp_enabled = bool(request.form.get('smtp_enabled'))
-        if 'smtp_host' in request.form:
-            setting.smtp_host = (request.form.get('smtp_host') or '').strip()[:200] or None
-        if 'smtp_port' in request.form:
-            try:
-                sp = int(float((request.form.get('smtp_port') or '587').strip()))
-            except (ValueError, TypeError):
-                sp = 587
-            setting.smtp_port = max(1, min(65535, sp))
-        if 'smtp_security' in request.form:
-            sec = (request.form.get('smtp_security') or 'tls').strip().lower()
-            if sec in ('tls', 'ssl', 'none'):
-                setting.smtp_security = sec
-        if 'smtp_username' in request.form:
-            setting.smtp_username = (request.form.get('smtp_username') or '').strip()[:150] or None
-        if request.form.get('clear_smtp_password') == '1':
-            setting.smtp_password = None
-        elif 'smtp_password' in request.form:
-            new_smtp_pw = request.form.get('smtp_password') or ''
-            if new_smtp_pw.strip():
-                setting.smtp_password = new_smtp_pw[:255]
-        if 'smtp_from_email' in request.form:
-            setting.smtp_from_email = (request.form.get('smtp_from_email') or '').strip()[:150] or None
-        if 'smtp_from_name' in request.form:
-            setting.smtp_from_name = (request.form.get('smtp_from_name') or '').strip()[:150] or None
+        from app.services.governance_service import can_manage_integrations
+        allow_integrations = can_manage_integrations(current_user, setting)
+
+        if allow_integrations:
+            if 'sslc_store_id' in request.form:
+                setting.sslc_store_id = (request.form.get('sslc_store_id') or '').strip()[:100] or None
+            if 'sslc_store_pass' in request.form:
+                setting.sslc_store_pass = (request.form.get('sslc_store_pass') or '').strip()[:150] or None
+            if 'sslc_is_sandbox_present' in request.form or 'sslc_store_id' in request.form:
+                setting.sslc_is_sandbox = bool(request.form.get('sslc_is_sandbox'))
+            if 'sms_gateway_url' in request.form:
+                setting.sms_gateway_url = (request.form.get('sms_gateway_url') or '').strip()[:300] or None
+            if 'sms_api_key' in request.form:
+                setting.sms_api_key = (request.form.get('sms_api_key') or '').strip()[:150] or None
+
+            # Outbound SMTP Email Configuration (for automatic teacher password reset & alerts)
+            if 'smtp_section_present' in request.form or 'smtp_host' in request.form:
+                setting.smtp_enabled = bool(request.form.get('smtp_enabled'))
+            if 'smtp_host' in request.form:
+                setting.smtp_host = (request.form.get('smtp_host') or '').strip()[:200] or None
+            if 'smtp_port' in request.form:
+                try:
+                    sp = int(float((request.form.get('smtp_port') or '587').strip()))
+                except (ValueError, TypeError):
+                    sp = 587
+                setting.smtp_port = max(1, min(65535, sp))
+            if 'smtp_security' in request.form:
+                sec = (request.form.get('smtp_security') or 'tls').strip().lower()
+                if sec in ('tls', 'ssl', 'none'):
+                    setting.smtp_security = sec
+            if 'smtp_username' in request.form:
+                setting.smtp_username = (request.form.get('smtp_username') or '').strip()[:150] or None
+            if request.form.get('clear_smtp_password') == '1':
+                setting.smtp_password = None
+            elif 'smtp_password' in request.form:
+                new_smtp_pw = request.form.get('smtp_password') or ''
+                if new_smtp_pw.strip():
+                    setting.smtp_password = new_smtp_pw[:255]
+            if 'smtp_from_email' in request.form:
+                setting.smtp_from_email = (request.form.get('smtp_from_email') or '').strip()[:150] or None
+            if 'smtp_from_name' in request.form:
+                setting.smtp_from_name = (request.form.get('smtp_from_name') or '').strip()[:150] or None
 
         from app.services.media_service import save_compressed_image
 
@@ -1590,18 +1899,19 @@ def settings():
                 save_compressed_image(lh_file, os.path.join(upload_dir, lh_filename), max_size=(2480, 3508))
                 setting.letterhead_image = f"uploads/{lh_filename}"
 
-        want_to_enable = True if request.form.get('enable_google_sync') else False
+        if allow_integrations:
+            want_to_enable = True if request.form.get('enable_google_sync') else False
 
-        if want_to_enable and not setting.enable_google_sync:
-            setting.enable_google_sync = True
-            db.session.commit()
-            if not os.path.exists(token_path):
-                if os.path.exists(client_secret_path):
-                    return redirect(url_for('main.connect_google'))
-                flash('⚠️ Google Sync চালু করতে নিচের Google Cloud Setup সেকশনে `client_secret.json` আপলোড করুন।', 'warning')
-                return redirect(url_for('main.settings'))
-        else:
-            setting.enable_google_sync = want_to_enable
+            if want_to_enable and not setting.enable_google_sync:
+                setting.enable_google_sync = True
+                db.session.commit()
+                if not os.path.exists(token_path):
+                    if os.path.exists(client_secret_path):
+                        return redirect(url_for('main.connect_google'))
+                    flash('⚠️ Google Sync চালু করতে নিচের Google Cloud Setup সেকশনে `client_secret.json` আপলোড করুন।', 'warning')
+                    return redirect(url_for('main.settings'))
+            else:
+                setting.enable_google_sync = want_to_enable
 
         db.session.commit()
         log_activity(
@@ -1664,8 +1974,12 @@ def settings():
 def test_smtp_settings():
     """Sends a test email using saved tenant SMTP settings."""
     from app.services.email_service import is_valid_email, send_smtp_email
+    from app.services.governance_service import can_manage_integrations
 
     setting = get_tenant_setting()
+    if not can_manage_integrations(current_user, setting):
+        flash('🔒 SMTP ও সিস্টেম ইন্টিগ্রেশন সেটিংস SuperAdmin দ্বারা লক করা আছে।', 'danger')
+        return redirect(url_for('main.settings'))
     recipient = (
         (request.form.get('test_email') or '').strip()
         or (getattr(setting, 'email', None) or '').strip()
@@ -1695,6 +2009,10 @@ def test_smtp_settings():
 @login_required
 @admin_required
 def upload_google_credentials():
+    from app.services.governance_service import can_manage_integrations
+    if not can_manage_integrations(current_user):
+        flash('🔒 Google OAuth ও সিস্টেম ইন্টিগ্রেশন SuperAdmin দ্বারা লক করা আছে।', 'danger')
+        return redirect(url_for('main.settings'))
     """নতুন স্কুলের জন্য Settings থেকে সরাসরি Google OAuth `client_secret.json` আপলোড করে।"""
     f = request.files.get('client_secret_file')
     if not f or not f.filename:
@@ -1723,6 +2041,10 @@ def upload_google_credentials():
 @login_required
 @admin_required
 def disconnect_google():
+    from app.services.governance_service import can_manage_integrations
+    if not can_manage_integrations(current_user):
+        flash('🔒 Google OAuth ও সিস্টেম ইন্টিগ্রেশন SuperAdmin দ্বারা লক করা আছে।', 'danger')
+        return redirect(url_for('main.settings'))
     """বর্তমান গুগল একাউন্ট ডিসকানেক্ট করে যাতে নতুন স্কুলের গুগল একাউন্ট যুক্ত করা যায়।"""
     tok = get_token_path()
     if os.path.exists(tok):
@@ -1761,6 +2083,10 @@ def sync_to_cloud():
 @login_required
 @admin_required
 def connect_google():
+    from app.services.governance_service import can_manage_integrations
+    if not can_manage_integrations(current_user):
+        flash('🔒 Google OAuth ও সিস্টেম ইন্টিগ্রেশন SuperAdmin দ্বারা লক করা আছে।', 'danger')
+        return redirect(url_for('main.settings'))
     secret_path = get_client_secret_path()
     if not os.path.exists(secret_path):
         flash('⚠️ আগে Settings → Google Cloud Setup থেকে `client_secret.json` আপলোড করুন।', 'warning')
@@ -1788,6 +2114,10 @@ def connect_google():
 @login_required
 @admin_required
 def google_callback():
+    from app.services.governance_service import can_manage_integrations
+    if not can_manage_integrations(current_user):
+        flash('🔒 Google OAuth ও সিস্টেম ইন্টিগ্রেশন SuperAdmin দ্বারা লক করা আছে।', 'danger')
+        return redirect(url_for('main.settings'))
     secret_path = get_client_secret_path()
     if not os.path.exists(secret_path):
         flash('⚠️ আগে Settings → Google Cloud Setup থেকে `client_secret.json` আপলোড করুন।', 'warning')

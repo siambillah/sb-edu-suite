@@ -114,6 +114,7 @@ class SchoolTenant(db.Model):
     monthly_rate = db.Column(db.Float, nullable=True)
     rate_override = db.Column(db.Boolean, default=False)
     module_rates = db.Column(db.Text, nullable=True)
+    storage_quota_mb = db.Column(db.Float, default=500.0, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -135,6 +136,42 @@ class TenantInvoice(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     tenant = db.relationship('SchoolTenant', foreign_keys=[tenant_id], backref=db.backref('invoices', lazy=True))
+
+
+# ০.২ Platform Global Governance Settings (Master DB Only — Footer, Copyright, White-Label, Maintenance, Announcement)
+class PlatformSetting(db.Model):
+    __tablename__ = 'platform_setting'
+    id = db.Column(db.Integer, primary_key=True)
+    # Global Footer & Copyright
+    copyright_year_mode = db.Column(db.String(20), default='auto')           # 'auto' | 'manual'
+    copyright_year_text = db.Column(db.String(30), nullable=True)            # e.g. '2026', '2025–2027'
+    footer_copyright_text = db.Column(db.String(250), nullable=True)         # Optional custom EN text
+    footer_copyright_text_bn = db.Column(db.String(250), nullable=True)      # Optional custom BN text
+    show_powered_by = db.Column(db.Boolean, default=True)
+    powered_by_name = db.Column(db.String(100), default='SB EduSuite')
+    powered_by_url = db.Column(db.String(255), nullable=True)
+    show_platform_link = db.Column(db.Boolean, default=True)
+    show_developer_credit = db.Column(db.Boolean, default=True)
+    developer_name = db.Column(db.String(100), default='Siam Billah')
+    developer_url = db.Column(db.String(255), default='https://github.com/siambillah')
+    # Global Maintenance Mode
+    maintenance_enabled = db.Column(db.Boolean, default=False)
+    maintenance_title = db.Column(db.String(160), nullable=True)
+    maintenance_title_bn = db.Column(db.String(160), nullable=True)
+    maintenance_message = db.Column(db.Text, nullable=True)
+    maintenance_message_bn = db.Column(db.Text, nullable=True)
+    maintenance_eta = db.Column(db.String(80), nullable=True)
+    # Global Announcement Banner (Dashboard Top Banner)
+    announcement_enabled = db.Column(db.Boolean, default=False)
+    announcement_level = db.Column(db.String(20), default='info')            # 'info' | 'warning' | 'danger' | 'success'
+    announcement_text = db.Column(db.String(300), nullable=True)
+    announcement_text_bn = db.Column(db.String(300), nullable=True)
+    announcement_link_url = db.Column(db.String(255), nullable=True)
+    announcement_link_label = db.Column(db.String(80), nullable=True)
+    # Phase 6: Storage Quota & Offsite Backup Alert Thresholds
+    storage_warn_pct = db.Column(db.Integer, default=80)
+    backup_alert_days = db.Column(db.Integer, default=7)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 # ১. Branch Table (শাখার তথ্য)
@@ -360,6 +397,29 @@ class SystemSetting(db.Model):
     smtp_password = db.Column(db.String(255), nullable=True)
     smtp_from_email = db.Column(db.String(150), nullable=True)
     smtp_from_name = db.Column(db.String(120), nullable=True)
+    # Phase 5: Per-Tenant Footer/White-Label Overrides, Maintenance & Technical Delegation
+    footer_override_enabled = db.Column(db.Boolean, default=False)
+    copyright_year_mode = db.Column(db.String(20), nullable=True)             # None/'inherit' | 'auto' | 'manual'
+    copyright_year_text = db.Column(db.String(30), nullable=True)
+    footer_custom_text = db.Column(db.String(250), nullable=True)
+    footer_custom_text_bn = db.Column(db.String(250), nullable=True)
+    hide_powered_by = db.Column(db.Boolean, default=False)
+    hide_platform_link = db.Column(db.Boolean, default=False)
+    hide_developer_credit = db.Column(db.Boolean, default=False)
+    maintenance_enabled = db.Column(db.Boolean, default=False)
+    maintenance_message = db.Column(db.Text, nullable=True)
+    maintenance_message_bn = db.Column(db.Text, nullable=True)
+    # SuperAdmin Technical Delegation Toggles (default locked for institution Admin)
+    allow_admin_technical_seo = db.Column(db.Boolean, default=False)
+    allow_admin_integrations = db.Column(db.Boolean, default=False)
+    allow_admin_nav_json = db.Column(db.Boolean, default=False)
+    allow_admin_backup_restore = db.Column(db.Boolean, default=False)
+    # Phase 6: Scheduled Admission Banner
+    admission_banner_enabled = db.Column(db.Boolean, default=False)
+    admission_banner_title = db.Column(db.String(160), nullable=True)
+    admission_banner_title_bn = db.Column(db.String(160), nullable=True)
+    admission_banner_publish_at = db.Column(db.String(20), nullable=True)
+    admission_banner_expires_at = db.Column(db.String(20), nullable=True)
 
 
 # ৯. User Table (অ্যাডমিন বা ইউজার লগইন এর জন্য)
@@ -375,8 +435,16 @@ class User(UserMixin, db.Model):
     phone = db.Column(db.String(30), nullable=True)
     email = db.Column(db.String(120), nullable=True, index=True)
     password_changed_at = db.Column(db.DateTime, nullable=True)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    must_change_password = db.Column(db.Boolean, default=False, nullable=False)
+    permission_overrides = db.Column(db.Text, nullable=True)  # JSON: {"grant": [...], "revoke": [...]}
 
     assigned_subjects = db.relationship('TeacherSubject', backref='teacher', lazy=True, cascade="all, delete")
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('is_active', True)
+        kwargs.setdefault('must_change_password', False)
+        super().__init__(**kwargs)
 
 
 # ১০. Teacher Subject Assignment Table (শিক্ষকদের বিষয়ভিত্তিক পারমিশন)
@@ -474,9 +542,22 @@ class WebsiteNotice(db.Model):
     show_as_popup = db.Column(db.Boolean, default=False)
     popup_expires_at = db.Column(db.String(20), nullable=True)
     published_at = db.Column(db.String(20), nullable=True)
+    publish_at = db.Column(db.String(20), nullable=True)
+    expires_at = db.Column(db.String(20), nullable=True)
     meta_title = db.Column(db.String(160), nullable=True)
     meta_description = db.Column(db.String(320), nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_status = db.Column(db.String(20), default='published', index=True)  # draft | pending_review | published | rejected
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_note = db.Column(db.String(300), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    deleted_at = db.Column(db.DateTime, nullable=True, index=True)
+    deleted_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+    deleted_by = db.relationship('User', foreign_keys=[deleted_by_id])
 
 
 class WebsiteGallery(db.Model):
@@ -489,7 +570,18 @@ class WebsiteGallery(db.Model):
     image_path = db.Column(db.String(255), nullable=False)
     caption = db.Column(db.String(255), nullable=True)
     sort_order = db.Column(db.Integer, default=0)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_status = db.Column(db.String(20), default='published', index=True)  # draft | pending_review | published | rejected
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_note = db.Column(db.String(300), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    deleted_at = db.Column(db.DateTime, nullable=True, index=True)
+    deleted_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+    deleted_by = db.relationship('User', foreign_keys=[deleted_by_id])
 
 
 class OnlineAdmission(db.Model):
@@ -539,7 +631,18 @@ class WebsitePage(db.Model):
     meta_title = db.Column(db.String(160), nullable=True)
     meta_description = db.Column(db.String(320), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_status = db.Column(db.String(20), default='published', index=True)  # draft | pending_review | published | rejected
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_note = db.Column(db.String(300), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    deleted_at = db.Column(db.DateTime, nullable=True, index=True)
+    deleted_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+    deleted_by = db.relationship('User', foreign_keys=[deleted_by_id])
 
     __table_args__ = (
         db.UniqueConstraint('tenant_id', 'slug', name='uq_website_page_tenant_slug'),
@@ -559,7 +662,18 @@ class CommitteeGroup(db.Model):
     term_period = db.Column(db.String(60), nullable=True)
     sort_order = db.Column(db.Integer, default=0)
     is_active = db.Column(db.Boolean, default=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_status = db.Column(db.String(20), default='published', index=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_note = db.Column(db.String(300), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    deleted_at = db.Column(db.DateTime, nullable=True, index=True)
+    deleted_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+    deleted_by = db.relationship('User', foreign_keys=[deleted_by_id])
 
     members = db.relationship(
         'CommitteeMember',
@@ -588,7 +702,18 @@ class CommitteeMember(db.Model):
     sort_order = db.Column(db.Integer, default=0)
     show_on_home = db.Column(db.Boolean, default=False)
     is_active = db.Column(db.Boolean, default=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_status = db.Column(db.String(20), default='published', index=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    review_note = db.Column(db.String(300), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    deleted_at = db.Column(db.DateTime, nullable=True, index=True)
+    deleted_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+    deleted_by = db.relationship('User', foreign_keys=[deleted_by_id])
 
 
 class PasswordResetRequest(db.Model):

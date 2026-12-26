@@ -30,7 +30,7 @@ def _get_active_tenant_engine():
     return _tenant_engine_ctxvar.get()
 
 
-_MASTER_ONLY_TABLES = {'school_tenant', 'tenant_invoice'}
+_MASTER_ONLY_TABLES = {'school_tenant', 'tenant_invoice', 'platform_setting'}
 
 
 def _targets_master_only(mapper=None, clause=None) -> bool:
@@ -129,6 +129,11 @@ def ensure_database_schema_for_engine(engine):
             ("monthly_rate", "FLOAT"),
             ("rate_override", bool_false),
             ("module_rates", "TEXT"),
+            ("storage_quota_mb", "FLOAT DEFAULT 500.0"),
+        ],
+        "platform_setting": [
+            ("storage_warn_pct", "INTEGER DEFAULT 80"),
+            ("backup_alert_days", "INTEGER DEFAULT 7"),
         ],
         "system_setting": [
             ("active_session", "VARCHAR(10) DEFAULT '2026'"),
@@ -199,6 +204,26 @@ def ensure_database_schema_for_engine(engine):
             ("smtp_password", "VARCHAR(255)"),
             ("smtp_from_email", "VARCHAR(150)"),
             ("smtp_from_name", "VARCHAR(120)"),
+            ("footer_override_enabled", bool_false),
+            ("copyright_year_mode", "VARCHAR(20)"),
+            ("copyright_year_text", "VARCHAR(30)"),
+            ("footer_custom_text", "VARCHAR(250)"),
+            ("footer_custom_text_bn", "VARCHAR(250)"),
+            ("hide_powered_by", bool_false),
+            ("hide_platform_link", bool_false),
+            ("hide_developer_credit", bool_false),
+            ("maintenance_enabled", bool_false),
+            ("maintenance_message", "TEXT"),
+            ("maintenance_message_bn", "TEXT"),
+            ("allow_admin_technical_seo", bool_false),
+            ("allow_admin_integrations", bool_false),
+            ("allow_admin_nav_json", bool_false),
+            ("allow_admin_backup_restore", bool_false),
+            ("admission_banner_enabled", bool_false),
+            ("admission_banner_title", "VARCHAR(160)"),
+            ("admission_banner_title_bn", "VARCHAR(160)"),
+            ("admission_banner_publish_at", "VARCHAR(20)"),
+            ("admission_banner_expires_at", "VARCHAR(20)"),
         ],
         "branch": [
             ("tenant_id", "INTEGER"),
@@ -229,6 +254,9 @@ def ensure_database_schema_for_engine(engine):
             ("phone", "VARCHAR(30)"),
             ("email", "VARCHAR(120)"),
             ("password_changed_at", "DATETIME"),
+            ("is_active", bool_true),
+            ("must_change_password", bool_false),
+            ("permission_overrides", "TEXT"),
         ],
         "teacher_subject": [
             ("tenant_id", "INTEGER"),
@@ -254,13 +282,56 @@ def ensure_database_schema_for_engine(engine):
         "website_notice": [
             ("show_as_popup", bool_false),
             ("popup_expires_at", "VARCHAR(20)"),
+            ("publish_at", "VARCHAR(20)"),
+            ("expires_at", "VARCHAR(20)"),
             ("meta_title", "VARCHAR(160)"),
             ("meta_description", "VARCHAR(320)"),
+            ("created_by_id", "INTEGER"),
+            ("review_status", "VARCHAR(20) DEFAULT 'published'"),
+            ("reviewed_by_id", "INTEGER"),
+            ("review_note", "VARCHAR(300)"),
+            ("reviewed_at", "DATETIME"),
+            ("deleted_at", "DATETIME"),
+            ("deleted_by_id", "INTEGER"),
         ],
         "website_page": [
             ("meta_title", "VARCHAR(160)"),
             ("meta_description", "VARCHAR(320)"),
             ("is_active", bool_true),
+            ("created_by_id", "INTEGER"),
+            ("review_status", "VARCHAR(20) DEFAULT 'published'"),
+            ("reviewed_by_id", "INTEGER"),
+            ("review_note", "VARCHAR(300)"),
+            ("reviewed_at", "DATETIME"),
+            ("deleted_at", "DATETIME"),
+            ("deleted_by_id", "INTEGER"),
+        ],
+        "website_gallery": [
+            ("created_by_id", "INTEGER"),
+            ("review_status", "VARCHAR(20) DEFAULT 'published'"),
+            ("reviewed_by_id", "INTEGER"),
+            ("review_note", "VARCHAR(300)"),
+            ("reviewed_at", "DATETIME"),
+            ("deleted_at", "DATETIME"),
+            ("deleted_by_id", "INTEGER"),
+        ],
+        "committee_group": [
+            ("created_by_id", "INTEGER"),
+            ("review_status", "VARCHAR(20) DEFAULT 'published'"),
+            ("reviewed_by_id", "INTEGER"),
+            ("review_note", "VARCHAR(300)"),
+            ("reviewed_at", "DATETIME"),
+            ("deleted_at", "DATETIME"),
+            ("deleted_by_id", "INTEGER"),
+        ],
+        "committee_member": [
+            ("created_by_id", "INTEGER"),
+            ("review_status", "VARCHAR(20) DEFAULT 'published'"),
+            ("reviewed_by_id", "INTEGER"),
+            ("review_note", "VARCHAR(300)"),
+            ("reviewed_at", "DATETIME"),
+            ("deleted_at", "DATETIME"),
+            ("deleted_by_id", "INTEGER"),
         ],
         "subject": [
             ("monthly_full_marks", "INTEGER DEFAULT 30"),
@@ -282,6 +353,9 @@ def ensure_database_schema_for_engine(engine):
         ("idx_committee_member_group_order", "committee_member", ["group_id", "sort_order"]),
         ("idx_pw_reset_req_tenant_status", "password_reset_request", ["tenant_id", "status"]),
         ("idx_pw_reset_tok_user_exp", "password_reset_token", ["user_id", "expires_at"]),
+        ("idx_notice_review_status", "website_notice", ["review_status"]),
+        ("idx_page_review_status", "website_page", ["review_status"]),
+        ("idx_gallery_review_status", "website_gallery", ["review_status"]),
     ]
 
     with engine.begin() as conn:
@@ -294,6 +368,15 @@ def ensure_database_schema_for_engine(engine):
                 if col_name not in existing_cols:
                     quoted_col = preparer.quote(col_name)
                     conn.execute(text(f"ALTER TABLE {quoted_table} ADD COLUMN {quoted_col} {col_def}"))
+
+        # Backfill NULL defaults for legacy rows
+        if inspector.has_table("user"):
+            conn.execute(text("UPDATE \"user\" SET is_active = 1 WHERE is_active IS NULL") if dialect != "mysql" else text("UPDATE `user` SET is_active = 1 WHERE is_active IS NULL"))
+            conn.execute(text("UPDATE \"user\" SET must_change_password = 0 WHERE must_change_password IS NULL") if dialect != "mysql" else text("UPDATE `user` SET must_change_password = 0 WHERE must_change_password IS NULL"))
+        for rev_tbl in ("website_notice", "website_page", "website_gallery", "committee_group", "committee_member"):
+            if inspector.has_table(rev_tbl):
+                qt = preparer.quote(rev_tbl)
+                conn.execute(text(f"UPDATE {qt} SET review_status = 'published' WHERE review_status IS NULL"))
 
         existing_indexes_cache = {}
         for idx_name, table_name, cols in index_specs:
@@ -529,9 +612,15 @@ def create_app():
         }
 
     app.before_request(resolve_tenant_and_branch)
+    from app.services.governance_service import (
+        enforce_maintenance_and_security_guards,
+        inject_governance_context,
+    )
+    app.before_request(enforce_maintenance_and_security_guards)
     app.context_processor(inject_tenant_context)
     app.context_processor(inject_module_context)
     app.context_processor(inject_i18n_context)
+    app.context_processor(inject_governance_context)
     app.jinja_env.globals.update(
         _=translate,
         t=translate,
@@ -636,6 +725,8 @@ def load_user(user_id):
         return None
     user = User.query.get(uid)
     if not user:
+        return None
+    if getattr(user, 'is_active', True) is False:
         return None
     sess_fp = flask_session.get('_pw_fp')
     if sess_fp:

@@ -26,6 +26,7 @@
     {% if seo.og_image %}<meta name="twitter:image" content="{{ seo.og_image }}">{% endif %}
     {% if seo.json_ld %}<script type="application/ld+json">{{ seo.json_ld|safe }}</script>{% endif %}
     {% endif %}
+    <link rel="alternate" type="application/rss+xml" title="{{ display_school_name or 'Notices' }} RSS Feed" href="{{ safe_url_for('website.notices_rss', fallback='/notices.xml') }}">
     <link rel="icon" type="image/png" href="{{ safe_url_for('main.pwa_icon', fallback='/pwa-icon/192.png', size=192) }}?v={{ pwa_ver or '3' }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ safe_url_for('main.pwa_icon', fallback='/pwa-icon/180.png', size=180) }}?v={{ pwa_ver or '3' }}">
     <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}?v={{ pwa_ver or '3' }}">
@@ -426,14 +427,25 @@
                 {% else %}
                 <p class="small text-muted mb-2">{{ 'শনিবার – বৃহস্পতিবার' if is_bn else 'Saturday – Thursday' }}<br>{{ 'সকাল ৮:০০টা – দুপুর ২:৩০টা' if is_bn else '8:00 AM – 2:30 PM' }}</p>
                 {% endif %}
+                {% if not footer_cfg or footer_cfg.show_platform_link %}
                 <a href="{{ safe_url_for('saas.platform', fallback='/platform') }}" class="small text-decoration-none text-primary">
                     <i class="fas fa-cubes me-1"></i>{{ 'SB EduSuite প্ল্যাটফর্ম' if is_bn else 'SB EduSuite Platform' }}
                 </a>
+                {% endif %}
             </div>
         </div>
         <div class="border-top mt-4 pt-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
-            <div>&copy; <span id="pubCurrentYear"></span> {{ school_title }}</div>
-            <div>Powered by <strong>SB EduSuite</strong></div>
+            <div>&copy; <span id="pubCurrentYear">{{ footer_cfg.copyright_year if footer_cfg else '' }}</span> {{ footer_cfg.custom_text if (footer_cfg and footer_cfg.custom_text) else school_title }}</div>
+            {% if not footer_cfg or footer_cfg.show_powered_by %}
+            <div>
+                Powered by
+                {% if footer_cfg and footer_cfg.powered_by_url %}
+                    <a href="{{ footer_cfg.powered_by_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-bold text-dark">{{ footer_cfg.powered_by_name }}</a>
+                {% else %}
+                    <strong>{{ footer_cfg.powered_by_name if footer_cfg else 'SB EduSuite' }}</strong>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
     </div>
 </footer>
@@ -480,7 +492,7 @@
 
     (function () {
         var yrEl = document.getElementById('pubCurrentYear');
-        if (yrEl) yrEl.textContent = new Date().getFullYear();
+        if (yrEl && !yrEl.textContent.trim()) yrEl.textContent = new Date().getFullYear();
 
         try {
             var initScale = parseFloat(localStorage.getItem('sb_font_scale') || '1') || 1;

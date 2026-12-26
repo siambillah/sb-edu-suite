@@ -10,9 +10,17 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Website CMS') }}</a>
+        {% if can_publish %}
+        <a href="{{ url_for('website.admin_review_queue') }}" class="btn btn-sm btn-outline-danger fw-semibold">
+            <i class="fas fa-clipboard-check me-1"></i>{{ _('Review Queue') }}
+            {% if pending_review_count %}<span class="badge bg-danger ms-1">{{ format_num(pending_review_count) }}</span>{% endif %}
+        </a>
+        {% endif %}
         <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }}</a>
         <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Gallery') }}</a>
+        {% if has_perm('admissions.manage') %}
         <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold">{{ _('Online Admission') }}</a>
+        {% endif %}
     </div>
 </div>
 
@@ -49,9 +57,16 @@
                         <label class="form-label fw-semibold">Image File <span class="text-danger">*</span></label>
                         <input type="file" name="image" class="form-control" accept=".png,.jpg,.jpeg,.webp" required>
                     </div>
+                    {% if can_publish %}
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
                         <i class="fas fa-save me-1"></i> {{ _('Save') }}
                     </button>
+                    {% else %}
+                    <div class="d-flex gap-2">
+                        <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary flex-fill fw-semibold">{{ _('Save Draft') }}</button>
+                        <button type="submit" name="submit_action" value="submit_review" class="btn btn-primary flex-fill fw-bold">{{ _('Submit for Review') }}</button>
+                    </div>
+                    {% endif %}
                 </form>
             </div>
         </div>
@@ -67,10 +82,19 @@
                         <div class="text-truncate me-2">
                             <div class="fw-semibold small text-truncate">{{ item.title }}</div>
                             <span class="badge bg-light text-secondary border" style="font-size: 0.65rem;">{{ item.category }}</span>
+                            {% if item.review_status and item.review_status != 'published' %}
+                            <span class="badge {{ 'bg-warning text-dark' if item.review_status == 'pending_review' else 'bg-secondary' }}" style="font-size: 0.62rem;">{{ item.review_status|replace('_', ' ')|title }}</span>
+                            {% endif %}
                         </div>
+                        {% if can_publish %}
                         <form method="POST" action="{{ url_for('website.delete_gallery', id=item.id) }}" onsubmit="return confirm('Delete this photo?');">
                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
                         </form>
+                        {% elif item.created_by_id == current_user.id and item.review_status in ('draft', 'rejected') %}
+                        <form method="POST" action="{{ url_for('website.admin_submit_for_review', entity_type='gallery', item_id=item.id) }}">
+                            <button type="submit" class="btn btn-sm btn-outline-primary" title="{{ _('Submit for Review') }}"><i class="fas fa-paper-plane"></i></button>
+                        </form>
+                        {% endif %}
                     </div>
                 </div>
             </div>

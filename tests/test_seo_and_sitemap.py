@@ -35,6 +35,10 @@ class TestSeoAndSitemap(BaseTestCase):
             s = SystemSetting.query.filter_by(tenant_id=tid).first()
             if s:
                 s.setup_completed = True
+                s.allow_admin_technical_seo = True
+            else:
+                s = SystemSetting(tenant_id=tid, branch_id=bid, setup_completed=True, allow_admin_technical_seo=True)
+                db.session.add(s)
             db.session.commit()
 
     def _login(self):
