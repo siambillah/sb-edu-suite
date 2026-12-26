@@ -130,6 +130,24 @@
                 <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}">
                     <i class="fas fa-file-signature"></i> {{ _('Question Paper Builder') }}
                 </a>
+                <a href="{{ url_for('phase7.question_bank') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.question_bank' else '' }}">
+                    <i class="fas fa-database text-primary"></i> {{ _('Question Bank') }}
+                </a>
+                <a href="{{ url_for('phase7.hifz_tracker') }}" class="sb-nav-link {{ 'active' if ep in ['phase7.hifz_tracker', 'phase7.hifz_report_card'] else '' }}">
+                    <i class="fas fa-book-quran text-success"></i> {{ _('Hifz / Nazera Tracker') }}
+                </a>
+                <a href="{{ url_for('phase7.guardian_alerts') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.guardian_alerts' else '' }}">
+                    <i class="fas fa-bell text-warning"></i> {{ _('Guardian Alerts') }}
+                </a>
+                <a href="{{ url_for('phase7.student_leaves') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.student_leaves' else '' }}">
+                    <i class="fas fa-envelope-open-text text-info"></i> {{ _('Student Leaves') }}
+                </a>
+                <a href="{{ url_for('phase7.academic_analytics') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.academic_analytics' else '' }}">
+                    <i class="fas fa-chart-bar text-primary"></i> {{ _('Academic Analytics') }}
+                </a>
+                <a href="{{ url_for('phase7.import_dry_run_validator') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.import_dry_run_validator' else '' }}">
+                    <i class="fas fa-file-excel text-success"></i> {{ _('Excel Validator') }}
+                </a>
                 {% if module_enabled('portals_pwa') %}
                 <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}">
                     <i class="fas fa-calendar-week"></i> {{ _('Routines') }}
@@ -168,7 +186,13 @@
                 <a href="{{ url_for('operations.certificates') }}" class="sb-nav-link {{ 'active' if ep == 'operations.certificates' else '' }}">
                     <i class="fas fa-certificate text-info"></i> {{ _('Testimonial & TC') }}
                 </a>
+                <a href="{{ url_for('phase7.exam_hall_roster') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.exam_hall_roster' else '' }}">
+                    <i class="fas fa-clipboard-list text-primary"></i> {{ _('Exam Hall Roster') }}
+                </a>
                 {% endif %}
+                <a href="{{ url_for('phase7.hostel_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.hostel_dashboard' else '' }}">
+                    <i class="fas fa-bed text-success"></i> {{ _('Hostel & Boarding') }}
+                </a>
                 {% endif %}
 
                 {% if is_accountant_or_admin and (module_enabled('fees_accounting') or module_enabled('online_payment')) %}
@@ -295,6 +319,9 @@
                 <a href="{{ url_for('main.settings') }}" class="sb-nav-link {{ 'active' if ep == 'main.settings' else '' }}">
                     <i class="fas fa-cog text-secondary"></i> {{ _('Settings & Backup') }}
                 </a>
+                <a href="{{ url_for('phase7.tenant_billing_portal') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.tenant_billing_portal' else '' }}">
+                    <i class="fas fa-receipt text-success"></i> {{ _('My Billing & Plan') }}
+                </a>
                 <a href="{{ url_for('operations.license_page') }}" class="sb-nav-link {{ 'active' if ep == 'operations.license_page' else '' }}">
                     <i class="fas fa-key text-warning"></i> {{ _('License & Trial') }}
                 </a>
@@ -307,6 +334,9 @@
             </div>
 
             <div class="p-2 border-top">
+                <a href="{{ url_for('phase7.account_security') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.account_security' else '' }} m-1">
+                    <i class="fas fa-shield-alt text-success"></i> {{ _('Security & 2FA') }}
+                </a>
                 <a href="{{ url_for('main.account_password') }}" class="sb-nav-link {{ 'active' if ep == 'main.account_password' else '' }} m-1">
                     <i class="fas fa-key text-primary"></i> {{ _('Change Password') }}
                 </a>
@@ -447,6 +477,12 @@
                     {% endif %}
                     <a href="{{ url_for('operations.attendance_entry') }}" class="sb-nav-link {{ 'active' if ep == 'operations.attendance_entry' else '' }}"><i class="fas fa-clipboard-check"></i> {{ _('Attendance') }}</a>
                     <a href="{{ url_for('questions.list_papers') }}" class="sb-nav-link {{ 'active' if ep.startswith('questions.') else '' }}"><i class="fas fa-file-signature"></i> {{ _('Question Paper Builder') }}</a>
+                    <a href="{{ url_for('phase7.question_bank') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.question_bank' else '' }}"><i class="fas fa-database"></i> {{ _('Question Bank') }}</a>
+                    <a href="{{ url_for('phase7.hifz_tracker') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.hifz_tracker' else '' }}"><i class="fas fa-book-quran"></i> {{ _('Hifz / Nazera Tracker') }}</a>
+                    <a href="{{ url_for('phase7.guardian_alerts') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.guardian_alerts' else '' }}"><i class="fas fa-bell"></i> {{ _('Guardian Alerts') }}</a>
+                    <a href="{{ url_for('phase7.student_leaves') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.student_leaves' else '' }}"><i class="fas fa-envelope-open-text"></i> {{ _('Student Leaves') }}</a>
+                    <a href="{{ url_for('phase7.academic_analytics') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.academic_analytics' else '' }}"><i class="fas fa-chart-bar"></i> {{ _('Academic Analytics') }}</a>
+                    <a href="{{ url_for('phase7.import_dry_run_validator') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.import_dry_run_validator' else '' }}"><i class="fas fa-file-excel"></i> {{ _('Excel Validator') }}</a>
                     {% if module_enabled('portals_pwa') %}
                     <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}"><i class="fas fa-calendar-week"></i> {{ _('Routines') }}</a>
                     <a href="{{ url_for('portal.homework_list') }}" class="sb-nav-link {{ 'active' if ep == 'portal.homework_list' else '' }}"><i class="fas fa-book-open"></i> {{ _('Homework') }}</a>
@@ -464,7 +500,9 @@
                     <a href="{{ url_for('reports.admit_cards') }}" class="sb-nav-link {{ 'active' if ep == 'reports.admit_cards' else '' }}"><i class="fas fa-id-badge"></i> {{ _('Admit & Seat Plan') }}</a>
                     <a href="{{ url_for('reports.id_cards') }}" class="sb-nav-link {{ 'active' if ep == 'reports.id_cards' else '' }}"><i class="fas fa-address-card"></i> {{ _('Student ID Cards') }}</a>
                     <a href="{{ url_for('operations.certificates') }}" class="sb-nav-link {{ 'active' if ep == 'operations.certificates' else '' }}"><i class="fas fa-certificate"></i> {{ _('Testimonial & TC') }}</a>
+                    <a href="{{ url_for('phase7.exam_hall_roster') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.exam_hall_roster' else '' }}"><i class="fas fa-clipboard-list"></i> {{ _('Exam Hall Roster') }}</a>
                     {% endif %}
+                    <a href="{{ url_for('phase7.hostel_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.hostel_dashboard' else '' }}"><i class="fas fa-bed"></i> {{ _('Hostel & Boarding') }}</a>
                     {% endif %}
 
                     {% if is_accountant_or_admin and (module_enabled('fees_accounting') or module_enabled('online_payment')) %}
@@ -539,6 +577,7 @@
                     </a>
                     <a href="{{ url_for('operations.audit_logs') }}" class="sb-nav-link {{ 'active' if ep == 'operations.audit_logs' else '' }}"><i class="fas fa-history"></i> {{ _('Activity Logs') }}</a>
                     <a href="{{ url_for('main.settings') }}" class="sb-nav-link {{ 'active' if ep == 'main.settings' else '' }}"><i class="fas fa-cog"></i> {{ _('Settings & Backup') }}</a>
+                    <a href="{{ url_for('phase7.tenant_billing_portal') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.tenant_billing_portal' else '' }}"><i class="fas fa-receipt"></i> {{ _('My Billing & Plan') }}</a>
                     <a href="{{ url_for('operations.license_page') }}" class="sb-nav-link {{ 'active' if ep == 'operations.license_page' else '' }}"><i class="fas fa-key"></i> {{ _('License & Trial') }}</a>
                     {% if gov_caps and gov_caps.integrations %}
                     <a href="{{ url_for('main.sync_to_cloud') }}" class="sb-nav-link"><i class="fas fa-cloud-upload-alt"></i> {{ _('Google Cloud Sync') }}</a>
@@ -546,6 +585,9 @@
                     {% endif %}
 
                     <div class="p-2 mt-3 border-top d-grid gap-2">
+                        <a href="{{ url_for('phase7.account_security') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.account_security' else '' }}">
+                            <i class="fas fa-shield-alt text-success"></i> {{ _('Security & 2FA') }}
+                        </a>
                         <a href="{{ url_for('main.account_password') }}" class="sb-nav-link {{ 'active' if ep == 'main.account_password' else '' }}">
                             <i class="fas fa-key text-primary"></i> {{ _('Change Password') }}
                         </a>

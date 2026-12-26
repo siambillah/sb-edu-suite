@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Question Bank') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-database text-primary me-2"></i>{{ _('Reusable Question Bank & Set A / Set B Generator') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Store reusable MCQ, CQ, Short, or Arabic questions by subject/chapter and auto-generate shuffled Set A & Set B papers.') }}</p>
+    </div>
+    <a href="{{ url_for('questions.list_papers') }}" class="btn btn-outline-primary btn-sm">
+        <i class="fas fa-file-signature me-1"></i>{{ _('Saved Question Papers') }}
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Add Question to Bank -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>{{ _('Add Question to Bank') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase7.question_bank') }}" class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Class') }}</label>
+                        <input type="text" name="class_name" list="clsList" class="form-control form-control-sm" placeholder="Class 8">
+                        <datalist id="clsList">{% for c in classes %}<option value="{{ c.name }}">{% endfor %}</datalist>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Subject') }} *</label>
+                        <input type="text" name="subject_name" class="form-control form-control-sm" placeholder="Bangla / Math / Fiqh" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Chapter') }}</label>
+                        <input type="text" name="chapter" class="form-control form-control-sm" placeholder="Chapter 1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Type') }}</label>
+                        <select name="q_type" class="form-select form-select-sm">
+                            <option value="mcq">MCQ</option>
+                            <option value="short">Short Question</option>
+                            <option value="cq">Creative (CQ)</option>
+                            <option value="essay">Essay</option>
+                            <option value="arabic">Arabic (RTL)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Language') }}</label>
+                        <select name="language_mode" class="form-select form-select-sm">
+                            <option value="bn">Bangla</option>
+                            <option value="en">English</option>
+                            <option value="ar">Arabic (RTL)</option>
+                            <option value="mixed">Mixed</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Marks') }}</label>
+                        <input type="number" step="0.5" min="0.5" name="marks" value="1" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ _('Question Text') }} *</label>
+                        <textarea name="question_text" rows="2" class="form-control form-control-sm" required></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">{{ _('MCQ Options (1 per line)') }}</label>
+                        <textarea name="options_text" rows="3" class="form-control form-control-sm" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">{{ _('Sub-Questions (1 per line, optional)') }}</label>
+                        <textarea name="sub_questions_text" rows="3" class="form-control form-control-sm" placeholder="ক) ...&#10;খ) ..."></textarea>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">{{ _('Answer Key (optional)') }}</label>
+                        <input type="text" name="answer_key" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold"><i class="fas fa-save me-1"></i>{{ _('Save to Bank') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1-Click Set A / Set B Shuffled Generator -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100 border-top border-4 border-primary">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-random text-primary me-2"></i>{{ _('1-Click Set A / Set B Generator') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase7.generate_question_sets') }}" class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ _('Paper Title Base') }} *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Half-Yearly Math MCQ" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Class Filter') }}</label>
+                        <input type="text" name="class_name" value="{{ class_filter }}" class="form-control form-control-sm" placeholder="All">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Subject Filter') }}</label>
+                        <input type="text" name="subject_name" value="{{ subject_filter }}" class="form-control form-control-sm" placeholder="All">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Exam Name') }}</label>
+                        <input type="text" name="exam_name" class="form-control form-control-sm" placeholder="Annual Exam 2026">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Questions Count') }}</label>
+                        <input type="number" name="count" min="1" max="100" value="20" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 mt-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="create_set_b" value="1" id="chkSetB" checked>
+                            <label class="form-check-label small fw-semibold" for="chkSetB">
+                                {{ _('Also generate shuffled Set B (সেট খ) with scrambled questions & MCQ options') }}
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2">
+                            <i class="fas fa-magic me-1"></i>{{ _('Generate Question Paper Sets') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter & Bank Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="fw-bold mb-0"><i class="fas fa-list text-info me-2"></i>{{ _('Stored Questions') }} ({{ format_num(items|length) }})</h6>
+        <form method="GET" action="{{ url_for('phase7.question_bank') }}" class="d-flex flex-wrap gap-2">
+            <input type="text" name="subject" value="{{ subject_filter }}" class="form-control form-control-sm" style="width: 140px;" placeholder="{{ _('Subject') }}">
+            <input type="text" name="class_name" value="{{ class_filter }}" class="form-control form-control-sm" style="width: 120px;" placeholder="{{ _('Class') }}">
+            <select name="q_type" class="form-select form-select-sm" style="width: 110px;">
+                <option value="">{{ _('All Types') }}</option>
+                <option value="mcq" {{ 'selected' if type_filter == 'mcq' else '' }}>MCQ</option>
+                <option value="short" {{ 'selected' if type_filter == 'short' else '' }}>Short</option>
+                <option value="cq" {{ 'selected' if type_filter == 'cq' else '' }}>CQ</option>
+                <option value="essay" {{ 'selected' if type_filter == 'essay' else '' }}>Essay</option>
+                <option value="arabic" {{ 'selected' if type_filter == 'arabic' else '' }}>Arabic</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-primary">{{ _('Filter') }}</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Class / Subject') }}</th>
+                    <th>{{ _('Type') }}</th>
+                    <th>{{ _('Question') }}</th>
+                    <th class="text-end">{{ _('Marks') }}</th>
+                    <th class="text-end">{{ _('Action') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in items %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ it.subject_name }}</div>
+                        <small class="text-muted">{{ it.class_name or '-' }}{% if it.chapter %} &bull; {{ it.chapter }}{% endif %}</small>
+                    </td>
+                    <td><span class="badge bg-info-subtle text-primary text-uppercase">{{ it.q_type }}</span></td>
+                    <td style="max-width: 440px;">
+                        <div>{{ it.question_text }}</div>
+                        {% if it.answer_key %}<small class="text-success">{{ _('Ans') }}: {{ it.answer_key }}</small>{% endif %}
+                    </td>
+                    <td class="text-end fw-bold">{{ format_num(it.marks or 1) }}</td>
+                    <td class="text-end">
+                        <form method="POST" action="{{ url_for('phase7.delete_qbank_item', item_id=it.id) }}" class="d-inline" onsubmit="return confirm('Delete question?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No questions saved in the Question Bank yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

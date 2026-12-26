@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Guardian Alerts Hub') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-bell text-warning me-2"></i>{{ _('Guardian Alerts Hub') }}</h3>
+        <p class="text-muted small mb-0">{{ _('1-click Absent SMS/WhatsApp alerts, monthly fee due reminders, result blast, and delivery retry history.') }}</p>
+    </div>
+    <form method="GET" action="{{ url_for('phase7.guardian_alerts') }}" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="date" name="date" value="{{ today_str }}" class="form-control form-control-sm" style="width: auto;">
+        <select name="class_id" class="form-select form-select-sm" style="width: auto;">
+            <option value="">{{ _('All Classes') }}</option>
+            {% for c in classes %}
+            <option value="{{ c.id }}" {{ 'selected' if selected_class_id == c.id else '' }}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>{{ _('Filter') }}</button>
+    </form>
+</div>
+
+<!-- 1-Click Bulk Dispatch Cards -->
+<div class="row g-3 mb-4">
+    <!-- Absent Alert Blast -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ _('Attendance Alert') }}</span>
+                        <span class="fs-5 fw-bold text-danger">{{ format_num(absent_cards|length) }}</span>
+                    </div>
+                    <h6 class="fw-bold mb-1">{{ _('Absent Students Alert') }}</h6>
+                    <p class="small text-muted mb-3">{{ _('Date') }}: <strong>{{ format_num(today_str) }}</strong> &mdash; {{ _('Send instant SMS alert to all absent students’ guardians.') }}</p>
+                </div>
+                <form method="POST" action="{{ url_for('phase7.send_absent_alerts') }}">
+                    <input type="hidden" name="date" value="{{ today_str }}">
+                    <input type="hidden" name="class_id" value="{{ selected_class_id or '' }}">
+                    <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold" {% if not absent_cards %}disabled{% endif %}>
+                        <i class="fas fa-paper-plane me-1"></i>{{ _('Send Absent SMS Blast') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fee Due Reminder Blast -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ _('Fee Due Reminder') }}</span>
+                        <span class="fs-5 fw-bold text-warning-emphasis">{{ format_num(due_cards|length) }}</span>
+                    </div>
+                    <h6 class="fw-bold mb-1">{{ _('Monthly Fee Due Reminders') }}</h6>
+                    <p class="small text-muted mb-3">{{ _('Notify guardians with unpaid tuition or partial dues along with online payment link.') }}</p>
+                </div>
+                <form method="POST" action="{{ url_for('phase7.send_fee_due_alerts') }}">
+                    <input type="hidden" name="class_id" value="{{ selected_class_id or '' }}">
+                    <button type="submit" class="btn btn-warning text-dark btn-sm w-100 fw-semibold" {% if not due_cards %}disabled{% endif %}>
+                        <i class="fas fa-coins me-1"></i>{{ _('Send Fee Due Reminders') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Exam Result Blast -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">{{ _('Exam Results') }}</span>
+                        <i class="fas fa-award text-success"></i>
+                    </div>
+                    <h6 class="fw-bold mb-2">{{ _('Class-Wide Result Notification') }}</h6>
+                </div>
+                <form method="POST" action="{{ url_for('phase7.send_result_blast') }}" class="d-grid gap-2">
+                    <select name="class_id" class="form-select form-select-sm" required>
+                        <option value="">-- {{ _('Select Class') }} --</option>
+                        {% for c in classes %}
+                        <option value="{{ c.id }}" {{ 'selected' if selected_class_id == c.id else '' }}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="exam_id" class="form-select form-select-sm" required>
+                        <option value="">-- {{ _('Select Exam') }} --</option>
+                        {% for ex in exams %}
+                        <option value="{{ ex.id }}">{{ ex.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                        <i class="fas fa-bullhorn me-1"></i>{{ _('Send Result SMS Blast') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Absent & Due WhatsApp Quick Lists -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-user-times text-danger me-2"></i>{{ _('Absent Today') }} ({{ format_num(absent_cards|length) }})</h6>
+                <small class="text-muted">{{ format_num(today_str) }}</small>
+            </div>
+            <div class="table-responsive" style="max-height: 320px;">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Student') }}</th>
+                            <th>{{ _('Phone') }}</th>
+                            <th class="text-end">{{ _('WhatsApp') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in absent_cards %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ item.student.name_en }}</div>
+                                <small class="text-muted">{{ _('Roll') }} {{ format_num(item.student.roll_number) }}</small>
+                            </td>
+                            <td class="font-monospace">{{ item.phone or '-' }}</td>
+                            <td class="text-end">
+                                {% if item.wa_link %}
+                                <a href="{{ item.wa_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-0 px-2">
+                                    <i class="fab fa-whatsapp me-1"></i>WhatsApp
+                                </a>
+                                {% else %}
+                                <span class="text-muted">{{ _('No Phone') }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-4">{{ _('No absent students found for this date.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-exclamation-circle text-warning me-2"></i>{{ _('Pending Fee Dues') }} ({{ format_num(due_cards|length) }})</h6>
+            </div>
+            <div class="table-responsive" style="max-height: 320px;">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Student') }}</th>
+                            <th class="text-end">{{ _('Due') }}</th>
+                            <th class="text-end">{{ _('WhatsApp') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in due_cards %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ item.student.name_en }}</div>
+                                <small class="text-muted">{{ item.phone or '-' }}</small>
+                            </td>
+                            <td class="text-end fw-bold text-danger">{{ format_currency(item.due) }}</td>
+                            <td class="text-end">
+                                {% if item.wa_link %}
+                                <a href="{{ item.wa_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-0 px-2">
+                                    <i class="fab fa-whatsapp me-1"></i>WhatsApp
+                                </a>
+                                {% else %}
+                                <span class="text-muted">{{ _('No Phone') }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-4">{{ _('No pending fee dues found.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Notification Delivery History & Retry -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="fw-bold mb-0"><i class="fas fa-history text-info me-2"></i>{{ _('Delivery History & Retry Queue') }} ({{ format_num(logs|length) }})</h6>
+        <div class="btn-group btn-group-sm">
+            <a href="{{ url_for('phase7.guardian_alerts', date=today_str, class_id=selected_class_id or '') }}" class="btn {{ 'btn-primary' if not status_filter else 'btn-outline-secondary' }}">{{ _('All') }}</a>
+            <a href="{{ url_for('phase7.guardian_alerts', date=today_str, class_id=selected_class_id or '', status='sent') }}" class="btn {{ 'btn-success' if status_filter == 'sent' else 'btn-outline-secondary' }}">Sent</a>
+            <a href="{{ url_for('phase7.guardian_alerts', date=today_str, class_id=selected_class_id or '', status='logged') }}" class="btn {{ 'btn-info' if status_filter == 'logged' else 'btn-outline-secondary' }}">Logged</a>
+            <a href="{{ url_for('phase7.guardian_alerts', date=today_str, class_id=selected_class_id or '', status='failed') }}" class="btn {{ 'btn-danger' if status_filter == 'failed' else 'btn-outline-secondary' }}">Failed</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Time') }}</th>
+                    <th>{{ _('Recipient') }}</th>
+                    <th>{{ _('Message') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Action') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lg in logs %}
+                <tr>
+                    <td class="text-muted font-monospace text-nowrap">{{ lg.created_at.strftime('%Y-%m-%d %H:%M') if lg.created_at else '-' }}</td>
+                    <td class="fw-semibold font-monospace">{{ lg.recipient }}</td>
+                    <td style="max-width: 420px;">{{ lg.message }}</td>
+                    <td>
+                        <span class="badge {{ 'bg-success' if lg.status == 'sent' else ('bg-danger' if lg.status == 'failed' else ('bg-info text-dark' if lg.status == 'logged' else 'bg-secondary')) }}">
+                            {{ lg.status }}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <form method="POST" action="{{ url_for('phase7.retry_alert', log_id=lg.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">
+                                <i class="fas fa-redo me-1"></i>{{ _('Retry') }}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No notification logs yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

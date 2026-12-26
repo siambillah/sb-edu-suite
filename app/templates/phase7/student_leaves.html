@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Student Leave Applications') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-envelope-open-text text-warning me-2"></i>{{ _('Student Leave Applications') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Review online leave requests submitted from the Parent Portal or submit on a student’s behalf.') }}</p>
+    </div>
+    <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('phase7.student_leaves', status='all') }}" class="btn {{ 'btn-primary' if status_filter == 'all' else 'btn-outline-secondary' }}">{{ _('All') }}</a>
+        <a href="{{ url_for('phase7.student_leaves', status='Pending') }}" class="btn {{ 'btn-warning text-dark' if status_filter == 'Pending' else 'btn-outline-secondary' }}">{{ _('Pending') }}</a>
+        <a href="{{ url_for('phase7.student_leaves', status='Approved') }}" class="btn {{ 'btn-success' if status_filter == 'Approved' else 'btn-outline-secondary' }}">{{ _('Approved') }}</a>
+        <a href="{{ url_for('phase7.student_leaves', status='Rejected') }}" class="btn {{ 'btn-danger' if status_filter == 'Rejected' else 'btn-outline-secondary' }}">{{ _('Rejected') }}</a>
+    </div>
+</div>
+
+<!-- Quick Entry by Staff -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-primary me-2"></i>{{ _('Record Student Leave Request') }}</h6></div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('phase7.apply_student_leave') }}" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">{{ _('Student') }} *</label>
+                <select name="student_id" class="form-select form-select-sm" required>
+                    <option value="">-- {{ _('Select Student') }} --</option>
+                    {% for st in students %}
+                    <option value="{{ st.id }}">{{ st.name_en }} ({{ _('Roll') }} {{ st.roll_number }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">{{ _('Start Date') }}</label>
+                <input type="date" name="start_date" value="{{ today_str }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">{{ _('End Date') }}</label>
+                <input type="date" name="end_date" value="{{ today_str }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">{{ _('Reason') }} *</label>
+                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Fever / Family event..." required>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold"><i class="fas fa-paper-plane me-1"></i>{{ _('Submit') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Leave Requests Table -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Student') }}</th>
+                    <th>{{ _('Dates') }}</th>
+                    <th>{{ _('Reason') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Review Action') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lv in leaves %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ lv.student.name_en if lv.student else ('#' ~ lv.student_id) }}</div>
+                        <small class="text-muted">{{ lv.guardian_phone or '-' }}</small>
+                    </td>
+                    <td class="text-nowrap">
+                        <div class="font-monospace">{{ format_num(lv.start_date) }} &rarr; {{ format_num(lv.end_date) }}</div>
+                        <small class="text-muted">{{ format_num(lv.total_days or 1) }} {{ _('day(s)') }}</small>
+                    </td>
+                    <td style="max-width: 300px;">
+                        <div>{{ lv.reason }}</div>
+                        {% if lv.admin_note %}<small class="text-info">{{ _('Note') }}: {{ lv.admin_note }}</small>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {{ 'bg-success' if lv.status == 'Approved' else ('bg-danger' if lv.status == 'Rejected' else 'bg-warning text-dark') }}">
+                            {{ lv.status }}
+                        </span>
+                        {% if lv.reviewed_by %}<div class="text-muted" style="font-size:0.72rem;">by {{ lv.reviewed_by }}</div>{% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        {% if lv.status == 'Pending' %}
+                        <form method="POST" action="{{ url_for('phase7.review_student_leave', leave_id=lv.id) }}" class="d-inline">
+                            <input type="hidden" name="decision" value="Approved">
+                            <button type="submit" class="btn btn-sm btn-success py-0 px-2"><i class="fas fa-check me-1"></i>{{ _('Approve') }}</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('phase7.review_student_leave', leave_id=lv.id) }}" class="d-inline">
+                            <input type="hidden" name="decision" value="Rejected">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-times me-1"></i>{{ _('Reject') }}</button>
+                        </form>
+                        {% else %}
+                        <span class="text-muted">{{ _('Reviewed') }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No student leave requests found.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

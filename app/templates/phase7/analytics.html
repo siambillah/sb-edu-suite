@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Comparative Academic Analytics') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-chart-bar text-primary me-2"></i>{{ _('Comparative Academic Analytics') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Compare pass rates & average GPA across terms, spot at-risk students (<40% or Failed), and celebrate top improvers.') }}</p>
+    </div>
+    <form method="GET" action="{{ url_for('phase7.academic_analytics') }}" class="d-flex gap-2 align-items-center">
+        <select name="class_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for c in classes %}
+            <option value="{{ c.id }}" {{ 'selected' if selected_class_id == c.id else '' }}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+<!-- Term-over-Term Pass Rate & GPA Comparison -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+        <h6 class="fw-bold mb-0"><i class="fas fa-chart-line text-success me-2"></i>{{ _('Term-by-Term Performance Trends') }}</h6>
+    </div>
+    <div class="card-body">
+        {% if term_trends %}
+        <div class="row g-3">
+            {% for t in term_trends %}
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 border bg-light h-100">
+                    <div class="fw-bold text-dark mb-1">{{ t.exam_name }}</div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>{{ _('Pass Rate') }}</span>
+                        <strong class="{{ 'text-success' if t.pass_rate >= 70 else ('text-warning-emphasis' if t.pass_rate >= 45 else 'text-danger') }}">{{ format_num(t.pass_rate) }}%</strong>
+                    </div>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar {{ 'bg-success' if t.pass_rate >= 70 else ('bg-warning' if t.pass_rate >= 45 else 'bg-danger') }}" style="width: {{ t.pass_rate }}%;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted">
+                        <span>{{ _('Passed') }}: <strong>{{ format_num(t.passed) }}/{{ format_num(t.total) }}</strong></span>
+                        <span>{{ _('Avg GPA') }}: <strong class="text-primary">{{ format_num(t.avg_gpa) }}</strong></span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">{{ _('No exam marks available for the selected class yet.') }}</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Weak Students & Top Improvers -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-exclamation-triangle text-danger me-2"></i>{{ _('Weak / At-Risk Students (<40% or Failed)') }}</h6>
+                <span class="badge bg-danger">{{ format_num(weak_students|length) }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Student') }}</th>
+                            <th>{{ _('Latest Exam') }}</th>
+                            <th class="text-end">{{ _('Score %') }}</th>
+                            <th>{{ _('Status') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for w in weak_students %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ w.student.name_en }}</div>
+                                <small class="text-muted">{{ _('Roll') }} {{ format_num(w.student.roll_number) }}</small>
+                            </td>
+                            <td>{{ w.exam_name }}</td>
+                            <td class="text-end fw-bold text-danger">{{ format_num(w.pct) }}%</td>
+                            <td><span class="badge bg-danger-subtle text-danger">{{ w.status }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">{{ _('No weak / failed students detected in the latest exam!') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-arrow-trend-up text-success me-2"></i>{{ _('Top Improvers Across Terms') }}</h6>
+                <span class="badge bg-success">{{ format_num(top_improvers|length) }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Student') }}</th>
+                            <th>{{ _('Progress') }}</th>
+                            <th class="text-end">{{ _('Gain') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for imp in top_improvers %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ imp.student.name_en }}</div>
+                                <small class="text-muted">{{ _('Roll') }} {{ format_num(imp.student.roll_number) }}</small>
+                            </td>
+                            <td>{{ format_num(imp.from_pct) }}% &rarr; <strong>{{ format_num(imp.to_pct) }}%</strong></td>
+                            <td class="text-end fw-bold text-success">+{{ format_num(imp.delta) }}%</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-4">{{ _('Needs at least 2 exams with marks to calculate improvement.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

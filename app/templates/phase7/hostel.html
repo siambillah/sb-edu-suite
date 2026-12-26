@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Hostel & Boarding') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-bed text-primary me-2"></i>{{ _('Hostel / Boarding & Meal Ledger') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Manage residential rooms & seat capacity, collect monthly boarding fees with auto-vouchers, and track daily bazar/meal costs.') }}</p>
+    </div>
+    <form method="GET" action="{{ url_for('phase7.hostel_dashboard') }}" class="d-flex gap-2 align-items-center">
+        <input type="month" name="month" value="{{ month_filter }}" class="form-control form-control-sm" onchange="this.form.submit()">
+    </form>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="small text-muted">{{ _('Hostel Rooms') }}</div>
+            <div class="fs-4 fw-bold text-primary">{{ format_num(rooms|length) }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="small text-muted">{{ _('Active Boarders') }}</div>
+            <div class="fs-4 fw-bold text-success">{{ format_num(allocations|length) }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="small text-muted">{{ _('Bazar Cost') }} ({{ month_filter }})</div>
+            <div class="fs-4 fw-bold text-danger">{{ format_currency(total_meal_cost) }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="small text-muted">{{ _('Cost Per Meal') }} ({{ format_num(total_meals) }} {{ _('meals') }})</div>
+            <div class="fs-4 fw-bold text-dark">{{ format_currency(cost_per_meal) }}</div>
+        </div></div>
+    </div>
+</div>
+
+<!-- Forms Row: Add Room + Allocate Student -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-door-open text-primary me-2"></i>{{ _('Add Hostel Room') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase7.hostel_add_room') }}" class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Room No') }} *</label>
+                        <input type="text" name="room_no" class="form-control form-control-sm" placeholder="e.g. R-101" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Building / Floor') }}</label>
+                        <input type="text" name="building_name" class="form-control form-control-sm" placeholder="Main Boarding">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Capacity') }}</label>
+                        <input type="number" name="capacity" min="1" value="6" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Monthly Fee') }}</label>
+                        <input type="number" name="monthly_fee" min="0" value="3500" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Warden') }}</label>
+                        <input type="text" name="warden_name" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold"><i class="fas fa-plus me-1"></i>{{ _('Add Room') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-user-check text-success me-2"></i>{{ _('Allocate Seat to Student') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase7.hostel_allocate') }}" class="row g-2">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">{{ _('Student') }} *</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            <option value="">-- {{ _('Select Student') }} --</option>
+                            {% for st in students %}
+                            <option value="{{ st.id }}">{{ st.name_en }} ({{ _('Roll') }} {{ st.roll_number }}){% if st.id in allocated_sids %} [Allocated]{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Room') }} *</label>
+                        <select name="room_id" class="form-select form-select-sm" required>
+                            <option value="">-- {{ _('Select Room') }} --</option>
+                            {% for r in rooms %}
+                            {% set used = occ_by_room.get(r.id, 0) %}
+                            <option value="{{ r.id }}">{{ r.room_no }} ({{ used }}/{{ r.capacity }} seats &bull; {{ format_currency(r.monthly_fee or 0) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">{{ _('Seat No') }}</label>
+                        <input type="text" name="seat_no" class="form-control form-control-sm" placeholder="S-1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Join Date') }}</label>
+                        <input type="date" name="join_date" value="{{ today_str }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Custom Monthly Fee') }}</label>
+                        <input type="number" name="monthly_fee" min="0" class="form-control form-control-sm" placeholder="{{ _('Room default') }}">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold"><i class="fas fa-check me-1"></i>{{ _('Allocate Seat') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Active Boarders & Fee Collection -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="fas fa-users text-success me-2"></i>{{ _('Active Boarders & Boarding Fee Collection') }} ({{ format_num(allocations|length) }})</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Student') }}</th>
+                    <th>{{ _('Room / Seat') }}</th>
+                    <th>{{ _('Joined') }}</th>
+                    <th class="text-end">{{ _('Monthly Fee') }}</th>
+                    <th class="text-end">{{ _('Collect Fee / Vacate') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in allocations %}
+                <tr>
+                    <td class="fw-semibold">{{ a.student.name_en if a.student else ('#' ~ a.student_id) }}</td>
+                    <td><span class="badge bg-primary-subtle text-primary">{{ a.room.room_no if a.room else '-' }}</span> {% if a.seat_no %}({{ a.seat_no }}){% endif %}</td>
+                    <td>{{ format_num(a.join_date or '-') }}</td>
+                    <td class="text-end fw-bold">{{ format_currency(a.monthly_fee or 0) }}</td>
+                    <td class="text-end text-nowrap">
+                        <form method="POST" action="{{ url_for('phase7.hostel_collect_fee', alloc_id=a.id) }}" class="d-inline-flex gap-1 align-items-center">
+                            <input type="text" name="month_name" value="{{ month_filter }}" class="form-control form-control-sm" style="width: 90px;">
+                            <input type="number" name="amount" value="{{ a.monthly_fee or 0 }}" class="form-control form-control-sm" style="width: 85px;">
+                            <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-coins me-1"></i>{{ _('Collect') }}</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('phase7.hostel_vacate', alloc_id=a.id) }}" class="d-inline ms-1" onsubmit="return confirm('Vacate seat?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">{{ _('Vacate') }}</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No active hostel boarders allocated yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Daily Meal & Bazar Ledger -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="fas fa-utensils text-warning me-2"></i>{{ _('Daily Meal & Bazar Expense Ledger') }} ({{ month_filter }})</h6>
+    </div>
+    <div class="card-body border-bottom bg-light">
+        <form method="POST" action="{{ url_for('phase7.hostel_add_meal') }}" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">{{ _('Date') }}</label>
+                <input type="date" name="date" value="{{ today_str }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">{{ _('Bazar / Item Description') }} *</label>
+                <input type="text" name="item_description" class="form-control form-control-sm" placeholder="Rice, Fish, Vegetables..." required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">{{ _('Meal Count') }}</label>
+                <input type="number" name="meal_count" min="0" value="30" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">{{ _('Amount (BDT)') }} *</label>
+                <input type="number" name="amount" min="1" step="0.5" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-warning text-dark btn-sm w-100 fw-semibold"><i class="fas fa-plus me-1"></i>{{ _('Add Bazar') }}</button>
+            </div>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Date') }}</th>
+                    <th>{{ _('Description') }}</th>
+                    <th class="text-end">{{ _('Meals') }}</th>
+                    <th class="text-end">{{ _('Amount') }}</th>
+                    <th>{{ _('Recorded By') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in meals %}
+                <tr>
+                    <td class="font-monospace">{{ format_num(m.date) }}</td>
+                    <td class="fw-semibold">{{ m.item_description }}</td>
+                    <td class="text-end">{{ format_num(m.meal_count or 0) }}</td>
+                    <td class="text-end fw-bold text-danger">{{ format_currency(m.amount or 0) }}</td>
+                    <td class="text-muted">{{ m.recorded_by or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No meal expenses recorded for this month.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

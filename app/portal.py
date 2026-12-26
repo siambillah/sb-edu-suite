@@ -13,6 +13,7 @@ from app.models import (
     ClassLevel, Section, Subject, Exam, Student, TeacherSubject,
     StaffProfile, StaffAttendance, StaffLeave, FeePayment,
     WebsiteNotice, ClassRoutine, ExamRoutine, Homework,
+    HifzProgress, StudentLeaveRequest,
     get_student_attendance_summary, calculate_student_due_summary, log_activity
 )
 from app.paths import get_uploads_dir
@@ -323,6 +324,8 @@ def parent_dashboard():
     exam_routines = []
     homeworks = []
     latest_result = None
+    hifz_entries = []
+    student_leaves = []
 
     if student:
         attendance_summary = get_student_attendance_summary(student.id, session_year=student.session_year)
@@ -378,6 +381,18 @@ def parent_dashboard():
             except Exception:
                 latest_result = None
 
+        hifz_entries = scope_model_query(
+            HifzProgress.query.filter(HifzProgress.student_id == student.id),
+            HifzProgress,
+            include_branch=False,
+        ).order_by(HifzProgress.date.desc(), HifzProgress.id.desc()).limit(10).all()
+
+        student_leaves = scope_model_query(
+            StudentLeaveRequest.query.filter(StudentLeaveRequest.student_id == student.id),
+            StudentLeaveRequest,
+            include_branch=False,
+        ).order_by(StudentLeaveRequest.id.desc()).limit(10).all()
+
     notices = scope_model_query(
         WebsiteNotice.query.filter(WebsiteNotice.is_published == True),  # noqa: E712
         WebsiteNotice,
@@ -402,6 +417,9 @@ def parent_dashboard():
         exam_routines=exam_routines,
         homeworks=homeworks,
         latest_result=latest_result,
+        hifz_entries=hifz_entries,
+        student_leaves=student_leaves,
+        today_str=datetime.now().strftime('%Y-%m-%d'),
         notices=notices,
         pay_url=pay_url,
         safe_url=_safe_url,

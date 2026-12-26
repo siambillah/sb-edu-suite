@@ -96,7 +96,7 @@ def enforce_license_and_setup_guard():
         return None
     allowed_eps = {
         'main.login', 'main.logout', 'main.setup_admin', 'main.public_home',
-        'main.forgot_password', 'main.reset_password',
+        'main.forgot_password', 'main.reset_password', 'phase7.verify_2fa', 'phase7.apply_student_leave',
         'main.verify_marksheet', 'main.qr_code_svg',
         'main.set_lang', 'main.pwa_manifest', 'main.pwa_icon', 'main.pwa_sw',
         'operations.license_page', 'operations.setup_wizard',
@@ -913,6 +913,12 @@ def login():
                 log_activity("USER_LOGIN_BLOCKED_SUSPENDED", "User", user.id, f"Suspended user {user.username} attempted login")
                 flash('🚫 আপনার অ্যাকাউন্টটি সাময়িকভাবে স্থগিত (Suspended) করা হয়েছে। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।', 'danger')
                 return render_template('login.html')
+            if getattr(user, 'totp_enabled', False) and getattr(user, 'totp_secret', None):
+                session['_pending_2fa_uid'] = user.id
+                flash('🔐 অনুগ্রহ করে আপনার Authenticator অ্যাপ থেকে ৬ ডিজিটের 2FA কোড দিন।', 'info')
+                return redirect(url_for('phase7.verify_2fa'))
+            import secrets as _secrets
+            from app.models import UserSession
             from app.services.password_service import compute_password_fingerprint
             session.permanent = True
             login_user(user)
@@ -920,6 +926,19 @@ def login():
             session['_auth_tenant_slug'] = (
                 g.current_tenant.slug if getattr(g, 'current_tenant', None) else 'default'
             )
+            sess_tok = _secrets.token_hex(24)
+            session['_sess_tok'] = sess_tok
+            try:
+                db.session.add(UserSession(
+                    tenant_id=getattr(g, 'current_tenant_id', None),
+                    user_id=user.id,
+                    session_token=sess_tok,
+                    ip_address=(request.remote_addr or '')[:60],
+                    user_agent=(request.headers.get('User-Agent') or '')[:220],
+                ))
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
             if getattr(user, 'preferred_lang', None) in ('en', 'bn'):
                 session['lang'] = user.preferred_lang
             log_activity("USER_LOGIN", "User", user.id, f"{user.username} ({user.role}) logged in")
@@ -938,9 +957,21 @@ def login():
 @login_required
 def logout():
     log_activity("USER_LOGOUT", "User", current_user.id, f"{current_user.username} logged out")
+    sess_tok = session.pop('_sess_tok', None)
+    if sess_tok:
+        try:
+            from app.models import UserSession
+            u_sess = UserSession.query.filter_by(session_token=sess_tok).first()
+            if u_sess and u_sess.revoked_at is None:
+                u_sess.revoked_at = datetime.utcnow()
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
     logout_user()
     session.pop('_auth_tenant_slug', None)
     session.pop('_pw_fp', None)
+    session.pop('_impersonator', None)
+    session.pop('preview_tenant_slug', None)
     flash('You have been logged out.', 'info')
     return redirect(url_for('main.login'))
 

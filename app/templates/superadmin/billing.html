@@ -161,6 +161,12 @@
                             <span class="badge bg-secondary">{{ _('Cancelled') }}</span>
                         {% else %}
                             <span class="badge bg-warning text-dark">{{ _('Unpaid') }}</span>
+                            {% if inv.submitted_trx_id %}
+                            <div class="small text-info fw-semibold mt-1">
+                                <i class="fas fa-paper-plane me-1"></i>{{ inv.submitted_method }}: <code>{{ inv.submitted_trx_id }}</code>
+                                {% if inv.submitted_sender_phone %}<span class="text-muted">({{ inv.submitted_sender_phone }})</span>{% endif %}
+                            </div>
+                            {% endif %}
                         {% endif %}
                     </td>
                     <td class="text-end">

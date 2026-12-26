@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Exam Hall Roster') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-clipboard-list text-info me-2"></i>{{ _('Exam Hall Invigilator Duty Roster') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Assign teachers to exam rooms and print official duty rosters & candidate attendance signature sheets.') }}</p>
+    </div>
+    <form method="GET" action="{{ url_for('phase7.exam_hall_roster') }}" class="d-flex gap-2 align-items-center">
+        <select name="exam_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">{{ _('All Exams') }}</option>
+            {% for ex in exams %}
+            <option value="{{ ex.id }}" {{ 'selected' if exam_filter == ex.id else '' }}>{{ ex.name }}</option>
+            {% endfor %}
+        </select>
+        <a href="{{ url_for('phase7.print_hall_roster', exam_id=exam_filter or '') }}" target="_blank" class="btn btn-sm btn-primary text-nowrap">
+            <i class="fas fa-print me-1"></i>{{ _('Print Duty Roster') }}
+        </a>
+    </form>
+</div>
+
+<!-- Add Duty Form -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>{{ _('Assign Exam Hall Invigilator') }}</h6></div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('phase7.exam_hall_roster') }}" class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Exam') }} *</label>
+                <select name="exam_id" class="form-select form-select-sm" required>
+                    <option value="">-- {{ _('Select Exam') }} --</option>
+                    {% for ex in exams %}
+                    <option value="{{ ex.id }}" {{ 'selected' if exam_filter == ex.id else '' }}>{{ ex.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Class (optional)') }}</label>
+                <select name="class_id" class="form-select form-select-sm">
+                    <option value="">-- {{ _('Any') }} --</option>
+                    {% for c in classes %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Exam Date') }} *</label>
+                <input type="date" name="exam_date" value="{{ today_str }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Time Slot') }}</label>
+                <input type="text" name="time_slot" value="10:00 AM - 01:00 PM" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Room No') }} *</label>
+                <input type="text" name="room_no" class="form-control form-control-sm" placeholder="Room 102" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Roll Range') }}</label>
+                <input type="text" name="roll_range" class="form-control form-control-sm" placeholder="1 - 40">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Select Teacher') }}</label>
+                <select name="invigilator_user_id" class="form-select form-select-sm">
+                    <option value="">-- {{ _('Or type name') }} --</option>
+                    {% for t in teachers %}
+                    <option value="{{ t.id }}">{{ t.name }} ({{ t.role }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Invigilator Name') }}</label>
+                <input type="text" name="invigilator_name" class="form-control form-control-sm" placeholder="{{ _('Auto from teacher or custom') }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Remarks') }}</label>
+                <input type="text" name="remarks" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold"><i class="fas fa-plus me-1"></i>{{ _('Assign') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Print Candidate Signature Sheet Shortcut -->
+<div class="card border-0 shadow-sm mb-4 bg-light">
+    <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="small fw-semibold"><i class="fas fa-signature text-primary me-1"></i>{{ _('Print Exam Hall Candidate Signature Sheet by Class') }}</div>
+        <form method="GET" action="{{ url_for('phase7.print_hall_roster') }}" target="_blank" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="exam_id" value="{{ exam_filter or '' }}">
+            <select name="class_id" class="form-select form-select-sm" required>
+                <option value="">-- {{ _('Select Class') }} --</option>
+                {% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="fas fa-print me-1"></i>{{ _('Signature Sheet') }}</button>
+        </form>
+    </div>
+</div>
+
+<!-- Duties Table -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Date & Slot') }}</th>
+                    <th>{{ _('Exam') }}</th>
+                    <th>{{ _('Room / Rolls') }}</th>
+                    <th>{{ _('Invigilator') }}</th>
+                    <th>{{ _('Remarks') }}</th>
+                    <th class="text-end">{{ _('Action') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in duties %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold font-monospace">{{ format_num(d.exam_date) }}</div>
+                        <small class="text-muted">{{ d.time_slot or '-' }}</small>
+                    </td>
+                    <td>{{ d.exam.name if d.exam else '-' }}</td>
+                    <td>
+                        <span class="badge bg-info-subtle text-primary">{{ d.room_no }}</span>
+                        {% if d.roll_range %}<small class="text-muted ms-1">({{ _('Roll') }} {{ d.roll_range }})</small>{% endif %}
+                    </td>
+                    <td class="fw-bold">{{ d.invigilator_name }}</td>
+                    <td class="text-muted">{{ d.remarks or '-' }}</td>
+                    <td class="text-end">
+                        <form method="POST" action="{{ url_for('phase7.delete_hall_duty', duty_id=d.id) }}" class="d-inline" onsubmit="return confirm('Delete duty?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">{{ _('No exam hall duties assigned yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

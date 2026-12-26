@@ -7,7 +7,15 @@
         <h1 class="h3 fw-bold text-dark mb-0"><i class="fas fa-history me-2 text-info"></i>{{ _('Activity & Audit Logs') }}</h1>
         <small class="text-muted">{{ _('Record of all important admin and teacher changes (latest 300)') }}</small>
     </div>
-    <span class="badge bg-dark fs-6">{{ format_num(logs|length) }} {{ _('Records') }}</span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="{{ url_for('phase7.export_audit_logs', format='xlsx', action=action_filter, username=user_filter) }}" class="btn btn-sm btn-success fw-semibold">
+            <i class="fas fa-file-excel me-1"></i>{{ _('Export .xlsx') }}
+        </a>
+        <a href="{{ url_for('phase7.export_audit_logs', format='csv', action=action_filter, username=user_filter) }}" class="btn btn-sm btn-outline-secondary fw-semibold">
+            <i class="fas fa-file-csv me-1"></i>{{ _('Export .csv') }}
+        </a>
+        <span class="badge bg-dark fs-6">{{ format_num(logs|length) }} {{ _('Records') }}</span>
+    </div>
 </div>
 
 <!-- Filter Form -->

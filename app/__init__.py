@@ -131,6 +131,12 @@ def ensure_database_schema_for_engine(engine):
             ("module_rates", "TEXT"),
             ("storage_quota_mb", "FLOAT DEFAULT 500.0"),
         ],
+        "tenant_invoice": [
+            ("submitted_method", "VARCHAR(40)"),
+            ("submitted_sender_phone", "VARCHAR(30)"),
+            ("submitted_trx_id", "VARCHAR(100)"),
+            ("payment_submitted_at", "DATETIME"),
+        ],
         "platform_setting": [
             ("storage_warn_pct", "INTEGER DEFAULT 80"),
             ("backup_alert_days", "INTEGER DEFAULT 7"),
@@ -257,6 +263,8 @@ def ensure_database_schema_for_engine(engine):
             ("is_active", bool_true),
             ("must_change_password", bool_false),
             ("permission_overrides", "TEXT"),
+            ("totp_secret", "VARCHAR(64)"),
+            ("totp_enabled", bool_false),
         ],
         "teacher_subject": [
             ("tenant_id", "INTEGER"),
@@ -693,6 +701,7 @@ def create_app():
         ('app.superadmin', 'superadmin_bp'),
         ('app.saas', 'saas_bp'),
         ('app.questions', 'questions_bp'),
+        ('app.phase7', 'phase7_bp'),
     ):
         try:
             mod = __import__(mod_path, fromlist=[bp_attr])
@@ -734,4 +743,14 @@ def load_user(user_id):
         if sess_fp != expected_fp:
             flask_session.pop('_pw_fp', None)
             return None
+    sess_tok = flask_session.get('_sess_tok')
+    if sess_tok:
+        try:
+            from app.models import UserSession
+            u_sess = UserSession.query.filter_by(session_token=sess_tok, user_id=user.id).first()
+            if u_sess is not None and u_sess.revoked_at is not None:
+                flask_session.pop('_sess_tok', None)
+                return None
+        except Exception:
+            pass
     return user

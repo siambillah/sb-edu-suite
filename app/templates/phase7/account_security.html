@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Account Security & 2FA') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-shield-alt text-primary me-2"></i>{{ _('Account Security, Offline 2FA & Active Sessions') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Protect your account with 100% offline RFC 6238 Authenticator App (TOTP) 2FA and revoke active device sessions.') }}</p>
+    </div>
+    <a href="{{ url_for('main.account_password') }}" class="btn btn-outline-primary btn-sm">
+        <i class="fas fa-key me-1"></i>{{ _('Change Password') }}
+    </a>
+</div>
+
+<div class="row g-4">
+    <!-- Offline TOTP 2FA Card -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-mobile-alt text-success me-2"></i>{{ _('Two-Factor Authentication (TOTP)') }}</h6>
+                {% if current_user.totp_enabled %}
+                    <span class="badge bg-success">{{ _('Enabled') }}</span>
+                {% else %}
+                    <span class="badge bg-secondary">{{ _('Disabled') }}</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if current_user.totp_enabled %}
+                    <div class="alert alert-success small mb-3">
+                        <i class="fas fa-check-circle me-1"></i>{{ _('Offline 2FA is active on your account. Every login requires a 6-digit code from Google Authenticator / Authy / Bitwarden.') }}
+                    </div>
+                    <form method="POST" action="{{ url_for('phase7.disable_2fa') }}">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">{{ _('Confirm Current Password to Disable 2FA') }}</label>
+                            <input type="password" name="current_password" class="form-control form-control-sm" required>
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100 fw-semibold">
+                            <i class="fas fa-unlock me-1"></i>{{ _('Disable 2FA') }}
+                        </button>
+                    </form>
+                {% else %}
+                    <p class="small text-muted mb-3">{{ _('Scan this offline QR code with Google Authenticator, Authy, or any TOTP app, then enter the 6-digit code below to activate.') }}</p>
+                    {% if qr_svg %}
+                    <div class="text-center p-3 bg-light rounded-3 border mb-3">
+                        <div style="display:inline-block; max-width: 180px;">{{ qr_svg|safe }}</div>
+                        <div class="mt-2 small text-muted">{{ _('Manual Setup Key') }}:</div>
+                        <code class="fw-bold user-select-all">{{ pending_secret }}</code>
+                    </div>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('phase7.enable_2fa') }}">
+                        <input type="hidden" name="totp_secret" value="{{ pending_secret or '' }}">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">{{ _('6-Digit Authenticator Code') }} *</label>
+                            <input type="text" name="totp_code" class="form-control form-control-sm text-center font-monospace fs-5" maxlength="8" placeholder="123456" autocomplete="one-time-code" required>
+                        </div>
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
+                            <i class="fas fa-shield-alt me-1"></i>{{ _('Verify & Enable 2FA') }}
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Sessions Manager -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="fw-bold mb-0"><i class="fas fa-laptop text-info me-2"></i>{{ _('Active & Recent Login Sessions') }}</h6>
+                <form method="POST" action="{{ url_for('phase7.revoke_other_sessions') }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-sign-out-alt me-1"></i>{{ _('Logout Other Devices') }}
+                    </button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Device / Browser') }}</th>
+                            <th>{{ _('IP') }}</th>
+                            <th>{{ _('Last Seen') }}</th>
+                            <th>{{ _('Status') }}</th>
+                            <th class="text-end">{{ _('Action') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in sessions_list %}
+                        {% set is_cur = (current_sess_tok and s.session_token == current_sess_tok) %}
+                        <tr>
+                            <td style="max-width: 220px;" class="text-truncate" title="{{ s.user_agent or '' }}">
+                                {{ s.user_agent or 'Unknown Device' }}
+                                {% if is_cur %}<span class="badge bg-primary ms-1">{{ _('This Device') }}</span>{% endif %}
+                            </td>
+                            <td class="font-monospace">{{ s.ip_address or '-' }}</td>
+                            <td class="text-muted text-nowrap">{{ s.last_seen_at.strftime('%Y-%m-%d %H:%M') if s.last_seen_at else '-' }}</td>
+                            <td>
+                                {% if s.revoked_at %}
+                                    <span class="badge bg-secondary">{{ _('Revoked') }}</span>
+                                {% else %}
+                                    <span class="badge bg-success">{{ _('Active') }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if not s.revoked_at %}
+                                <form method="POST" action="{{ url_for('phase7.revoke_user_session', sess_id=s.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">{{ _('Revoke') }}</button>
+                                </form>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No recorded login sessions yet.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

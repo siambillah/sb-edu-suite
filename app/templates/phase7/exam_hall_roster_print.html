@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ _('Exam Hall Duty Roster & Candidate Signature Sheet') }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <style>
+        body { background: #fff; font-size: 13px; }
+        .sheet-wrap { max-width: 900px; margin: 20px auto; padding: 20px; border: 1px solid #cbd5e1; }
+        @media print { .no-print { display: none !important; } .sheet-wrap { border: none; margin: 0; max-width: 100%; } .page-break { page-break-before: always; } }
+    </style>
+</head>
+<body>
+<div class="container py-2 no-print text-end" style="max-width: 900px;">
+    <button onclick="window.print()" class="btn btn-primary btn-sm fw-bold">Print Sheet</button>
+    <a href="{{ url_for('phase7.exam_hall_roster') }}" class="btn btn-outline-secondary btn-sm">Back</a>
+</div>
+
+<div class="sheet-wrap">
+    <div class="text-center border-bottom pb-2 mb-3">
+        <h4 class="fw-bold mb-1">{{ display_school_name or (system_settings.school_name if system_settings else 'SB EduSuite') }}</h4>
+        <div class="fw-semibold">
+            {{ _('Exam Hall Invigilator Duty Roster') }}
+            {% if exam %} &mdash; {{ exam.name }}{% endif %}
+        </div>
+    </div>
+
+    {% if duties %}
+    <table class="table table-bordered table-sm align-middle mb-4">
+        <thead class="table-light">
+            <tr>
+                <th>{{ _('Date') }}</th>
+                <th>{{ _('Time Slot') }}</th>
+                <th>{{ _('Room No') }}</th>
+                <th>{{ _('Roll Range') }}</th>
+                <th>{{ _('Invigilator Name') }}</th>
+                <th style="width: 150px;">{{ _('Signature') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in duties %}
+            <tr>
+                <td>{{ d.exam_date }}</td>
+                <td>{{ d.time_slot or '-' }}</td>
+                <td class="fw-bold">{{ d.room_no }}</td>
+                <td>{{ d.roll_range or '-' }}</td>
+                <td class="fw-semibold">{{ d.invigilator_name }}</td>
+                <td></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if students %}
+    <div class="{{ 'page-break' if duties else '' }}">
+        <h5 class="fw-bold text-center mb-3">{{ _('Candidate Attendance & Answer Script Signature Sheet') }}</h5>
+        <table class="table table-bordered table-sm align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 70px;">{{ _('Roll') }}</th>
+                    <th>{{ _('Student ID') }}</th>
+                    <th>{{ _('Candidate Name') }}</th>
+                    <th style="width: 140px;">{{ _('Script Sl. No') }}</th>
+                    <th style="width: 160px;">{{ _('Candidate Signature') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in students %}
+                <tr>
+                    <td class="fw-bold">{{ st.roll_number }}</td>
+                    <td>{{ st.student_uid or '-' }}</td>
+                    <td>{{ st.name_en }}</td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if not duties and not students %}
+    <p class="text-center text-muted py-4">{{ _('No hall duty or student records matched this filter.') }}</p>
+    {% endif %}
+</div>
+</body>
+</html>

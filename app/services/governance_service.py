@@ -359,6 +359,7 @@ def enforce_maintenance_and_security_guards():
         'main.pwa_icon',
         'main.pwa_sw',
         'superadmin.exit_impersonation',
+        'phase7.verify_2fa',
     }
     if not (ep in maint_allowed_eps or ep.startswith('superadmin.') or is_superadmin_user(current_user) or is_impersonating):
         try:

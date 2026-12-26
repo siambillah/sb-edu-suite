@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ _('2FA Verification') }} - {{ display_school_name or 'SB EduSuite' }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <style>
+        body {
+            background-color: var(--sb-bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .verify-card { max-width: 400px; width: 100%; border-radius: 18px; border: 1px solid var(--sb-border) !important; box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06); }
+    </style>
+</head>
+<body>
+<div class="card verify-card p-4 bg-white">
+    <div class="text-center mb-4">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary mb-2" style="width: 56px; height: 56px;">
+            <i class="fas fa-shield-alt fa-lg"></i>
+        </div>
+        <h5 class="fw-bold mb-1">{{ _('Two-Factor Verification') }}</h5>
+        <p class="small text-muted mb-0">{{ _('Enter the 6-digit code from your Authenticator app for') }} <strong>{{ username }}</strong></p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} py-2 text-center small">{{ t_flash(message) }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('phase7.verify_2fa') }}">
+        <div class="mb-3">
+            <label class="form-label small fw-semibold text-secondary">{{ _('6-Digit TOTP Code') }}</label>
+            <input type="text" name="totp_code" class="form-control form-control-lg text-center font-monospace fw-bold" maxlength="8" placeholder="000000" autofocus autocomplete="one-time-code" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold py-2">
+            <i class="fas fa-check-circle me-1"></i>{{ _('Verify & Sign In') }}
+        </button>
+    </form>
+
+    <div class="text-center mt-3 pt-3 border-top">
+        <a href="{{ url_for('main.login') }}" class="small text-muted text-decoration-none">
+            <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Login') }}
+        </a>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Monthly Hifz Report Card') }} - {{ student.name_en }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <style>
+        body { background: #fff; color: #111827; font-size: 13px; }
+        .report-box { max-width: 820px; margin: 20px auto; border: 2px solid #0f766e; border-radius: 10px; padding: 24px; }
+        @media print { .no-print { display: none !important; } .report-box { border: 1.5px solid #0f766e; margin: 0; max-width: 100%; } }
+    </style>
+</head>
+<body>
+<div class="container py-3 no-print text-end" style="max-width: 820px;">
+    <button onclick="window.print()" class="btn btn-success btn-sm fw-bold">Print Hifz Report</button>
+    <a href="{{ url_for('phase7.hifz_tracker', student_id=student.id, month=month_filter) }}" class="btn btn-outline-secondary btn-sm">Back</a>
+</div>
+
+<div class="report-box">
+    <div class="text-center border-bottom pb-3 mb-3">
+        <h4 class="fw-bold text-success mb-1">{{ display_school_name or (system_settings.school_name if system_settings else 'SB EduSuite') }}</h4>
+        <div class="fw-semibold">{{ _('Monthly Hifz / Nazera Progress Report Card') }} &mdash; {{ month_filter }}</div>
+    </div>
+
+    <div class="row g-2 mb-3 small">
+        <div class="col-sm-6"><strong>{{ _('Student') }}:</strong> {{ student.name_en }}{% if student.name_bn %} ({{ student.name_bn }}){% endif %}</div>
+        <div class="col-sm-3"><strong>{{ _('Class') }}:</strong> {{ student.class_info.name if student.class_info else '-' }}</div>
+        <div class="col-sm-3"><strong>{{ _('Roll') }}:</strong> {{ format_num(student.roll_number) }}</div>
+        <div class="col-sm-6"><strong>{{ _('Total Days Logged') }}:</strong> {{ format_num(entries|length) }}</div>
+        <div class="col-sm-6"><strong>{{ _('Total Sabaq Pages') }}:</strong> {{ format_num(total_pages) }}</div>
+    </div>
+
+    <table class="table table-bordered table-sm align-middle mb-4">
+        <thead class="table-light">
+            <tr>
+                <th>{{ _('Date') }}</th>
+                <th>{{ _('Sabaq (সবক)') }}</th>
+                <th>{{ _('Pages') }}</th>
+                <th>{{ _('Sabqi (সাতসবক)') }}</th>
+                <th>{{ _('Manzil (আমুখতা)') }}</th>
+                <th>{{ _('Quality') }}</th>
+                <th>{{ _('Remarks') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in entries %}
+            <tr>
+                <td>{{ e.date }}</td>
+                <td>{{ e.sabaq_para or '-' }}{% if e.sabaq_surah %} ({{ e.sabaq_surah }}){% endif %}</td>
+                <td>{{ e.sabaq_pages or 0 }}</td>
+                <td>{{ e.sabqi_para or '-' }}</td>
+                <td>{{ e.manzil_para or '-' }}</td>
+                <td>{{ e.quality_rating or 'Good' }}</td>
+                <td>{{ e.remarks or '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-3">{{ _('No entries recorded in this month.') }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="row mt-5 pt-3 text-center small">
+        <div class="col-4"><div class="border-top pt-1">{{ _('Hifz Ustad / Teacher') }}</div></div>
+        <div class="col-4"><div class="border-top pt-1">{{ _('Guardian Signature') }}</div></div>
+        <div class="col-4"><div class="border-top pt-1">{{ _('Muhtamim / Principal') }}</div></div>
+    </div>
+</div>
+</body>
+</html>

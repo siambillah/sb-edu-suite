@@ -132,6 +132,10 @@ class TenantInvoice(db.Model):
     paid_at = db.Column(db.DateTime, nullable=True)
     payment_method = db.Column(db.String(40), nullable=True)
     payment_ref = db.Column(db.String(100), nullable=True)
+    submitted_method = db.Column(db.String(40), nullable=True)
+    submitted_sender_phone = db.Column(db.String(30), nullable=True)
+    submitted_trx_id = db.Column(db.String(100), nullable=True)
+    payment_submitted_at = db.Column(db.DateTime, nullable=True)
     notes = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -438,13 +442,32 @@ class User(UserMixin, db.Model):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     must_change_password = db.Column(db.Boolean, default=False, nullable=False)
     permission_overrides = db.Column(db.Text, nullable=True)  # JSON: {"grant": [...], "revoke": [...]}
+    totp_secret = db.Column(db.String(64), nullable=True)
+    totp_enabled = db.Column(db.Boolean, default=False, nullable=False)
 
     assigned_subjects = db.relationship('TeacherSubject', backref='teacher', lazy=True, cascade="all, delete")
 
     def __init__(self, **kwargs):
         kwargs.setdefault('is_active', True)
         kwargs.setdefault('must_change_password', False)
+        kwargs.setdefault('totp_enabled', False)
         super().__init__(**kwargs)
+
+
+# ৯.১ Active User Sessions (Phase 7.5 Security Session Manager)
+class UserSession(db.Model):
+    __tablename__ = 'user_session'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    session_token = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    ip_address = db.Column(db.String(60), nullable=True)
+    user_agent = db.Column(db.String(220), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_seen_at = db.Column(db.DateTime, default=datetime.utcnow)
+    revoked_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
 
 
 # ১০. Teacher Subject Assignment Table (শিক্ষকদের বিষয়ভিত্তিক পারমিশন)
@@ -1211,6 +1234,134 @@ class ClassFeeStructure(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     class_level = db.relationship('ClassLevel', backref='fee_structures')
+
+
+# ==========================================
+# ২৪. Phase 7: Hifz/Nazera, Hostel/Boarding, Question Bank, Exam Hall Roster & Student Leave
+# ==========================================
+class HifzProgress(db.Model):
+    __tablename__ = 'hifz_progress'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False, index=True)
+    date = db.Column(db.String(15), nullable=False, index=True)   # YYYY-MM-DD
+    sabaq_para = db.Column(db.String(40), nullable=True)
+    sabaq_surah = db.Column(db.String(100), nullable=True)
+    sabaq_pages = db.Column(db.Float, default=0.0)
+    sabqi_para = db.Column(db.String(60), nullable=True)
+    manzil_para = db.Column(db.String(60), nullable=True)
+    quality_rating = db.Column(db.String(30), default='Good')    # Excellent | Good | Needs Practice
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    remarks = db.Column(db.String(250), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
+    teacher = db.relationship('User', foreign_keys=[teacher_id])
+
+
+class HostelRoom(db.Model):
+    __tablename__ = 'hostel_room'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    room_no = db.Column(db.String(40), nullable=False)
+    building_name = db.Column(db.String(100), nullable=True)
+    capacity = db.Column(db.Integer, default=4)
+    monthly_fee = db.Column(db.Float, default=0.0)
+    warden_name = db.Column(db.String(100), nullable=True)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class HostelAllocation(db.Model):
+    __tablename__ = 'hostel_allocation'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False, index=True)
+    room_id = db.Column(db.Integer, db.ForeignKey('hostel_room.id'), nullable=False, index=True)
+    seat_no = db.Column(db.String(20), nullable=True)
+    join_date = db.Column(db.String(15), nullable=True)
+    monthly_fee = db.Column(db.Float, default=0.0)
+    status = db.Column(db.String(20), default='Active', index=True)  # Active | Vacated
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
+    room = db.relationship('HostelRoom', foreign_keys=[room_id], backref=db.backref('allocations', lazy=True))
+
+
+class HostelMealExpense(db.Model):
+    __tablename__ = 'hostel_meal_expense'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    date = db.Column(db.String(15), nullable=False, index=True)
+    item_description = db.Column(db.String(200), nullable=False)
+    meal_count = db.Column(db.Integer, default=0)
+    amount = db.Column(db.Float, default=0.0)
+    recorded_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class QuestionBankItem(db.Model):
+    __tablename__ = 'question_bank_item'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    class_name = db.Column(db.String(80), nullable=True, index=True)
+    subject_name = db.Column(db.String(100), nullable=False, index=True)
+    chapter = db.Column(db.String(120), nullable=True)
+    q_type = db.Column(db.String(25), default='mcq', index=True)    # mcq | short | cq | essay | arabic
+    language_mode = db.Column(db.String(15), default='bn')          # bn | ar | en
+    question_text = db.Column(db.Text, nullable=False)
+    options_json = db.Column(db.Text, nullable=True)                # JSON list for MCQ
+    sub_questions_json = db.Column(db.Text, nullable=True)          # JSON list for CQ
+    answer_key = db.Column(db.String(250), nullable=True)
+    marks = db.Column(db.Float, default=1.0)
+    created_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ExamHallDuty(db.Model):
+    __tablename__ = 'exam_hall_duty'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    exam_id = db.Column(db.Integer, db.ForeignKey('exam.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('class_level.id'), nullable=True)
+    exam_date = db.Column(db.String(20), nullable=False)
+    time_slot = db.Column(db.String(60), nullable=True)
+    room_no = db.Column(db.String(40), nullable=False)
+    roll_range = db.Column(db.String(60), nullable=True)
+    invigilator_name = db.Column(db.String(120), nullable=False)
+    invigilator_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    remarks = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    exam = db.relationship('Exam', foreign_keys=[exam_id])
+    class_info = db.relationship('ClassLevel', foreign_keys=[class_id])
+    invigilator = db.relationship('User', foreign_keys=[invigilator_user_id])
+
+
+class StudentLeaveRequest(db.Model):
+    __tablename__ = 'student_leave_request'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False, index=True)
+    start_date = db.Column(db.String(15), nullable=False)
+    end_date = db.Column(db.String(15), nullable=False)
+    total_days = db.Column(db.Integer, default=1)
+    reason = db.Column(db.Text, nullable=False)
+    guardian_phone = db.Column(db.String(30), nullable=True)
+    status = db.Column(db.String(20), default='Pending', index=True)  # Pending | Approved | Rejected
+    reviewed_by = db.Column(db.String(80), nullable=True)
+    admin_note = db.Column(db.String(250), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
 
 
 _MONTH_NAMES_ORDERED = [

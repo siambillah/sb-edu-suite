@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ _('My Subscription & Billing') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-file-invoice-dollar text-success me-2"></i>{{ _('My Subscription & Billing Portal') }}</h3>
+        <p class="text-muted small mb-0">{{ _('View active SaaS plan, enabled modules, storage usage, printable invoices, and submit bKash/Nagad renewal TrxID.') }}</p>
+    </div>
+    <span class="badge {{ 'bg-success' if tenant.status == 'active' else ('bg-warning text-dark' if tenant.status == 'trial' else 'bg-danger') }} fs-6 text-uppercase px-3 py-2">
+        {{ tenant.status or 'active' }}
+    </span>
+</div>
+
+<!-- Plan & Storage Overview -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Active Plan') }}</div>
+                <div class="fs-4 fw-bold text-primary text-uppercase mt-1">{{ tenant.plan or 'pro' }}</div>
+                <div class="small text-muted mt-1">
+                    {{ _('Monthly Fee') }}: <strong>{{ format_currency(tenant.monthly_rate or 0) }}</strong><br>
+                    {{ _('Expires') }}: <strong>{{ format_num(tenant.expires_at or 'Unlimited') }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold">{{ _('Storage Quota') }}</div>
+                <div class="d-flex justify-content-between align-items-baseline mt-1">
+                    <span class="fs-4 fw-bold">{{ used_mb }} MB</span>
+                    <span class="small text-muted">/ {{ '%.0f'|format(quota_mb) }} MB ({{ used_pct }}%)</span>
+                </div>
+                <div class="progress mt-2" style="height: 8px;">
+                    <div class="progress-bar {{ 'bg-danger' if used_pct >= 90 else ('bg-warning' if used_pct >= 80 else 'bg-success') }}" style="width: {{ [used_pct, 100]|min }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted fw-semibold mb-2">{{ _('Enabled Modules') }} ({{ format_num(enabled_mods|length) }})</div>
+                <div class="d-flex flex-wrap gap-1">
+                    {% for mkey in enabled_mods %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                        {{ all_modules_meta[mkey]['name'] if mkey in all_modules_meta else mkey }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoices List -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="fas fa-receipt text-success me-2"></i>{{ _('Subscription Invoices') }} ({{ format_num(invoices|length) }})</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Invoice No') }}</th>
+                    <th>{{ _('Month') }}</th>
+                    <th>{{ _('Plan') }}</th>
+                    <th class="text-end">{{ _('Amount') }}</th>
+                    <th>{{ _('Due Date') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invoices %}
+                <tr>
+                    <td class="fw-semibold font-monospace">{{ inv.invoice_no }}</td>
+                    <td>{{ format_num(inv.billing_month) }}</td>
+                    <td><span class="badge bg-info-subtle text-primary">{{ inv.plan }}</span></td>
+                    <td class="text-end fw-bold">{{ format_currency(inv.amount) }}</td>
+                    <td>{{ format_num(inv.due_date or '-') }}</td>
+                    <td>
+                        {% if inv.status == 'paid' %}
+                            <span class="badge bg-success">{{ _('Paid') }}</span>
+                            {% if inv.payment_method %}<div class="text-muted">{{ inv.payment_method }}</div>{% endif %}
+                        {% elif inv.status == 'cancelled' %}
+                            <span class="badge bg-secondary">{{ _('Cancelled') }}</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">{{ _('Unpaid') }}</span>
+                            {% if inv.submitted_trx_id %}
+                            <div class="small text-info fw-semibold mt-1">
+                                <i class="fas fa-clock me-1"></i>{{ _('Submitted') }}: {{ inv.submitted_method }} (<code>{{ inv.submitted_trx_id }}</code>)
+                            </div>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('phase7.tenant_print_invoice', inv_id=inv.id) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="{{ _('Print Invoice') }}">
+                            <i class="fas fa-print"></i>
+                        </a>
+                        {% if inv.status == 'unpaid' %}
+                        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#renewModal{{ inv.id }}">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Submit TrxID') }}
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% if inv.status == 'unpaid' %}
+                <div class="modal fade" id="renewModal{{ inv.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <form method="POST" action="{{ url_for('phase7.tenant_submit_invoice_payment', inv_id=inv.id) }}">
+                                <div class="modal-header">
+                                    <h6 class="modal-title fw-bold">{{ _('Submit Renewal Payment') }} &mdash; {{ inv.invoice_no }}</h6>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="small text-muted mb-3">
+                                        {{ _('Amount') }}: <strong>{{ format_currency(inv.amount) }}</strong> &bull; {{ _('Month') }}: {{ inv.billing_month }}
+                                    </p>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold">{{ _('Payment Method') }}</label>
+                                        <select name="payment_method" class="form-select form-select-sm">
+                                            <option value="bKash">bKash</option>
+                                            <option value="Nagad">Nagad</option>
+                                            <option value="Rocket">Rocket</option>
+                                            <option value="Bank Transfer">Bank Transfer</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold">{{ _('Sender Phone / Account') }}</label>
+                                        <input type="text" name="sender_phone" value="{{ inv.submitted_sender_phone or '' }}" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold">{{ _('Transaction ID (TrxID)') }} *</label>
+                                        <input type="text" name="trx_id" value="{{ inv.submitted_trx_id or '' }}" class="form-control form-control-sm" placeholder="e.g. BK9X82LPQ1" required>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">{{ _('Submit for Verification') }}</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">{{ _('No subscription invoices generated yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
