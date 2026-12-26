@@ -69,8 +69,9 @@ def calculate_single_term_result(semester_mark, monthly_mark=0, full_marks=100, 
     else:
         total_obtained = sem
 
-    marks_percentage = (total_obtained / full_marks) * 100 if full_marks > 0 else 0
-    gpa_info = calculate_gpa(marks_percentage, full_marks=full_marks, raw_obtained=total_obtained)
+    fm = float(full_marks or 0)
+    marks_percentage = (total_obtained / fm) * 100 if fm > 0 else 0
+    gpa_info = calculate_gpa(marks_percentage, full_marks=fm, raw_obtained=total_obtained)
 
     return {
         'semester_mark': round(sem, 2),
@@ -91,8 +92,9 @@ def calculate_final_yearly_result(term_1_total, term_2_total, term_3_total, full
     term_3_converted = (float(term_3_total or 0) * 50.0) / 100.0
 
     total_final_marks = term_1_converted + term_2_converted + term_3_converted
-    marks_percentage = (total_final_marks / full_marks) * 100.0 if full_marks > 0 else 0.0
-    gpa_info = calculate_gpa(marks_percentage, full_marks=full_marks, raw_obtained=total_final_marks)
+    fm = float(full_marks or 0)
+    marks_percentage = (total_final_marks / fm) * 100.0 if fm > 0 else 0.0
+    gpa_info = calculate_gpa(marks_percentage, full_marks=fm, raw_obtained=total_final_marks)
 
     return {
         'term_1_raw': round(float(term_1_total or 0), 2),

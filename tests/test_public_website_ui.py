@@ -166,12 +166,12 @@ class TestPublicWebsiteUI(BaseTestCase):
         self.assertIn('sb_public_theme', html)
         self.assertIn('Urgent Exam Schedule Update', html)
         self.assertIn('id="sbHeroCarousel"', html)
-        self.assertIn('hero_campus.svg', html)
-        self.assertIn('hero_classroom.svg', html)
-        self.assertIn('hero_madrasa.svg', html)
-        self.assertIn('Quick Result Lookup', html)
-        self.assertIn('banner_admission.svg', html)
-        self.assertIn('principal_portrait.svg', html)
+        self.assertIn('hero_campus.jpg', html)
+        self.assertIn('hero_classroom.jpg', html)
+        self.assertIn('hero_madrasa.jpg', html)
+        self.assertIn('href="/results"', html)
+        self.assertIn('href="/admission"', html)
+        self.assertIn('principal_portrait.jpg', html)
         self.assertIn('Prof. Mahmudul Hasan', html)
         self.assertIn('mobile-bottom-nav', html)
         self.assertIn('/platform', html)
@@ -182,7 +182,7 @@ class TestPublicWebsiteUI(BaseTestCase):
         self.assertEqual(t_resp.status_code, 200)
         t_html = t_resp.get_data(as_text=True)
         self.assertIn('Prof. Mahmudul Hasan', t_html)
-        self.assertIn('img/demo/teacher_', t_html)
+        self.assertIn('img/avatar_neutral.svg', t_html)
 
         # Disable online_payment -> Pay Online links hidden from public nav
         with self.app.app_context():

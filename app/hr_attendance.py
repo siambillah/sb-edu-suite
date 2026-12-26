@@ -3,6 +3,7 @@ HR, Staff Attendance, Biometric ADMS Integration, Leave Management & Payroll Blu
 """
 
 import calendar
+import math
 import os
 import re
 from datetime import datetime, timedelta
@@ -47,11 +48,12 @@ def _make_unique_teacher_username(name: str, staff_code: str, custom_username: s
         if len(slug) < 3:
             slug = re.sub(r'[^a-z0-9]+', '', (staff_code or 'teacher').strip().lower()) or 'teacher'
         base = slug[:24]
-    base = re.sub(r'\s+', '', base)
+    base = re.sub(r'\s+', '', base)[:44] or 'teacher'
     candidate = base
     idx = 1
     while User.query.filter(db.func.lower(User.username) == candidate.lower()).first():
-        candidate = f"{base}{idx}"
+        suffix = str(idx)
+        candidate = f"{base[:50 - len(suffix)]}{suffix}"
         idx += 1
     return candidate
 
@@ -87,15 +89,21 @@ def _save_staff_photo(file_obj):
 
 def _safe_int(val, default=None):
     try:
-        return int(float(val))
-    except (ValueError, TypeError):
+        num = float(val)
+        if not math.isfinite(num):
+            return default
+        return int(num)
+    except (ValueError, TypeError, OverflowError):
         return default
 
 
 def _safe_float(val, default=0.0):
     try:
-        return float(val)
-    except (ValueError, TypeError):
+        num = float(val)
+        if not math.isfinite(num):
+            return default
+        return num
+    except (ValueError, TypeError, OverflowError):
         return default
 
 
@@ -850,6 +858,9 @@ def leaves():
             return redirect(url_for('hr.leaves'))
 
         total_days = (d2 - d1).days + 1
+        if total_days > 366:
+            flash("Leave duration cannot exceed 366 days in a single request.", "danger")
+            return redirect(url_for('hr.leaves'))
         leave_type = (request.form.get('leave_type') or 'Casual').strip()
         reason = (request.form.get('reason') or '').strip()
 
@@ -908,7 +919,7 @@ def approve_leave(id):
     leave_obj.approved_by = current_user.username
 
     d1 = datetime.strptime(leave_obj.start_date, '%Y-%m-%d').date()
-    d2 = datetime.strptime(leave_obj.end_date, '%Y-%m-%d').date()
+    d2 = min(datetime.strptime(leave_obj.end_date, '%Y-%m-%d').date(), d1 + timedelta(days=365))
     cur = d1
     created_att = 0
     while cur <= d2:

@@ -1,9 +1,33 @@
-const CACHE_NAME = 'sb-school-pwa-v3';
+const CACHE_NAME = 'sb-school-pwa-v4';
 const PRECACHE_URLS = [
   '/static/vendor/bootstrap/css/bootstrap.min.css',
   '/static/vendor/bootstrap/js/bootstrap.bundle.min.js',
   '/static/vendor/fontawesome/css/all.min.css'
 ];
+const PUBLIC_HTML_EXACT = new Set([
+  '/',
+  '/notices',
+  '/teachers',
+  '/downloads',
+  '/events',
+  '/committee',
+  '/donate',
+  '/gallery',
+  '/admission',
+  '/results',
+  '/platform',
+  '/features',
+  '/pricing',
+  '/demo'
+]);
+const PUBLIC_HTML_PREFIXES = ['/page/'];
+
+function isPublicCacheableHtml(pathname) {
+  if (PUBLIC_HTML_EXACT.has(pathname)) {
+    return true;
+  }
+  return PUBLIC_HTML_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -83,13 +107,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML / navigation requests: network-first, cache fallback when offline
+  // HTML / navigation requests: network-first, cache only explicitly public pages
   const accept = req.headers.get('accept') || '';
   if (req.mode === 'navigate' || accept.includes('text/html')) {
+    const cacheable = isPublicCacheableHtml(url.pathname) && !url.search;
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok && !url.pathname.startsWith('/admin') && !url.pathname.startsWith('/superadmin')) {
+          if (res && res.ok && cacheable) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
           }

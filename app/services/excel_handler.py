@@ -24,12 +24,16 @@ def read_xlsx_sheets(file_or_path):
             rel.attrib['Id']: rel.attrib['Target']
             for rel in ET.fromstring(z.read('xl/_rels/workbook.xml.rels'))
         }
+        namelist = set(z.namelist())
         sheets_out = []
         for sh in wb.findall('.//s:sheet', ns):
             name = sh.attrib['name']
             rid = sh.attrib['{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id']
-            target = 'xl/' + rels[rid].lstrip('/')
-            if target not in z.namelist():
+            raw_target = rels.get(rid, '').lstrip('/')
+            if not raw_target:
+                continue
+            target = raw_target if raw_target.startswith('xl/') else ('xl/' + raw_target)
+            if target not in namelist:
                 continue
             sroot = ET.fromstring(z.read(target))
             rows_data = {}
@@ -40,12 +44,13 @@ def read_xlsx_sheets(file_or_path):
                     col = ''.join(ch for ch in c.attrib.get('r', '') if ch.isalpha())
                     t = c.attrib.get('t')
                     v = c.find('s:v', ns)
-                    val = v.text if v is not None else ''
+                    val = (v.text or '') if (v is not None and v.text is not None) else ''
                     if t == 's' and val.isdigit():
-                        val = ss[int(val)]
+                        idx_ss = int(val)
+                        val = ss[idx_ss] if 0 <= idx_ss < len(ss) else ''
                     elif t == 'inlineStr':
                         t_el = c.find('.//s:t', ns)
-                        val = t_el.text if t_el is not None else ''
+                        val = (t_el.text or '') if (t_el is not None and t_el.text is not None) else ''
                     row_dict[col] = val.strip() if isinstance(val, str) else val
                 rows_data[r_idx] = row_dict
             sheets_out.append((name, rows_data))
@@ -90,7 +95,12 @@ def generate_xlsx_bytes(sheet_title_or_sheets, rows=None):
         wb_rels = []
 
         for idx, (raw_title, sheet_rows) in enumerate(sheets_spec, start=1):
-            safe_title = escape((raw_title or f"Sheet{idx}")[:31].replace('/', '-').replace('\\', '-').replace(':', '-').replace('*', '').replace('?', '').replace('[', '').replace(']', ''))
+            clean_title = (
+                (raw_title or f"Sheet{idx}")[:31]
+                .replace('/', '-').replace('\\', '-').replace(':', '-')
+                .replace('*', '').replace('?', '').replace('[', '').replace(']', '')
+            )
+            safe_title = escape(clean_title, {'"': '&quot;', "'": '&apos;'})
             sheet_rows_xml = []
             for r_idx, row in enumerate(sheet_rows, start=1):
                 cells_xml = []

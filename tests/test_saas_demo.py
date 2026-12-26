@@ -203,7 +203,7 @@ class TestSaasDemoAndMadrasaHeads(BaseTestCase):
             self.assertEqual(r_demo_home.status_code, 200)
             home_html = r_demo_home.get_data(as_text=True)
             self.assertIn("Sunrise Model School", home_html)
-            self.assertIn("Quick Result Lookup", home_html)
+            self.assertIn('href="/results"', home_html)
 
         with self.client.get(f"/static/{gal_img_rel}") as r_gal_img:
             self.assertEqual(r_gal_img.status_code, 200)

@@ -75,9 +75,8 @@ def marks_entry():
             flash("❌ আপনার এই বিষয়ে নম্বর ইনপুট দেওয়ার পারমিশন নেই!", "danger")
             return redirect(url_for('marks.marks_entry'))
 
-        subject_obj = Subject.query.get(subject_id)
-        if subject_obj:
-            get_scoped_or_404(ClassLevel, subject_obj.class_id)
+        subject_obj = Subject.query.get_or_404(subject_id)
+        get_scoped_or_404(ClassLevel, subject_obj.class_id)
         get_scoped_or_404(Exam, exam_id)
 
         try:
@@ -85,7 +84,10 @@ def marks_entry():
             allowed_st_ids = {
                 r[0]
                 for r in scope_model_query(Student.query, Student)
-                .filter(Student.id.in_(parsed_st_ids))
+                .filter(
+                    Student.id.in_(parsed_st_ids),
+                    Student.class_id == subject_obj.class_id,
+                )
                 .with_entities(Student.id)
                 .all()
             } if parsed_st_ids else set()
@@ -167,7 +169,12 @@ def marks_entry():
     session_year = safe_int(request.args.get('session_year'))
     entry_type = request.args.get('entry_type', 'both')
 
-    selected_subject_obj = Subject.query.get(sub_id) if sub_id else None
+    allowed_class_id_set = set(scoped_class_ids)
+    if c_id and c_id not in allowed_class_id_set:
+        c_id = None
+    if sub_id and sub_id not in allowed_sub_ids:
+        sub_id = None
+    selected_subject_obj = next((s for s in subjects if s.id == sub_id), None) if sub_id else None
 
     students = []
     if c_id:
@@ -218,6 +225,7 @@ def marks_entry():
 @staff_required
 @module_required('results_cards')
 def import_marks():
+    import math
     file = request.files.get('excel_file')
     class_id = safe_int(request.form.get('class_id'))
     section_id = safe_int(request.form.get('section_id'))
@@ -227,7 +235,7 @@ def import_marks():
         flash('❌ ক্লাস, বিষয় এবং পরীক্ষা নির্বাচন করুন।', 'danger')
         return redirect(url_for('marks.marks_entry'))
     get_scoped_or_404(ClassLevel, class_id)
-    get_scoped_or_404(Exam, exam_id)
+    exam_obj = get_scoped_or_404(Exam, exam_id)
     sub_check = Subject.query.filter_by(id=subject_id, class_id=class_id).first()
     if not sub_check:
         flash('❌ নির্বাচিত বিষয়টি এই ক্লাসের জন্য সঠিক নয়।', 'danger')
@@ -238,7 +246,7 @@ def import_marks():
         flash('❌ আপনার এই বিষয়ে নম্বর ইমপোর্ট করার পারমিশন নেই!', 'danger')
         return redirect(url_for('marks.marks_entry'))
 
-    if not file or not file.filename.endswith('.xlsx'):
+    if not file or not file.filename or not file.filename.lower().endswith('.xlsx'):
         flash('Please upload a valid Excel file (.xlsx)', 'danger')
         return redirect(url_for('marks.marks_entry', class_id=class_id, section_id=section_id, subject_id=subject_id, exam_id=exam_id))
 
@@ -250,6 +258,9 @@ def import_marks():
 
         _, rows_dict = sheets[0]
         marks_added_or_updated = 0
+        max_monthly = float(sub_check.effective_monthly_marks)
+        max_semester = float(sub_check.effective_semester_marks)
+        exam_year = str(exam_obj.year).strip() if (exam_obj and exam_obj.year) else None
 
         for r_idx, rdict in sorted(rows_dict.items()):
             if r_idx == 1 and str(rdict.get('A', '')).lower().startswith('roll'):
@@ -259,19 +270,27 @@ def import_marks():
                 raw_id_or_roll = str(row[0]).strip()
                 roll_2d = format_roll_2digit(raw_id_or_roll)
 
-                query = scope_model_query(Student.query, Student).filter(
+                base_q = scope_model_query(Student.query, Student).filter(
                     Student.class_id == class_id,
                     (Student.roll_number == roll_2d) |
                     (Student.roll_number == raw_id_or_roll) |
                     (Student.student_uid == raw_id_or_roll)
                 )
                 if section_id:
-                    query = query.filter_by(section_id=section_id)
-                student = query.first()
+                    base_q = base_q.filter_by(section_id=section_id)
+                student = base_q.filter_by(session_year=exam_year).first() if exam_year else None
+                if not student:
+                    student = base_q.first()
 
                 if student:
                     monthly = safe_float(row[1]) if len(row) > 1 and row[1] is not None else 0.0
                     semester = safe_float(row[2]) if len(row) > 2 and row[2] is not None else 0.0
+                    if not math.isfinite(monthly) or monthly < 0:
+                        monthly = 0.0
+                    if not math.isfinite(semester) or semester < 0:
+                        semester = 0.0
+                    monthly = min(monthly, max_monthly) if sub_check.has_monthly_exam else 0.0
+                    semester = min(semester, max_semester)
                     is_absent = str(row[3]).strip().lower() in ['1', 'yes', 'true', 'abs'] if len(row) > 3 and row[3] is not None else False
 
                     if is_absent:

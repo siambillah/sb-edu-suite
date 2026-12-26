@@ -64,10 +64,11 @@ def academic_setup():
             except (ValueError, TypeError):
                 full_marks = 100
             has_monthly = request.form.get('has_monthly_exam') == 'on'
+            max_m = max(1, full_marks - 1) if full_marks > 1 else 1
             try:
-                monthly_full_marks = max(1, min(full_marks, int(request.form.get('monthly_full_marks') or 30)))
+                monthly_full_marks = max(1, min(max_m, int(request.form.get('monthly_full_marks') or 30)))
             except (ValueError, TypeError):
-                monthly_full_marks = min(30, full_marks)
+                monthly_full_marks = min(30, max_m)
 
             if not class_ids:
                 flash('Please select at least one class.', 'danger')
@@ -125,11 +126,12 @@ def edit_subject(id):
     except (ValueError, TypeError):
         subject.full_marks = subject.full_marks or 100
     subject.has_monthly_exam = request.form.get('has_monthly_exam') == 'on'
+    max_m = max(1, subject.full_marks - 1) if subject.full_marks > 1 else 1
     try:
         mfm = int(request.form.get('monthly_full_marks') or (subject.monthly_full_marks or 30))
-        subject.monthly_full_marks = max(1, min(subject.full_marks, mfm))
+        subject.monthly_full_marks = max(1, min(max_m, mfm))
     except (ValueError, TypeError):
-        subject.monthly_full_marks = min(30, subject.full_marks)
+        subject.monthly_full_marks = min(30, max_m)
     db.session.commit()
     flash('Subject updated successfully!', 'success')
     return redirect(url_for('academic.academic_setup') + '#subject')

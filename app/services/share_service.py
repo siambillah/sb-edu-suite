@@ -63,9 +63,13 @@ def build_whatsapp_url(phone_raw: str, message: str) -> str:
 
 def amount_to_words(amount) -> str:
     """Converts numeric Taka amount into English words for printable money receipts."""
+    import math
     try:
-        n = int(round(float(amount or 0)))
-    except (ValueError, TypeError):
+        val = float(amount or 0)
+        if not math.isfinite(val):
+            return "Zero Taka Only"
+        n = int(round(val))
+    except (ValueError, TypeError, OverflowError):
         return "Zero Taka Only"
 
     if n <= 0:
@@ -92,21 +96,22 @@ def amount_to_words(amount) -> str:
             res.append(ones[num])
         return " ".join(res)
 
-    parts = []
-    crore = n // 10000000
-    n %= 10000000
-    lakh = n // 100000
-    n %= 100000
-    thousand = n // 1000
-    n %= 1000
+    def convert_indian(num):
+        parts = []
+        crore = num // 10000000
+        num %= 10000000
+        lakh = num // 100000
+        num %= 100000
+        thousand = num // 1000
+        num %= 1000
+        if crore:
+            parts.append((convert_indian(crore) if crore >= 1000 else under_1000(crore)) + " Crore")
+        if lakh:
+            parts.append(under_1000(lakh) + " Lakh")
+        if thousand:
+            parts.append(under_1000(thousand) + " Thousand")
+        if num:
+            parts.append(under_1000(num))
+        return " ".join(parts)
 
-    if crore:
-        parts.append(under_1000(crore) + " Crore")
-    if lakh:
-        parts.append(under_1000(lakh) + " Lakh")
-    if thousand:
-        parts.append(under_1000(thousand) + " Thousand")
-    if n:
-        parts.append(under_1000(n))
-
-    return " ".join(parts) + " Taka Only"
+    return convert_indian(n) + " Taka Only"

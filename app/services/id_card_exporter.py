@@ -139,8 +139,10 @@ def _draw_gender_sketch_avatar(width: int, height: int, gender: str = '') -> Ima
 def _load_student_photo(student, width: int, height: int) -> Image.Image:
     photo = getattr(student, 'photo', None)
     if photo and str(photo).strip() and str(photo).strip() != 'default.png':
-        fpath = os.path.join(get_uploads_dir(), str(photo).strip())
-        if os.path.isfile(fpath):
+        uploads_root = os.path.abspath(get_uploads_dir())
+        clean_name = os.path.basename(str(photo).strip())
+        fpath = os.path.abspath(os.path.join(uploads_root, clean_name))
+        if fpath.startswith(uploads_root + os.sep) and os.path.isfile(fpath):
             try:
                 with Image.open(fpath) as im:
                     im = ImageOps.exif_transpose(im).convert('RGB')
@@ -153,11 +155,17 @@ def _load_student_photo(student, width: int, height: int) -> Image.Image:
 def _load_static_image(rel_path: str, max_w: int, max_h: int):
     if not rel_path:
         return None
-    base_name = os.path.basename(rel_path)
-    candidates = [
-        os.path.join(get_uploads_dir(), base_name),
-        os.path.join(get_bundle_root(), 'app', 'static', rel_path.replace('/', os.sep)),
-    ]
+    uploads_root = os.path.abspath(get_uploads_dir())
+    static_root = os.path.abspath(os.path.join(get_bundle_root(), 'app', 'static'))
+    base_name = os.path.basename(str(rel_path).strip())
+    rel_clean = str(rel_path).strip().lstrip('/').replace('/', os.sep)
+    cand_up = os.path.abspath(os.path.join(uploads_root, base_name))
+    cand_st = os.path.abspath(os.path.join(static_root, rel_clean))
+    candidates = []
+    if cand_up.startswith(uploads_root + os.sep):
+        candidates.append(cand_up)
+    if cand_st.startswith(static_root + os.sep):
+        candidates.append(cand_st)
     for p in candidates:
         if os.path.isfile(p) and not p.lower().endswith('.svg'):
             try:
@@ -171,13 +179,14 @@ def _load_static_image(rel_path: str, max_w: int, max_h: int):
 
 
 def _draw_centered_text(draw, text, cx, y, font, fill):
-    bbox = draw.textbbox((0, 0), text, font=font)
+    clean = ' '.join(str(text or '').splitlines()).strip()
+    bbox = draw.textbbox((0, 0), clean, font=font)
     tw = bbox[2] - bbox[0]
-    draw.text((cx - tw // 2, y), text, font=font, fill=fill)
+    draw.text((cx - tw // 2, y), clean, font=font, fill=fill)
 
 
 def _truncate_text(draw, text, font, max_w):
-    s = str(text or '')
+    s = ' '.join(str(text or '').splitlines()).strip()
     if draw.textlength(s, font=font) <= max_w:
         return s
     while len(s) > 3 and draw.textlength(s + '...', font=font) > max_w:

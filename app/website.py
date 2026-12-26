@@ -1,7 +1,9 @@
 import json
+import math
 import os
 import re
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 from flask import (
     Blueprint,
@@ -678,11 +680,16 @@ def build_public_site_home_context():
     try:
         from app.models import Mark
         from sqlalchemy import func
+        total_expr = func.sum(
+            func.coalesce(Mark.monthly_mark, 0.0) + func.coalesce(Mark.semester_mark, 0.0)
+        )
         top_rows = (
-            scope_model_query(Mark.query, Mark)
-            .with_entities(Mark.student_id, func.sum(Mark.total_marks).label('agg_total'))
-            .group_by(Mark.student_id)
-            .order_by(func.sum(Mark.total_marks).desc())
+            scope_model_query(Student.query, Student)
+            .join(Mark, Mark.student_id == Student.id)
+            .filter((Mark.is_absent == False) | (Mark.is_absent.is_(None)))  # noqa: E712
+            .with_entities(Student.id, total_expr.label('agg_total'))
+            .group_by(Student.id)
+            .order_by(total_expr.desc())
             .limit(4)
             .all()
         )
@@ -698,9 +705,9 @@ def build_public_site_home_context():
                 if st_obj:
                     top_performers.append({
                         'rank': idx,
-                        'name': st_obj.name,
+                        'name': st_obj.name_en,
                         'class_name': cls_map.get(st_obj.class_id, ''),
-                        'roll': st_obj.roll,
+                        'roll': st_obj.roll_number,
                         'total_marks': round(float(agg_total or 0), 1),
                     })
     except Exception:
@@ -1350,6 +1357,20 @@ def admin_save_navigation():
     return redirect(url_for('website.admin_dashboard') + '#cms-nav-section')
 
 
+def _sanitize_cta_url(raw_url: str) -> str:
+    url = (raw_url or '').strip()[:200]
+    if not url:
+        return ''
+    if url.startswith('/') or url.startswith('#'):
+        if url.startswith('//'):
+            return ''
+        return url
+    parsed = urlparse(url)
+    if parsed.scheme.lower() in ('http', 'https') and parsed.netloc:
+        return url
+    return ''
+
+
 @website_bp.route('/admin/website/hero-slides', methods=['POST'])
 @login_required
 @admin_required
@@ -1394,10 +1415,10 @@ def admin_save_hero_slides():
             'subtitle_bn': (request.form.get('subtitle_bn') or '').strip()[:300],
             'cta_label_en': (request.form.get('cta_label_en') or '').strip()[:60],
             'cta_label_bn': (request.form.get('cta_label_bn') or '').strip()[:60],
-            'cta_url': (request.form.get('cta_url') or '').strip()[:200],
+            'cta_url': _sanitize_cta_url(request.form.get('cta_url')),
             'cta2_label_en': (request.form.get('cta2_label_en') or '').strip()[:60],
             'cta2_label_bn': (request.form.get('cta2_label_bn') or '').strip()[:60],
-            'cta2_url': (request.form.get('cta2_url') or '').strip()[:200],
+            'cta2_url': _sanitize_cta_url(request.form.get('cta2_url')),
         })
         setting.hero_slides_json = json.dumps(slides, ensure_ascii=False)
         db.session.commit()
@@ -1422,7 +1443,10 @@ def admin_save_hero_slides():
             'cta_url', 'cta2_label_en', 'cta2_label_bn', 'cta2_url',
         ):
             if field in request.form:
-                sl[field] = (request.form.get(field) or '').strip()[:300]
+                if field in ('cta_url', 'cta2_url'):
+                    sl[field] = _sanitize_cta_url(request.form.get(field))
+                else:
+                    sl[field] = (request.form.get(field) or '').strip()[:300]
         slides[idx] = sl
         setting.hero_slides_json = json.dumps(slides, ensure_ascii=False)
         db.session.commit()
@@ -1773,7 +1797,9 @@ def approve_admission(id):
     raw_adm_fee = (request.form.get('admission_fee_paid') or '').strip()
     try:
         adm_fee_paid = round(float(raw_adm_fee), 2) if raw_adm_fee else 0.0
-    except (ValueError, TypeError):
+        if not math.isfinite(adm_fee_paid):
+            adm_fee_paid = 0.0
+    except (ValueError, TypeError, OverflowError):
         adm_fee_paid = 0.0
 
     if adm_fee_paid > 0:

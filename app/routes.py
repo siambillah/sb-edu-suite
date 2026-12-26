@@ -2,9 +2,10 @@ import io
 import os
 import json
 from datetime import datetime
+from urllib.parse import urlparse
 from flask import (
     Blueprint, render_template, request, redirect, url_for,
-    flash, jsonify, session, Response, g, send_from_directory
+    flash, jsonify, session, Response, g, send_from_directory, current_app
 )
 from flask_login import login_user, logout_user, login_required, current_user
 from sqlalchemy import func
@@ -91,7 +92,7 @@ def enforce_license_and_setup_guard():
         'superadmin.tenants', 'superadmin.toggle_tenant_status',
         'superadmin.update_tenant', 'superadmin.backup_tenant',
     }
-    if ep in allowed_eps or ep.startswith('saas.'):
+    if ep in allowed_eps or ep.startswith('saas.') or ep.startswith('superadmin.'):
         return None
     if not current_user.is_authenticated:
         return None
@@ -111,6 +112,17 @@ def enforce_license_and_setup_guard():
     return None
 
 
+def _safe_referrer_url(fallback_url: str) -> str:
+    raw = (request.referrer or '').strip()
+    if raw:
+        parsed = urlparse(raw)
+        if not parsed.scheme and not parsed.netloc and raw.startswith('/') and not raw.startswith('//'):
+            return raw
+        if parsed.netloc and parsed.netloc == request.host:
+            return parsed.path + (f'?{parsed.query}' if parsed.query else '')
+    return fallback_url
+
+
 @main.route('/set-lang/<lang>', methods=['GET', 'POST'])
 def set_lang(lang):
     clean_lang = (lang or '').strip().lower()
@@ -126,7 +138,7 @@ def set_lang(lang):
     if request.is_json or request.args.get('format') == 'json':
         return jsonify({'ok': True, 'lang': clean_lang})
     fallback = url_for('main.index') if getattr(current_user, 'is_authenticated', False) else url_for('main.public_home')
-    return redirect(request.referrer or fallback)
+    return redirect(_safe_referrer_url(fallback))
 
 
 @main.route('/manifest.json', methods=['GET'])
@@ -298,7 +310,7 @@ def toggle_results_publish():
         flash("🔓 রেজাল্ট এখন পাবলিক পোর্টালে প্রকাশিত (Published) হয়েছে!", "success")
     else:
         flash("🔒 পাবলিক পোর্টালে রেজাল্ট লক (Hidden) করা হয়েছে। শুধু লগইন করা অ্যাডমিন/শিক্ষকরা দেখতে পারবেন।", "warning")
-    return redirect(request.referrer or url_for('main.index'))
+    return redirect(_safe_referrer_url(url_for('main.index')))
 
 
 def safe_int(value):
@@ -540,11 +552,12 @@ def delete_teacher(id):
     Attendance.query.filter_by(recorded_by=teacher.id).update({Attendance.recorded_by: None}, synchronize_session=False)
     AuditLog.query.filter_by(user_id=teacher.id).update({AuditLog.user_id: None}, synchronize_session=False)
 
-    t_name = f"{teacher.name} ({teacher.username})"
+    t_display_name = teacher.name
+    t_name = f"{t_display_name} ({teacher.username})"
     db.session.delete(teacher)
     db.session.commit()
     log_activity("TEACHER_DELETED", "User", id, f"Deleted teacher account: {t_name}")
-    flash(f"🗑️ শিক্ষক {teacher.name}-এর একাউন্ট মুছে ফেলা হয়েছে।", "info")
+    flash(f"🗑️ শিক্ষক {t_display_name}-এর একাউন্ট মুছে ফেলা হয়েছে।", "info")
     return redirect(url_for('main.add_teacher'))
 
 
@@ -1055,7 +1068,7 @@ def settings():
         logo_file = request.files.get('school_logo')
         if logo_file and logo_file.filename:
             ext = os.path.splitext(secure_filename(logo_file.filename))[1].lower()
-            if ext in ['.png', '.jpg', '.jpeg', '.webp', '.svg']:
+            if ext in ['.png', '.jpg', '.jpeg', '.webp']:
                 tid_tag = f"t{setting.tenant_id}_" if setting.tenant_id and setting.tenant_id > 1 else ""
                 logo_filename = f"{tid_tag}school_logo{ext}"
                 save_compressed_image(logo_file, os.path.join(upload_dir, logo_filename), max_size=(800, 800))
@@ -1065,7 +1078,7 @@ def settings():
         sig_file = request.files.get('principal_signature')
         if sig_file and sig_file.filename:
             ext = os.path.splitext(secure_filename(sig_file.filename))[1].lower()
-            if ext in ['.png', '.jpg', '.jpeg', '.webp', '.svg']:
+            if ext in ['.png', '.jpg', '.jpeg', '.webp']:
                 tid_tag = f"t{setting.tenant_id}_" if setting.tenant_id and setting.tenant_id > 1 else ""
                 sig_filename = f"{tid_tag}principal_signature{ext}"
                 save_compressed_image(sig_file, os.path.join(upload_dir, sig_filename), max_size=(800, 800))

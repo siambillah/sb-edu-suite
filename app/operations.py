@@ -12,13 +12,14 @@ import json
 import math
 import os
 from datetime import datetime
+from urllib.parse import urlparse
 from werkzeug.security import generate_password_hash
 from werkzeug.utils import secure_filename
 from flask import (
     Blueprint, render_template, request, redirect, url_for,
-    flash, send_file, current_app, g, jsonify
+    flash, send_file, current_app, g, jsonify, abort
 )
-from flask_login import login_required, current_user, login_user
+from flask_login import login_required, current_user, login_user, logout_user
 from sqlalchemy.orm import joinedload
 from app import db
 from app.models import (
@@ -27,7 +28,7 @@ from app.models import (
     PaymentTransaction, Voucher, ClassFeeStructure,
     format_roll_2digit, get_student_attendance_summary, log_activity
 )
-from app.paths import get_uploads_dir
+from app.paths import get_uploads_dir, tenant_db_exists
 from app.services.auth_service import admin_required, accountant_or_admin_required, staff_required
 from app.services.tenant_service import scope_model_query, get_scoped_or_404, get_tenant_setting
 from app.services.accounting_service import create_credit_voucher_for_fee
@@ -39,6 +40,26 @@ from app.services.module_service import invalidate_module_cache, module_required
 from app.services.demo_service import factory_reset_database, load_one_year_demo_data
 
 operations_bp = Blueprint('operations', __name__)
+
+
+def _ensure_db_admin_access():
+    """Block non-superadmin DB-wide operations on non-default shared-DB tenants."""
+    if getattr(current_user, 'role', None) == 'superadmin':
+        return
+    tenant = getattr(g, 'current_tenant', None)
+    if tenant and tenant.slug != 'default' and tenant.id != 1 and not tenant_db_exists(tenant.slug):
+        abort(403)
+
+
+def _safe_referrer_url(fallback_url):
+    ref = (request.referrer or '').strip()
+    if not ref:
+        return fallback_url
+    parsed = urlparse(ref)
+    if parsed.scheme in ('', 'http', 'https'):
+        if not parsed.netloc or parsed.netloc == request.host:
+            return ref
+    return fallback_url
 
 
 def safe_int(value):
@@ -115,6 +136,10 @@ def attendance_entry():
             return redirect(url_for('operations.attendance_entry'))
 
         cls_obj = get_scoped_or_404(ClassLevel, c_id)
+        if s_id:
+            valid_sec = Section.query.filter_by(id=s_id, class_id=c_id).first()
+            if not valid_sec:
+                s_id = None
         tid = getattr(g, 'current_tenant_id', None)
         bid = cls_obj.branch_id if cls_obj.branch_id is not None else getattr(g, 'current_branch_id', None)
 
@@ -127,7 +152,7 @@ def attendance_entry():
         allowed_st_ids = {
             r[0]
             for r in scope_model_query(Student.query, Student)
-            .filter(Student.id.in_(parsed_st_ids))
+            .filter(Student.id.in_(parsed_st_ids), Student.class_id == c_id)
             .with_entities(Student.id)
             .all()
         } if parsed_st_ids else set()
@@ -237,7 +262,7 @@ def attendance_entry():
                 })
 
             if request.args.get('export') == 'excel':
-                cls_obj = ClassLevel.query.get(c_id)
+                cls_obj = scope_model_query(ClassLevel.query.filter_by(id=c_id), ClassLevel).first()
                 cname = cls_obj.name if cls_obj else f"Class_{c_id}"
                 rows_xlsx = [
                     [f"Attendance Summary - {cname} ({report_month})"],
@@ -503,14 +528,13 @@ def fees_dashboard():
 
     total_collected = round(float(q.with_entities(db.func.coalesce(db.func.sum(FeePayment.paid_amount), 0.0)).scalar() or 0.0), 2)
     today_collected = round(float(q.filter(FeePayment.payment_date == today_str).with_entities(db.func.coalesce(db.func.sum(FeePayment.paid_amount), 0.0)).scalar() or 0.0), 2)
-    payments = q.order_by(FeePayment.id.desc()).limit(250).all()
-
     if request.args.get('export') == 'excel':
+        export_payments = q.order_by(FeePayment.id.desc()).all()
         rows_xlsx = [
             ["Fee Collection Report"],
             ["Receipt No", "Date", "Student ID", "Student Name", "Class", "Roll", "Fee Type", "Month", "Amount", "Discount", "Paid", "Method", "Collected By"]
         ]
-        for p in payments:
+        for p in export_payments:
             st = p.student
             rows_xlsx.append([
                 p.receipt_no,
@@ -534,6 +558,8 @@ def fees_dashboard():
             as_attachment=True,
             download_name=f"Fee_Collection_{today_str}.xlsx"
         )
+
+    payments = q.order_by(FeePayment.id.desc()).limit(250).all()
 
     setting = get_tenant_setting()
     fee_session = (request.args.get('fee_session') or (setting.active_session if setting and setting.active_session else str(datetime.now().year))).strip()
@@ -588,6 +614,7 @@ def fees_dashboard():
         sessions=sessions,
         fee_session=fee_session,
         fee_structures_by_class=fee_structures_by_class,
+        fee_structures_payload=fee_structures_payload,
         fee_structures_json=json.dumps(fee_structures_payload, ensure_ascii=False),
         vouchers_by_id=vouchers_by_id,
         payments=payments,
@@ -629,7 +656,7 @@ def save_class_fee_structure():
             if any(v > 0 for v in (monthly_fee, exam_fee, admission_fee, session_fee, other_fee)) or other_fee_label:
                 fs = ClassFeeStructure(
                     tenant_id=tid,
-                    branch_id=bid,
+                    branch_id=c.branch_id if c.branch_id is not None else bid,
                     class_id=c.id,
                     session_year=session_year,
                 )
@@ -715,6 +742,7 @@ def delete_fee_payment(payment_id):
 @login_required
 @admin_required
 def download_backup():
+    _ensure_db_admin_access()
     stats = {
         "students": Student.query.count(),
         "marks": Mark.query.count(),
@@ -736,6 +764,7 @@ def download_backup():
 @login_required
 @admin_required
 def restore_backup():
+    _ensure_db_admin_access()
     backup_file = request.files.get('backup_zip')
     if not backup_file or not backup_file.filename:
         flash("⚠️ অনুগ্রহ করে একটি `.zip` ব্যাকআপ ফাইল নির্বাচন করুন।", "warning")
@@ -743,10 +772,12 @@ def restore_backup():
 
     actor_id = None
     actor_name = None
+    actor_role = None
     try:
         if current_user and getattr(current_user, 'is_authenticated', False):
             actor_id = current_user.id
             actor_name = current_user.username
+            actor_role = getattr(current_user, 'role', None)
     except Exception:
         pass
 
@@ -758,9 +789,12 @@ def restore_backup():
         if restored_actor is None and actor_name:
             restored_actor = User.query.filter_by(username=actor_name).first()
         if restored_actor is not None:
-            login_user(restored_actor)
-            actor_id = restored_actor.id
-            actor_name = restored_actor.username
+            if getattr(restored_actor, 'role', None) == 'superadmin' and actor_role != 'superadmin':
+                logout_user()
+            else:
+                login_user(restored_actor)
+                actor_id = restored_actor.id
+                actor_name = restored_actor.username
         log_activity(
             "BACKUP_RESTORED",
             "System",
@@ -779,6 +813,7 @@ def restore_backup():
 @login_required
 @admin_required
 def auto_backup_snapshot():
+    _ensure_db_admin_access()
     res = create_local_auto_backup(current_app, keep_last=7)
     log_activity(
         "AUTO_BACKUP_SNAPSHOT",
@@ -789,7 +824,7 @@ def auto_backup_snapshot():
     if request.is_json or request.args.get('format') == 'json':
         return jsonify(res)
     flash(f"✅ Auto snapshot saved: {res.get('filename')}", "success")
-    return redirect(request.referrer or url_for('main.settings'))
+    return redirect(_safe_referrer_url(url_for('main.settings')))
 
 
 # =========================================================
@@ -841,18 +876,20 @@ def audit_logs():
 @login_required
 def license_page():
     setting = get_tenant_setting()
-    if not setting:
-        setting = SystemSetting(
-            tenant_id=getattr(g, 'current_tenant_id', None),
-            branch_id=getattr(g, 'current_branch_id', None),
-        )
-        db.session.add(setting)
-        db.session.commit()
+    is_admin_user = current_user.role in ('admin', 'superadmin')
 
     if request.method == 'POST':
-        if current_user.role not in ('admin', 'superadmin'):
+        if not is_admin_user:
             flash('❌ শুধু অ্যাডমিন লাইসেন্স পরিবর্তন করতে পারবেন।', 'danger')
             return redirect(url_for('operations.license_page'))
+
+        if not setting:
+            setting = SystemSetting(
+                tenant_id=getattr(g, 'current_tenant_id', None),
+                branch_id=getattr(g, 'current_branch_id', None),
+            )
+            db.session.add(setting)
+            db.session.commit()
 
         if request.form.get('action') == 'deactivate':
             setting.license_key = None
@@ -878,7 +915,8 @@ def license_page():
         return redirect(url_for('main.index'))
 
     lic_info = get_license_status(setting=setting, db_ext=db)
-    return render_template('license.html', license_info=lic_info, current_key=setting.license_key or '')
+    current_key = (setting.license_key or '') if (setting and is_admin_user) else ''
+    return render_template('license.html', license_info=lic_info, current_key=current_key)
 
 
 # =========================================================
@@ -936,7 +974,7 @@ def setup_wizard():
         logo_file = request.files.get('school_logo')
         if logo_file and logo_file.filename:
             ext = os.path.splitext(secure_filename(logo_file.filename))[1].lower()
-            if ext in ['.png', '.jpg', '.jpeg', '.webp', '.svg']:
+            if ext in ['.png', '.jpg', '.jpeg', '.webp']:
                 fname = f"{t_prefix}school_logo{ext}"
                 save_compressed_image(logo_file, os.path.join(upload_dir, fname), max_size=(800, 800))
                 setting.school_logo = f"uploads/{fname}"
@@ -944,14 +982,17 @@ def setup_wizard():
         sig_file = request.files.get('principal_signature')
         if sig_file and sig_file.filename:
             ext = os.path.splitext(secure_filename(sig_file.filename))[1].lower()
-            if ext in ['.png', '.jpg', '.jpeg', '.webp', '.svg']:
+            if ext in ['.png', '.jpg', '.jpeg', '.webp']:
                 fname = f"{t_prefix}principal_signature{ext}"
                 save_compressed_image(sig_file, os.path.join(upload_dir, fname), max_size=(800, 800))
                 setting.principal_signature = f"uploads/{fname}"
 
         new_pw = (request.form.get('new_password') or '').strip()
         if new_pw:
-            current_user.password_hash = generate_password_hash(new_pw)
+            if len(new_pw) < 6:
+                flash('⚠️ পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে (পুরানো পাসওয়ার্ড অপরিবর্তিত আছে)।', 'warning')
+            else:
+                current_user.password_hash = generate_password_hash(new_pw)
 
         db.session.commit()
         log_activity("SETUP_WIZARD_COMPLETED", "System", start_mode, f"Completed School Setup Wizard (mode={start_mode})")
@@ -965,6 +1006,7 @@ def setup_wizard():
 @login_required
 @admin_required
 def admin_factory_reset():
+    _ensure_db_admin_access()
     confirm_text = (request.form.get('confirm_reset') or '').strip().upper()
     if confirm_text != 'RESET':
         flash('⚠️ নিশ্চিত করতে বক্সে `RESET` লিখে সাবমিট করুন।', 'warning')
@@ -982,6 +1024,7 @@ def admin_factory_reset():
 @login_required
 @admin_required
 def admin_load_demo():
+    _ensure_db_admin_access()
     session_year = (request.form.get('demo_session') or '2026').strip()
     summary = load_one_year_demo_data(db, session_year=session_year)
     log_activity("DEMO_DATA_LOADED", "System", session_year, f"Loaded 1-year demo dataset: {summary}")

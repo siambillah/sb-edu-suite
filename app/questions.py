@@ -6,6 +6,7 @@ optional institutional letterhead & answer key.
 """
 
 import json
+import math
 from datetime import datetime
 
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
@@ -13,6 +14,7 @@ from flask_login import current_user, login_required
 
 from app import db
 from app.models import ClassLevel, Exam, QuestionPaper, Subject, log_activity
+from app.services.auth_service import staff_required
 from app.services.tenant_service import (
     get_scoped_or_404,
     get_tenant_setting,
@@ -307,6 +309,7 @@ def _resolve_write_branch_id():
 # ==========================================
 @questions_bp.route('/')
 @login_required
+@staff_required
 def list_papers():
     q_lang = (request.args.get('lang') or '').strip()
     q_search = (request.args.get('q') or '').strip()
@@ -335,13 +338,15 @@ def list_papers():
 
 @questions_bp.route('/new', methods=['GET', 'POST'])
 @login_required
+@staff_required
 def create_paper():
     frame_key = (request.args.get('frame') or request.form.get('frame_type') or 'standard_bn').strip()
     starter = STARTER_FRAMES.get(frame_key, STARTER_FRAMES['standard_bn'])
 
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
+    class_ids = [c.id for c in classes]
     exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.desc()).all()
-    subjects = Subject.query.order_by(Subject.name.asc()).all()
+    subjects = Subject.query.filter(Subject.class_id.in_(class_ids)).order_by(Subject.name.asc()).all() if class_ids else []
     unique_subjects = sorted({s.name for s in subjects if s.name})
 
     if request.method == 'POST':
@@ -357,10 +362,14 @@ def create_paper():
 
         try:
             full_marks = float(request.form.get('full_marks') or 100)
+            if not math.isfinite(full_marks) or full_marks < 0:
+                full_marks = 100.0
         except (ValueError, TypeError):
             full_marks = 100.0
         try:
             pass_marks = float(request.form.get('pass_marks') or 33)
+            if not math.isfinite(pass_marks) or pass_marks < 0:
+                pass_marks = 33.0
         except (ValueError, TypeError):
             pass_marks = 33.0
         try:
@@ -439,11 +448,13 @@ def create_paper():
 
 @questions_bp.route('/<int:paper_id>/edit', methods=['GET', 'POST'])
 @login_required
+@staff_required
 def edit_paper(paper_id):
     paper = get_scoped_or_404(QuestionPaper, paper_id)
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
+    class_ids = [c.id for c in classes]
     exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.desc()).all()
-    subjects = Subject.query.order_by(Subject.name.asc()).all()
+    subjects = Subject.query.filter(Subject.class_id.in_(class_ids)).order_by(Subject.name.asc()).all() if class_ids else []
     unique_subjects = sorted({s.name for s in subjects if s.name})
 
     if request.method == 'POST':
@@ -464,11 +475,15 @@ def edit_paper(paper_id):
         paper.bismillah_text = (request.form.get('bismillah_text') or '').strip()[:150] or None
         paper.duration_text = (request.form.get('duration_text') or '২ ঘণ্টা ৩০ মিনিট').strip()[:60]
         try:
-            paper.full_marks = float(request.form.get('full_marks') or 100)
+            fm_val = float(request.form.get('full_marks') or 100)
+            if math.isfinite(fm_val) and fm_val >= 0:
+                paper.full_marks = fm_val
         except (ValueError, TypeError):
             pass
         try:
-            paper.pass_marks = float(request.form.get('pass_marks') or 33)
+            pm_val = float(request.form.get('pass_marks') or 33)
+            if math.isfinite(pm_val) and pm_val >= 0:
+                paper.pass_marks = pm_val
         except (ValueError, TypeError):
             pass
         paper.instructions = (request.form.get('instructions') or '').strip() or None
@@ -511,6 +526,7 @@ def edit_paper(paper_id):
 
 @questions_bp.route('/<int:paper_id>/duplicate', methods=['POST'])
 @login_required
+@staff_required
 def duplicate_paper(paper_id):
     src = get_scoped_or_404(QuestionPaper, paper_id)
     clone = QuestionPaper(
@@ -543,6 +559,7 @@ def duplicate_paper(paper_id):
 
 @questions_bp.route('/<int:paper_id>/delete', methods=['POST'])
 @login_required
+@staff_required
 def delete_paper(paper_id):
     paper = get_scoped_or_404(QuestionPaper, paper_id)
     title = paper.title
@@ -555,6 +572,7 @@ def delete_paper(paper_id):
 
 @questions_bp.route('/<int:paper_id>/print')
 @login_required
+@staff_required
 def print_paper(paper_id):
     paper = get_scoped_or_404(QuestionPaper, paper_id)
     setting = get_tenant_setting()

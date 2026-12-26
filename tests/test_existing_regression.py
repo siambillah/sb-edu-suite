@@ -88,7 +88,7 @@ class TestExistingRegression(BaseTestCase):
             self.assertEqual(resp.status_code, 200)
             html = resp.get_data(as_text=True)
             self.assertIn("Regression Ideal School", html)
-            self.assertIn("Quick Result Lookup", html)
+            self.assertIn('href="/results"', html)
 
         expected_redirects = [
             ("admin1", "/dashboard"),
@@ -354,7 +354,7 @@ class TestExistingRegression(BaseTestCase):
             self.assertIsNone(tx_after.voucher_id)
 
         # 2. FK-safe delete_teacher
-        self.client.get(f"/teacher/delete/{ids['teacher_id']}")
+        self.client.post(f"/teacher/delete/{ids['teacher_id']}")
         with self.app.app_context():
             self.assertIsNone(db.session.get(User, ids["teacher_id"]))
             self.assertIsNone(db.session.get(StaffProfile, staff_id).user_id)

@@ -188,6 +188,8 @@ def ensure_database_schema_for_engine(engine):
             ("phone", "VARCHAR(30)"),
             ("is_main", bool_true),
             ("is_active", bool_true),
+            ("enabled_modules", "TEXT"),
+            ("feature_flags", "TEXT"),
         ],
         "class_level": [
             ("tenant_id", "INTEGER"),
@@ -227,12 +229,8 @@ def ensure_database_schema_for_engine(engine):
         "staff_profile": [
             ("photo_path", "VARCHAR(255)"),
         ],
-        "branch": [
-            ("enabled_modules", "TEXT"),
-            ("feature_flags", "TEXT"),
-        ],
         "website_notice": [
-            ("show_as_popup", "BOOLEAN DEFAULT 0"),
+            ("show_as_popup", bool_false),
             ("popup_expires_at", "VARCHAR(20)"),
         ],
         "subject": [

@@ -53,7 +53,7 @@ jobs:
             installer/**
             2025 Data/**
             tests/**
-            tools/**
+            tools/license_keygen.py
             *.bat
             *.spec
             Student_Data.xlsx

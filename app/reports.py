@@ -1,4 +1,5 @@
 import io
+from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file
 from flask_login import login_required, current_user
 from sqlalchemy.orm import joinedload
@@ -18,6 +19,17 @@ from app.services.excel_handler import generate_xlsx_bytes
 from app.services.share_service import build_result_share_message, build_whatsapp_url
 
 reports_bp = Blueprint('reports', __name__)
+
+
+def _safe_referrer_url(fallback_url):
+    ref = (request.referrer or '').strip()
+    if not ref:
+        return fallback_url
+    parsed = urlparse(ref)
+    if parsed.scheme in ('', 'http', 'https'):
+        if not parsed.netloc or parsed.netloc == request.host:
+            return ref
+    return fallback_url
 
 
 def safe_int(value):
@@ -85,7 +97,7 @@ def compute_term_class_results(c_id, e_id, s_id=None, session_year=None):
     """একটি ক্লাসের নির্দিষ্ট সেমিস্টারের সম্পূর্ণ ট্যাবুলেশন ও মেরিট পজিশন তৈরি করে।"""
     students = _get_students_for_class(c_id, s_id=s_id, session_year=session_year, exam_id=e_id)
     subjects = Subject.query.filter_by(class_id=c_id).all()
-    full_marks_total = sum(sub.full_marks for sub in subjects)
+    full_marks_total = sum((sub.full_marks or 100) for sub in subjects)
 
     st_ids = [s.id for s in students]
     marks_map = {}
@@ -188,7 +200,7 @@ def compute_annual_class_results(c_id, e1_id, e2_id, e3_id, s_id=None, session_y
     """২০২৫ ফরম্যাটে (১ম সেমিস্টার ২৫% + ২য় সেমিস্টার ২৫% + ৩য় সেমিস্টার ৫০%) বার্ষিক ফলাফল ও র‍্যাঙ্ক তৈরি করে।"""
     students = _get_students_for_class(c_id, s_id=s_id, session_year=session_year, exam_id=e3_id)
     subjects_list = Subject.query.filter_by(class_id=c_id).all()
-    full_marks_total = sum(sub.full_marks for sub in subjects_list)
+    full_marks_total = sum((sub.full_marks or 100) for sub in subjects_list)
 
     st_ids = [s.id for s in students]
     ex_ids = [eid for eid in (e1_id, e2_id, e3_id) if eid is not None]
@@ -233,19 +245,23 @@ def compute_annual_class_results(c_id, e1_id, e2_id, e3_id, s_id=None, session_y
                 calc = calculate_single_term_result(mark_record.semester_mark, mark_record.monthly_mark, full_marks, has_monthly)
                 return float(calc['total_obtained'])
 
-            raw1 = get_raw_total(m1, subject.full_marks, subject.has_monthly_exam)
-            raw2 = get_raw_total(m2, subject.full_marks, subject.has_monthly_exam)
-            raw3 = get_raw_total(m3, subject.full_marks, subject.has_monthly_exam)
+            fm_sub = float(subject.full_marks or 100)
+            raw1 = get_raw_total(m1, fm_sub, subject.has_monthly_exam)
+            raw2 = get_raw_total(m2, fm_sub, subject.has_monthly_exam)
+            raw3 = get_raw_total(m3, fm_sub, subject.has_monthly_exam)
 
             t1 = raw1 * 0.25
             t2 = raw2 * 0.25
             t3 = raw3 * 0.50
             sub_grand_total = round(t1 + t2 + t3, 2)
 
-            sub_pct = (sub_grand_total / subject.full_marks) * 100.0 if subject.full_marks > 0 else 0.0
-            gpa_info = calculate_gpa(sub_pct, full_marks=subject.full_marks, raw_obtained=sub_grand_total)
+            sub_pct = (sub_grand_total / fm_sub) * 100.0 if fm_sub > 0 else 0.0
+            gpa_info = calculate_gpa(sub_pct, full_marks=fm_sub, raw_obtained=sub_grand_total)
             gpa, grade = gpa_info['point'], gpa_info['grade']
             is_fail = (grade == 'F') or bool(m3 and m3.is_absent)
+            if is_fail:
+                grade = 'F'
+                gpa = 0.0
 
             student_data['subject_marks'][subject.name] = {
                 'raw1': round(raw1, 2),
@@ -296,15 +312,15 @@ def compute_annual_class_results(c_id, e1_id, e2_id, e3_id, s_id=None, session_y
 
         processed_results.append(student_data)
 
-    # ২০২৫ Final Result.xlsx অনুযায়ী পজিশন নির্ণয় (মোট প্রাপ্ত নম্বর / Average % এর ক্রমানুসারে)
+    # পজিশন নির্ণয়: উত্তীর্ণ শিক্ষার্থীরা আগে (মোট প্রাপ্ত নম্বর অনুযায়ী), তারপর অকৃতকার্যরা
     active_pool = [r for r in processed_results if r['exact_total_obtained'] > 0]
-    active_pool.sort(key=lambda x: x['exact_total_obtained'], reverse=True)
+    active_pool.sort(key=lambda x: (x['failed_subjects'] == 0, x['exact_total_obtained']), reverse=True)
 
     rank_map = {}
     current_rank = 0
     prev_val = None
     for idx, item in enumerate(active_pool, start=1):
-        val = round(item['exact_total_obtained'], 4)
+        val = (item['failed_subjects'] == 0, round(item['exact_total_obtained'], 4))
         if val != prev_val:
             current_rank = idx
             prev_val = val
@@ -636,7 +652,7 @@ def compute_monthly_class_results(c_id, e_id, s_id=None, session_year=None):
                 if mark_record.is_absent:
                     obtained = 'Abs'
                 else:
-                    obtained = round(mark_record.monthly_mark, 2)
+                    obtained = round(float(mark_record.monthly_mark or 0.0), 2)
             else:
                 obtained = '-'
 
@@ -825,13 +841,13 @@ def export_excel():
 
     if not c_id:
         flash("Please select a Class first to export Excel.", "warning")
-        return redirect(request.referrer or url_for('main.index'))
+        return redirect(_safe_referrer_url(url_for('main.index')))
 
     exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.asc()).all()
 
     if report_type == 'monthly':
         e_id = e_id or (exams[0].id if exams else None)
-        exam_obj = Exam.query.get(e_id)
+        exam_obj = scope_model_query(Exam.query.filter_by(id=e_id), Exam).first() if e_id else None
         results, subjects, full_marks_total = compute_monthly_class_results(c_id, e_id, s_id, session_year=session_year)
         header = ['Roll', 'Student ID', 'Student Name', 'Full Marks']
         for sub in subjects:
@@ -904,7 +920,7 @@ def export_excel():
 
     else:  # term tabulation
         e_id = e_id or (exams[0].id if exams else None)
-        exam_obj = Exam.query.get(e_id)
+        exam_obj = scope_model_query(Exam.query.filter_by(id=e_id), Exam).first() if e_id else None
         results, subjects, full_marks_total = compute_term_class_results(c_id, e_id, s_id, session_year=session_year)
         header = ['Roll', 'Student ID', 'Student Name', 'Full Marks']
         for sub in subjects:
@@ -1031,10 +1047,6 @@ def id_cards():
     if card_template not in ('classic', 'wave', 'royal', 'minimal'):
         card_template = 'classic'
     card_font = (request.args.get('card_font') or default_font).strip()
-    if request.args.get('submitted') == '1' and setting and getattr(current_user, 'role', None) in ('admin', 'superadmin'):
-        if getattr(setting, 'id_card_font_choice', None) != card_font:
-            setting.id_card_font_choice = card_font[:120]
-            db.session.commit()
 
     # Field visibility toggles (default all ON when form first opened)
     submitted = request.args.get('submitted') == '1'

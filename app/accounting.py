@@ -2,6 +2,7 @@ import base64
 import csv
 import io
 import math
+import re
 from datetime import datetime
 
 from flask import (
@@ -588,6 +589,7 @@ def profit_loss():
     period_label = selected_month or (
         f"{date_from}_to_{date_to}" if (date_from or date_to) else 'All'
     )
+    safe_period = re.sub(r'[^A-Za-z0-9._-]+', '_', str(period_label or 'All')).strip('_') or 'All'
 
     export_fmt = (request.args.get('export') or '').strip().lower()
     if export_fmt == 'xlsx':
@@ -630,7 +632,7 @@ def profit_loss():
             xlsx_io,
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             as_attachment=True,
-            download_name=f"Profit_Loss_{period_label}.xlsx",
+            download_name=f"Profit_Loss_{safe_period}.xlsx",
         )
 
     if export_fmt == 'csv':
@@ -660,7 +662,7 @@ def profit_loss():
             si.getvalue(),
             mimetype='text/csv; charset=utf-8',
             headers={
-                'Content-Disposition': f'attachment; filename="Profit_Loss_{period_label}.csv"'
+                'Content-Disposition': f'attachment; filename="Profit_Loss_{safe_period}.csv"'
             },
         )
 

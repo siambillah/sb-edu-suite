@@ -19,6 +19,7 @@ from app.models import (
     AuditLog,
     BiometricDevice,
     Branch,
+    ClassFeeStructure,
     ClassLevel,
     ClassRoutine,
     Exam,
@@ -161,6 +162,7 @@ def factory_reset_database(
     FeePayment.query.delete(synchronize_session=False)
     TeacherSubject.query.delete(synchronize_session=False)
     AuditLog.query.delete(synchronize_session=False)
+    ClassFeeStructure.query.delete(synchronize_session=False)
     Student.query.delete(synchronize_session=False)
     Subject.query.delete(synchronize_session=False)
     Section.query.delete(synchronize_session=False)

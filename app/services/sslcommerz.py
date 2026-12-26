@@ -210,7 +210,7 @@ def finalize_valid_transaction(
     if raw_payload is not None:
         if isinstance(raw_payload, (dict, list)):
             tx.raw_response = json.dumps(raw_payload, default=str, ensure_ascii=False)
-            if raw_payload.get('val_id') and not tx.val_id:
+            if isinstance(raw_payload, dict) and raw_payload.get('val_id') and not tx.val_id:
                 tx.val_id = str(raw_payload.get('val_id'))[:80]
         else:
             tx.raw_response = str(raw_payload)

@@ -116,10 +116,14 @@ def main():
     parser = argparse.ArgumentParser(description="SB EduSuite Automated Multi-Tenant Backup")
     parser.add_argument("--data-dir", default=None, help="Override SB_DATA_DIR")
     parser.add_argument("--output-dir", default=None, help="Backup destination directory")
+    try:
+        default_keep_days = int((os.environ.get("SB_BACKUP_KEEP_DAYS") or "14").strip() or "14")
+    except ValueError:
+        default_keep_days = 14
     parser.add_argument(
         "--keep-days",
         type=int,
-        default=int(os.environ.get("SB_BACKUP_KEEP_DAYS", "14")),
+        default=default_keep_days,
         help="Days of backups to retain (default: 14)",
     )
     parser.add_argument("--dry-run", action="store_true", help="List targets without writing backups")

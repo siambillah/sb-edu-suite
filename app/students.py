@@ -55,7 +55,7 @@ def get_next_roll_for_class(class_id, session_year='2026', section_id=None):
     """নির্ধারিত ক্লাসের পরবর্তী ২-ডিজিট রোল নম্বর বের করে।"""
     if not class_id:
         return "01"
-    query = scope_model_query(Student.query, Student, include_branch=False).filter_by(class_id=int(class_id))
+    query = scope_model_query(Student.query, Student).filter_by(class_id=int(class_id))
     if session_year:
         query = query.filter_by(session_year=str(session_year))
     if section_id:
@@ -80,6 +80,8 @@ def api_next_student_id():
 
     if not class_id:
         return jsonify({'roll_number': '', 'student_uid': ''})
+
+    get_scoped_or_404(ClassLevel, class_id)
 
     if not roll_input:
         roll_2d = get_next_roll_for_class(class_id, session_year)
@@ -125,11 +127,22 @@ def promote_students():
         from_session = (request.form.get('from_session') or '2025').strip()
         to_session = (request.form.get('to_session') or '2026').strip()
         target_class_filter = safe_int(request.form.get('from_class_id'))
-        roll_rule = request.form.get('roll_rule', 'merit')  # 'merit' or 'keep'
-        create_exams = request.form.get('create_2026_exams') == 'on'
+        explicit_to_class = safe_int(request.form.get('to_class_id'))
+        roll_rule = (request.form.get('roll_mode') or request.form.get('roll_rule') or 'merit').strip().lower()
+        if roll_rule not in ('merit', 'keep'):
+            roll_rule = 'merit'
+        raw_create_exams = request.form.get('create_2026_exams')
+        create_exams = True if raw_create_exams is None else (raw_create_exams in ('on', '1', 'true', 'yes'))
 
         if from_session == to_session:
             flash('❌ Source Session এবং Target Session একই হতে পারবে না!', 'danger')
+            return redirect(url_for('students.promote_students'))
+
+        if target_class_filter and target_class_filter not in class_map:
+            flash('❌ নির্বাচিত Source ক্লাসটি পাওয়া যায়নি।', 'danger')
+            return redirect(url_for('students.promote_students'))
+        if explicit_to_class and explicit_to_class not in class_map:
+            flash('❌ নির্বাচিত Target ক্লাসটি পাওয়া যায়নি।', 'danger')
             return redirect(url_for('students.promote_students'))
 
         # ২০২৬ সালের জন্য ৩টি সেমিস্টার পরীক্ষা অটো তৈরি করা (যদি না থাকে)
@@ -152,23 +165,35 @@ def promote_students():
         if len(exams_from) < 3:
             exams_from = exams_base_q.order_by(Exam.id.asc()).all()
 
-        # Pre-load existing target-session (name_en, class_id) set in 1 query
-        existing_target_keys = set(
+        # Pre-load existing target-session markers to avoid duplicate re-promotion while allowing same-name peers
+        existing_rows = (
             scope_model_query(Student.query, Student, include_branch=False)
             .filter_by(session_year=str(to_session))
-            .with_entities(Student.name_en, Student.class_id)
+            .with_entities(Student.name_en, Student.class_id, Student.previous_class, Student.father_name)
             .all()
         )
+        existing_prev_keys = {(r[2], r[1]) for r in existing_rows if r[2]}
+        existing_identity_keys = {(r[0], r[3] or '', r[1]) for r in existing_rows}
 
         def _cls_sort_key(c):
             code_num = safe_int(c.class_code)
             return (0 if code_num is not None else 1, code_num if code_num is not None else 9999, c.id)
 
-        ordered_classes = sorted(classes, key=_cls_sort_key)
-        next_class_map = {
-            ordered_classes[i].id: ordered_classes[i + 1].id
-            for i in range(len(ordered_classes) - 1)
-        }
+        # Build next_class_map per branch so "All Branches" never promotes across different branches
+        by_branch = {}
+        for c in classes:
+            by_branch.setdefault(c.branch_id, []).append(c)
+        next_class_map = {}
+        ordered_classes = []
+        for _b_key, b_classes in by_branch.items():
+            b_sorted = sorted(b_classes, key=_cls_sort_key)
+            ordered_classes.extend(b_sorted)
+            for i in range(len(b_sorted) - 1):
+                next_class_map[b_sorted[i].id] = b_sorted[i + 1].id
+
+        if target_class_filter and explicit_to_class:
+            next_class_map[target_class_filter] = explicit_to_class
+
         source_classes = [target_class_filter] if target_class_filter else [c.id for c in ordered_classes if c.id in next_class_map]
         promoted_count = 0
         skipped_count = 0
@@ -178,6 +203,7 @@ def promote_students():
             if not next_cid or next_cid not in class_map:
                 continue
             src_cls_name = class_map[src_cid].name
+            next_cls_obj = class_map[next_cid]
 
             src_students = (
                 scope_model_query(Student.query, Student)
@@ -210,15 +236,20 @@ def promote_students():
                     merit_order.append((s, '-'))
 
             for idx, (old_st, pos_str) in enumerate(merit_order, start=1):
-                if (old_st.name_en, next_cid) in existing_target_keys:
+                prev_info = f"{src_cls_name} ({from_session} | Old ID: {old_st.student_uid or old_st.roll_number} | Merit: {pos_str})"
+                ident_key = (old_st.name_en, old_st.father_name or '', next_cid)
+                if (prev_info, next_cid) in existing_prev_keys or ident_key in existing_identity_keys:
                     skipped_count += 1
                     continue
 
                 new_roll = f"{idx:02d}" if roll_rule == 'merit' else format_roll_2digit(old_st.roll_number)
                 st_tid = old_st.tenant_id if old_st.tenant_id is not None else tid
-                st_bid = old_st.branch_id if old_st.branch_id is not None else _resolve_write_branch_id(next_cid)
+                st_bid = (
+                    next_cls_obj.branch_id
+                    if next_cls_obj.branch_id is not None
+                    else (old_st.branch_id if old_st.branch_id is not None else _resolve_write_branch_id(next_cid))
+                )
                 new_uid = generate_student_uid(to_session, next_cid, new_roll, tenant_id=st_tid)
-                prev_info = f"{src_cls_name} ({from_session} | Old ID: {old_st.student_uid or old_st.roll_number} | Merit: {pos_str})"
 
                 promoted_st = Student(
                     tenant_id=st_tid,
@@ -246,7 +277,8 @@ def promote_students():
                 )
                 db.session.add(promoted_st)
                 db.session.flush()
-                existing_target_keys.add((old_st.name_en, next_cid))
+                existing_prev_keys.add((prev_info, next_cid))
+                existing_identity_keys.add(ident_key)
                 promoted_count += 1
 
         db.session.commit()
@@ -275,13 +307,22 @@ def promote_students():
     map_2026 = {cid: int(cnt or 0) for cid, cnt in rows_2026}
     session_2025_counts = {c.id: map_2025.get(c.id, 0) for c in classes}
     session_2026_counts = {c.id: map_2026.get(c.id, 0) for c in classes}
+    summary = [
+        {
+            'class_obj': c,
+            'count_2025': session_2025_counts.get(c.id, 0),
+            'count_2026': session_2026_counts.get(c.id, 0),
+        }
+        for c in classes
+    ]
 
     return render_template(
         'promote_students.html',
         classes=classes,
         class_map=class_map,
         session_2025_counts=session_2025_counts,
-        session_2026_counts=session_2026_counts
+        session_2026_counts=session_2026_counts,
+        summary=summary,
     )
 
 
@@ -315,6 +356,11 @@ def add_student():
             flash(f'🔒 আপনার প্ল্যানের সর্বোচ্চ শিক্ষার্থী সীমা ({tenant.max_students}) পূর্ণ হয়েছে।', 'warning')
             return redirect(url_for('students.students_list'))
 
+        name_en = (request.form.get('name_en') or '').strip()
+        if not name_en:
+            flash('❌ শিক্ষার্থীর ইংরেজি নাম (Name EN) অবশ্যই দিতে হবে।', 'danger')
+            return redirect(url_for('students.add_student'))
+
         photo_file = request.files.get('photo')
         photo_name = 'default.png'
 
@@ -322,6 +368,10 @@ def add_student():
         if class_id:
             get_scoped_or_404(ClassLevel, class_id)
         section_id = safe_int(request.form.get('section_id'))
+        if section_id:
+            valid_sec = Section.query.filter_by(id=section_id, class_id=class_id).first() if class_id else None
+            if not valid_sec:
+                section_id = None
         session_year = (request.form.get('session_year') or '2026').strip()
 
         raw_roll = (request.form.get('roll_number') or '').strip()
@@ -350,7 +400,7 @@ def add_student():
             branch_id=bid,
             student_uid=student_uid,
             session_year=session_year,
-            name_en=request.form.get('name_en'),
+            name_en=name_en,
             name_bn=request.form.get('name_bn'),
             roll_number=roll_2d,
             class_id=class_id,
@@ -387,10 +437,18 @@ def edit_student(id):
     class_ids = [c.id for c in classes]
 
     if request.method == 'POST':
+        name_en = (request.form.get('name_en') or '').strip()
+        if not name_en:
+            flash('❌ শিক্ষার্থীর ইংরেজি নাম (Name EN) অবশ্যই দিতে হবে।', 'danger')
+            return redirect(url_for('students.edit_student', id=id))
+
         class_id = safe_int(request.form.get('class_id'))
-        if class_id:
-            get_scoped_or_404(ClassLevel, class_id)
+        cls_obj = get_scoped_or_404(ClassLevel, class_id) if class_id else None
         section_id = safe_int(request.form.get('section_id'))
+        if section_id:
+            valid_sec = Section.query.filter_by(id=section_id, class_id=class_id).first() if class_id else None
+            if not valid_sec:
+                section_id = None
         session_year = (request.form.get('session_year') or student.session_year or '2026').strip()
         roll_2d = format_roll_2digit(request.form.get('roll_number') or student.roll_number)
 
@@ -398,6 +456,8 @@ def edit_student(id):
         student.roll_number = roll_2d
         student.class_id = class_id
         student.section_id = section_id
+        if cls_obj and cls_obj.branch_id is not None:
+            student.branch_id = cls_obj.branch_id
         student.student_uid = generate_student_uid(
             session_year, class_id, roll_2d, exclude_student_id=student.id, tenant_id=student.tenant_id
         )
@@ -415,7 +475,7 @@ def edit_student(id):
             save_compressed_image(photo_file, os.path.join(upload_dir, photo_name), max_size=(800, 800), quality=84)
             student.photo = photo_name
 
-        student.name_en = request.form.get('name_en')
+        student.name_en = name_en
         student.name_bn = request.form.get('name_bn')
         student.dob = request.form.get('dob')
         student.gender = request.form.get('gender')
@@ -472,7 +532,7 @@ def import_students():
     default_class_id = safe_int(request.form.get('class_id'))
     default_session = (request.form.get('session_year') or '2026').strip()
 
-    if not file or not file.filename.endswith('.xlsx'):
+    if not file or not file.filename or not file.filename.lower().endswith('.xlsx'):
         flash('Please upload a valid Excel file (.xlsx)', 'danger')
         return redirect(url_for('students.students_list'))
 
@@ -563,7 +623,10 @@ def import_students():
                 'bgs': 'BGS', 'science': 'Science', 'islam': 'Islam'
             }
 
-            exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.asc()).all()
+            exams_q = scope_model_query(Exam.query, Exam)
+            exams = exams_q.filter_by(year=str(default_session)).order_by(Exam.id.asc()).all()
+            if not exams:
+                exams = exams_q.order_by(Exam.id.asc()).all()
             e1_id = exams[0].id if len(exams) > 0 else None
             e2_id = exams[1].id if len(exams) > 1 else None
             e3_id = exams[2].id if len(exams) > 2 else None
@@ -659,7 +722,7 @@ def _save_optimized_student_photo(raw_bytes, dest_path):
 
 
 def _find_student_for_photo_stem(stem, class_id=None, session_year=None):
-    """ফাইলের নাম থেকে শিক্ষার্থী খুঁজে বের করে (যেমন: 20261001.jpg, 20261001_Rahim.jpg বা ক্লাস সিলেক্ট থাকলে 01.jpg)।"""
+    """ফাইলের নাম থেকে শিক্ষার্থী খুঁজে বের করে (যেমন: 20261001.jpg, T2-20261001_Rahim.jpg বা ক্লাস সিলেক্ট থাকলে 01.jpg)।"""
     key = str(stem or '').strip()
     if not key:
         return None
@@ -667,8 +730,13 @@ def _find_student_for_photo_stem(stem, class_id=None, session_year=None):
     st = st_q.filter_by(student_uid=key).first()
     if st:
         return st
-    first_tok = key.split('_')[0].split('-')[0].strip()
-    if first_tok:
+    underscore_tok = key.split('_')[0].strip()
+    if underscore_tok and underscore_tok != key:
+        st = st_q.filter_by(student_uid=underscore_tok).first()
+        if st:
+            return st
+    first_tok = underscore_tok.split('-')[0].strip() if underscore_tok else ''
+    if first_tok and first_tok not in (key, underscore_tok):
         st = st_q.filter_by(student_uid=first_tok).first()
         if st:
             return st
@@ -725,6 +793,8 @@ def bulk_upload_photos():
         else:
             unmatched.append(base)
 
+    max_zip_files = 500
+    max_zip_uncompressed = 150 * 1024 * 1024
     for f in uploaded_files:
         if not f or not f.filename:
             continue
@@ -733,9 +803,20 @@ def bulk_upload_photos():
             try:
                 raw_zip = f.read()
                 with zipfile.ZipFile(io.BytesIO(raw_zip), 'r') as zf:
-                    for member in zf.namelist():
-                        if not member.endswith('/'):
-                            process_image_entry(member, zf.read(member))
+                    infos = [zi for zi in zf.infolist() if not zi.is_dir()]
+                    if len(infos) > max_zip_files:
+                        flash(f'⚠️ ZIP ফাইলে সর্বোচ্চ {max_zip_files}টি ছবি অনুমোদিত।', 'warning')
+                        continue
+                    total_bytes = 0
+                    for zi in infos:
+                        if zi.file_size > 20 * 1024 * 1024:
+                            unmatched.append(os.path.basename(zi.filename))
+                            continue
+                        total_bytes += zi.file_size
+                        if total_bytes > max_zip_uncompressed:
+                            flash('⚠️ ZIP আনকম্প্রেসড সাইজ সীমা (150MB) অতিক্রম করেছে।', 'warning')
+                            break
+                        process_image_entry(zi.filename, zf.read(zi.filename))
             except zipfile.BadZipFile:
                 flash(f'❌ {fname} একটি বৈধ ZIP ফাইল নয়।', 'danger')
         else:

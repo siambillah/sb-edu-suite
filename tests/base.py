@@ -11,7 +11,7 @@ PROD_DB_PATH = os.path.abspath(r"d:\AG_Backup\Projects\sb-result-app\school_data
 class BaseTestCase(unittest.TestCase):
     """Base test case enforcing strict isolated temporary SB_DATA_DIR per test."""
 
-    ENV_KEYS = ("SB_DATA_DIR", "DATABASE_URL", "SB_SECRET_KEY", "SB_BASE_DOMAIN")
+    ENV_KEYS = ("SB_DATA_DIR", "DATABASE_URL", "SB_SECRET_KEY", "SB_BASE_DOMAIN", "SB_DEV_ALL_MODULES")
     CREATE_APP = True
 
     def setUp(self):
@@ -21,6 +21,7 @@ class BaseTestCase(unittest.TestCase):
 
         self.temp_dir = tempfile.TemporaryDirectory(prefix="sb_test_")
         os.environ["SB_DATA_DIR"] = self.temp_dir.name
+        os.environ["SB_DEV_ALL_MODULES"] = "0"
         os.environ.pop("DATABASE_URL", None)
         os.environ.pop("SB_BASE_DOMAIN", None)
 

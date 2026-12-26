@@ -298,7 +298,7 @@ def _build_matrix(text: str):
         for i in range(8):
             mat[8][size - 1 - i] = bool((fbits >> i) & 1)
         for i in range(7):
-            mat[size - 7 + i][8] = bool((fbits >> (14 - i)) & 1)
+            mat[size - 1 - i][8] = bool((fbits >> (14 - i)) & 1)
 
     def penalty_score(mat) -> int:
         score = 0

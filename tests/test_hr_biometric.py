@@ -185,13 +185,26 @@ class TestHRAndBiometric(BaseTestCase):
 
         # Missing/wrong API key -> 403
         self.assertEqual(
-            self.client.post("/iclock/cdata?SN=ZK-T2&table=ATTLOG", data="101\t2026-04-06 08:00:00").status_code,
+            self.client.post(
+                "/iclock/cdata?SN=ZK-T2&table=ATTLOG",
+                headers={"Host": "school2.localhost"},
+                data="101\t2026-04-06 08:00:00",
+            ).status_code,
             403,
         )
-        # Valid API key on T2 device must NOT match T1 staff PIN 101
+        # Cross-tenant host access (T1 host using T2 device SN + key) -> 403
+        self.assertEqual(
+            self.client.post(
+                "/iclock/cdata?SN=ZK-T2&table=ATTLOG",
+                headers={"X-API-Key": "secret-t2-key"},
+                data="101\t2026-04-06 08:00:00",
+            ).status_code,
+            403,
+        )
+        # Valid API key on T2 host & T2 device must NOT match T1 staff PIN 101
         with self.client.post(
             "/iclock/cdata?SN=ZK-T2&table=ATTLOG",
-            headers={"X-API-Key": "secret-t2-key"},
+            headers={"Host": "school2.localhost", "X-API-Key": "secret-t2-key"},
             data="101\t2026-04-06 08:00:00",
         ) as resp:
             self.assertEqual(resp.status_code, 200)

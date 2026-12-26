@@ -193,8 +193,10 @@ class Subject(db.Model):
         fm = int(self.full_marks or 100)
         mfm = int(self.monthly_full_marks if self.monthly_full_marks is not None else 30)
         if mfm < 1:
-            mfm = 30
-        if mfm > fm:
+            mfm = min(30, max(1, fm - 1)) if fm > 1 else 1
+        if fm > 1 and mfm >= fm:
+            mfm = fm - 1
+        elif mfm > fm:
             mfm = fm
         return mfm
 
@@ -204,7 +206,7 @@ class Subject(db.Model):
         if not self.has_monthly_exam:
             return fm
         rem = fm - self.effective_monthly_marks
-        return rem if rem > 0 else fm
+        return rem if rem > 0 else 0
 
 
 # ৫. Student Table (শিক্ষার্থীর তথ্য)
@@ -806,7 +808,7 @@ def get_student_attendance_summary(student_id, session_year=None):
     records = q.all()
     total_days = len(records)
     if total_days == 0:
-        return {'total_days': 0, 'present': 0, 'late': 0, 'absent': 0, 'percentage': None}
+        return {'total_days': 0, 'present': 0, 'late': 0, 'absent': 0, 'effective_present': 0, 'percentage': None}
     present = sum(1 for r in records if r.status == 'Present')
     late = sum(1 for r in records if r.status == 'Late')
     absent = sum(1 for r in records if r.status == 'Absent')
@@ -1029,6 +1031,7 @@ def calculate_student_due_summary(student, payments=None):
     total_paid = 0.0
     total_discount = 0.0
     partial_due = 0.0
+    due_settlement = 0.0
     paid_months = set()
 
     for fp in payments:
@@ -1037,11 +1040,17 @@ def calculate_student_due_summary(student, payments=None):
         paid = float(fp.paid_amount or 0.0)
         total_paid += paid
         total_discount += disc
-        net_due_item = max(0.0, (amt - disc) - paid)
-        partial_due += net_due_item
-        if (fp.fee_type or '').strip().lower() in ('monthly tuition', 'monthly fee', 'tuition', 'মাসিক বেতন'):
+        ftype_lo = (fp.fee_type or '').strip().lower()
+        if ftype_lo in ('due payment', 'due', 'বকেয়া পরিশোধ', 'বকেয়া'):
+            due_settlement += (paid + disc)
+        else:
+            net_due_item = max(0.0, (amt - disc) - paid)
+            partial_due += net_due_item
+        if ftype_lo in ('monthly tuition', 'monthly fee', 'tuition', 'মাসিক বেতন'):
             if fp.month_name and str(fp.month_name).strip():
                 paid_months.add(str(fp.month_name).strip().lower())
+
+    partial_due = max(0.0, partial_due - due_settlement)
 
     monthly_fee = float(fs.monthly_fee or 0.0) if fs else 0.0
     exam_fee = float(fs.exam_fee or 0.0) if fs else 0.0

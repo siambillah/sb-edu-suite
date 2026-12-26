@@ -282,12 +282,13 @@ def tenants():
         is_def = (t.slug == 'default') or (t.id == 1)
         is_isolated = (not is_def) and tenant_db_exists(t.slug)
         if is_def:
-            st_cnt = Student.query.filter((Student.tenant_id == t.id) | (Student.tenant_id.is_(None))).count()
-            br_cnt = Branch.query.filter((Branch.tenant_id == t.id) | (Branch.tenant_id.is_(None))).count()
-            adm_user = User.query.filter(
-                ((User.tenant_id == t.id) | (User.tenant_id.is_(None))),
-                User.role.in_(['admin', 'superadmin']),
-            ).first()
+            with tenant_db_context(current_app, t):
+                st_cnt = Student.query.filter((Student.tenant_id == t.id) | (Student.tenant_id.is_(None))).count()
+                br_cnt = Branch.query.filter((Branch.tenant_id == t.id) | (Branch.tenant_id.is_(None))).count()
+                adm_user = User.query.filter(
+                    ((User.tenant_id == t.id) | (User.tenant_id.is_(None))),
+                    User.role.in_(['admin', 'superadmin']),
+                ).first()
         elif is_isolated:
             with tenant_db_context(current_app, t):
                 st_cnt = Student.query.count()
@@ -930,8 +931,9 @@ def health_monitor():
         wal_mb = _file_mb(db_p + '-wal')
         try:
             if is_def:
-                st_cnt = Student.query.filter((Student.tenant_id == t.id) | (Student.tenant_id.is_(None))).count()
-                usr_cnt = User.query.filter((User.tenant_id == t.id) | (User.tenant_id.is_(None))).count()
+                with tenant_db_context(current_app, t):
+                    st_cnt = Student.query.filter((Student.tenant_id == t.id) | (Student.tenant_id.is_(None))).count()
+                    usr_cnt = User.query.filter((User.tenant_id == t.id) | (User.tenant_id.is_(None))).count()
             elif exists:
                 with tenant_db_context(current_app, t):
                     st_cnt = Student.query.count()

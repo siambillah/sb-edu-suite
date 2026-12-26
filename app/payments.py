@@ -375,7 +375,7 @@ def sslc_success():
         return redirect(url_for('payments.pay_portal'))
 
     tx = scope_model_query(
-        PaymentTransaction.query.filter_by(tran_id=tran_id),
+        PaymentTransaction.query.filter_by(tran_id=tran_id, gateway='sslcommerz'),
         PaymentTransaction,
         include_branch=False,
     ).first()
@@ -430,9 +430,9 @@ def sslc_success():
 @module_required('online_payment')
 def sslc_fail():
     tran_id = (request.values.get('tran_id') or '').strip()
-    if tran_id:
+    if tran_id and request.method == 'POST':
         tx = scope_model_query(
-            PaymentTransaction.query.filter_by(tran_id=tran_id),
+            PaymentTransaction.query.filter_by(tran_id=tran_id, gateway='sslcommerz'),
             PaymentTransaction,
             include_branch=False,
         ).first()
@@ -448,9 +448,9 @@ def sslc_fail():
 @module_required('online_payment')
 def sslc_cancel():
     tran_id = (request.values.get('tran_id') or '').strip()
-    if tran_id:
+    if tran_id and request.method == 'POST':
         tx = scope_model_query(
-            PaymentTransaction.query.filter_by(tran_id=tran_id),
+            PaymentTransaction.query.filter_by(tran_id=tran_id, gateway='sslcommerz'),
             PaymentTransaction,
             include_branch=False,
         ).first()
@@ -476,7 +476,7 @@ def sslc_ipn():
         return jsonify({'ok': False, 'error': 'Missing tran_id'}), 400
 
     tx = scope_model_query(
-        PaymentTransaction.query.filter_by(tran_id=tran_id),
+        PaymentTransaction.query.filter_by(tran_id=tran_id, gateway='sslcommerz'),
         PaymentTransaction,
         include_branch=False,
     ).first()

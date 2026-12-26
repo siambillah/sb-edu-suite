@@ -302,7 +302,7 @@
 </div>
 
 <script>
-const CLASS_FEE_STRUCTURES = {{ fee_structures_json|safe if fee_structures_json else '{}' }};
+const CLASS_FEE_STRUCTURES = {{ (fee_structures_payload or {}) | tojson }};
 
 function autoFillClassFee() {
     const clsId = document.getElementById('feeClassSelect').value;

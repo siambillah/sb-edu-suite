@@ -62,53 +62,58 @@ def send_sms(recipient, message, setting=None, tenant_id=None, branch_id=None) -
     provider_response = 'Logged locally (no SMS gateway URL configured)'
 
     if gateway_url and rec_str and msg_str:
-        try:
-            # Support placeholder URL templates (e.g. https://sms.example/api?to={recipient}&msg={message}&key={api_key})
-            has_placeholders = any(
-                ph in gateway_url for ph in ('{recipient}', '{phone}', '{to}', '{message}', '{text}', '{api_key}')
-            )
-            if has_placeholders:
-                formatted_url = (
-                    gateway_url
-                    .replace('{recipient}', urllib.parse.quote_plus(rec_str))
-                    .replace('{phone}', urllib.parse.quote_plus(rec_str))
-                    .replace('{to}', urllib.parse.quote_plus(rec_str))
-                    .replace('{message}', urllib.parse.quote_plus(msg_str))
-                    .replace('{text}', urllib.parse.quote_plus(msg_str))
-                    .replace('{api_key}', urllib.parse.quote_plus(api_key))
-                )
-                req = urllib.request.Request(formatted_url, method='GET')
-            else:
-                payload = {
-                    'to': rec_str,
-                    'recipient': rec_str,
-                    'message': msg_str,
-                }
-                if api_key:
-                    payload['api_key'] = api_key
-                encoded = json.dumps(payload).encode('utf-8')
-                req = urllib.request.Request(
-                    gateway_url,
-                    data=encoded,
-                    headers={'Content-Type': 'application/json'},
-                    method='POST',
-                )
-
-            with urllib.request.urlopen(req, timeout=3) as resp:
-                code = getattr(resp, 'status', 200)
-                body = resp.read(500).decode('utf-8', errors='replace')
-                status = 'sent' if 200 <= code < 400 else 'failed'
-                provider_response = f"HTTP {code}: {body}"[:500]
-        except urllib.error.HTTPError as exc:
+        parsed_gw = urllib.parse.urlparse(gateway_url)
+        if parsed_gw.scheme.lower() not in ('http', 'https') or not parsed_gw.netloc:
             status = 'failed'
+            provider_response = 'Invalid SMS gateway URL scheme (must be http or https)'
+        else:
             try:
-                err_body = exc.read(300).decode('utf-8', errors='replace')
-            except Exception:
-                err_body = str(exc)
-            provider_response = f"HTTP {exc.code}: {err_body}"[:500]
-        except Exception as exc:
-            status = 'failed'
-            provider_response = f"Gateway error: {exc}"[:500]
+                # Support placeholder URL templates (e.g. https://sms.example/api?to={recipient}&msg={message}&key={api_key})
+                has_placeholders = any(
+                    ph in gateway_url for ph in ('{recipient}', '{phone}', '{to}', '{message}', '{text}', '{api_key}')
+                )
+                if has_placeholders:
+                    formatted_url = (
+                        gateway_url
+                        .replace('{recipient}', urllib.parse.quote_plus(rec_str))
+                        .replace('{phone}', urllib.parse.quote_plus(rec_str))
+                        .replace('{to}', urllib.parse.quote_plus(rec_str))
+                        .replace('{message}', urllib.parse.quote_plus(msg_str))
+                        .replace('{text}', urllib.parse.quote_plus(msg_str))
+                        .replace('{api_key}', urllib.parse.quote_plus(api_key))
+                    )
+                    req = urllib.request.Request(formatted_url, method='GET')
+                else:
+                    payload = {
+                        'to': rec_str,
+                        'recipient': rec_str,
+                        'message': msg_str,
+                    }
+                    if api_key:
+                        payload['api_key'] = api_key
+                    encoded = json.dumps(payload).encode('utf-8')
+                    req = urllib.request.Request(
+                        gateway_url,
+                        data=encoded,
+                        headers={'Content-Type': 'application/json'},
+                        method='POST',
+                    )
+
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    code = getattr(resp, 'status', 200)
+                    body = resp.read(500).decode('utf-8', errors='replace')
+                    status = 'sent' if 200 <= code < 400 else 'failed'
+                    provider_response = f"HTTP {code}: {body}"[:500]
+            except urllib.error.HTTPError as exc:
+                status = 'failed'
+                try:
+                    err_body = exc.read(300).decode('utf-8', errors='replace')
+                except Exception:
+                    err_body = str(exc)
+                provider_response = f"HTTP {exc.code}: {err_body}"[:500]
+            except Exception as exc:
+                status = 'failed'
+                provider_response = f"Gateway error: {exc}"[:500]
 
     log_entry = NotificationLog(
         tenant_id=tenant_id,

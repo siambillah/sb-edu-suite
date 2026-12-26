@@ -18,20 +18,19 @@ CSRF_EXEMPT_ENDPOINTS = frozenset({
     'hr.iclock_cdata_handshake',
     'hr.iclock_cdata_push',
     'hr.iclock_getrequest',
-    'payments.sslcommerz_success',
-    'payments.sslcommerz_fail',
-    'payments.sslcommerz_cancel',
-    'payments.sslcommerz_ipn',
+    'payments.sslc_success',
+    'payments.sslc_fail',
+    'payments.sslc_cancel',
+    'payments.sslc_ipn',
 })
 
 # Per-endpoint rate limits: (max_requests, window_seconds)
 RATE_LIMIT_RULES = {
     'main.login': (12, 300),
-    'portal.parent_login': (15, 300),
-    'website.public_admission': (10, 600),
-    'website.public_admission_submit': (10, 600),
+    'portal.parent_dashboard': (15, 300),
+    'website.admission': (10, 600),
     'main.public_home': (40, 60),
-    'website.public_results': (40, 60),
+    'website.results': (40, 60),
 }
 
 _SAFE_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS', 'TRACE'})
@@ -81,8 +80,8 @@ def get_csrf_token() -> str:
 
 
 def _client_ip() -> str:
-    xff = (request.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
-    return xff or (request.remote_addr or 'unknown')
+    # ProxyFix already normalizes request.remote_addr safely from trusted hops.
+    return (request.remote_addr or 'unknown').strip()
 
 
 def _wants_json() -> bool:
@@ -231,6 +230,11 @@ def register_security_hooks(app):
 
     @app.errorhandler(500)
     def _handle_500(e):
+        try:
+            from app import db
+            db.session.rollback()
+        except Exception:
+            pass
         return _render_error(
             500,
             'Internal Server Error',

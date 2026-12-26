@@ -269,8 +269,13 @@ class TestCorePerfAndConfig(BaseTestCase):
     def test_secret_key_empty_env_fallback_and_custom_value(self):
         os.environ["SB_SECRET_KEY"] = ""
         app_fallback = self.make_app()
-        self.assertTrue(app_fallback.config["SECRET_KEY"])
-        self.assertEqual(app_fallback.config["SECRET_KEY"], "your_super_secret_key_123")
+        gen_key = app_fallback.config["SECRET_KEY"]
+        self.assertTrue(gen_key)
+        self.assertGreaterEqual(len(gen_key), 32)
+        self.assertNotEqual(gen_key, "your_super_secret_key_123")
+        # Persisted in SB_DATA_DIR/.secret_key and reused across restarts
+        app_fallback2 = self.make_app()
+        self.assertEqual(app_fallback2.config["SECRET_KEY"], gen_key)
 
         os.environ["SB_SECRET_KEY"] = "my_custom_prod_key_999"
         app_custom = self.make_app()

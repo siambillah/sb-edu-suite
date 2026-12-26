@@ -195,9 +195,31 @@ def restore_backup_zip(app, db_ext, uploaded_file, tenant=None):
         if "school_data.db" not in names:
             return False, "এই ZIP ফাইলে `school_data.db` পাওয়া যায়নি!"
 
+        info_db = zf.getinfo("school_data.db")
+        if info_db.file_size > 250 * 1024 * 1024:
+            return False, "ব্যাকআপ ডাটাবেজ ফাইলটি অনুমোদিত সীমার (250MB) চেয়ে বড়!"
+
         db_bytes = zf.read("school_data.db")
         if len(db_bytes) < 100 or not db_bytes.startswith(b"SQLite format 3\x00"):
             return False, "ব্যাকআপের ডাটাবেজ ফাইলটি বৈধ SQLite ফরম্যাটে নেই!"
+
+        # Validate SQLite structural integrity in a temp file before touching the live DB
+        tmp_check_dir = tempfile.mkdtemp(prefix="sb_restore_chk_")
+        try:
+            chk_path = os.path.join(tmp_check_dir, "check.db")
+            with open(chk_path, "wb") as chk_f:
+                chk_f.write(db_bytes)
+            chk_conn = sqlite3.connect(chk_path, timeout=5)
+            try:
+                row = chk_conn.execute("PRAGMA quick_check(1)").fetchone()
+                if not row or str(row[0]).lower() != "ok":
+                    return False, "ব্যাকআপ ডাটাবেজ ফাইলটি ক্ষতিগ্রস্ত (corrupted SQLite)!"
+            finally:
+                chk_conn.close()
+        except sqlite3.DatabaseError:
+            return False, "ব্যাকআপ ডাটাবেজ ফাইলটি ক্ষতিগ্রস্ত (invalid SQLite database)!"
+        finally:
+            shutil.rmtree(tmp_check_dir, ignore_errors=True)
 
         target_eng = get_tenant_engine(app, target_slug) if isolated else None
         _checkpoint_sqlite_wal(app, engine=target_eng)
@@ -226,18 +248,33 @@ def restore_backup_zip(app, db_ext, uploaded_file, tenant=None):
         with open(db_path, "wb") as f:
             f.write(db_bytes)
 
-        # Restore uploads safely (block path traversal)
+        # Restore uploads safely (preserve subdirectories while blocking path traversal & ZIP bombs)
         os.makedirs(uploads_dir, exist_ok=True)
+        abs_uploads = os.path.abspath(uploads_dir)
         restored_files = 0
+        total_upload_bytes = 0
+        max_upload_bytes = 300 * 1024 * 1024
         for member in names:
-            if member.startswith("uploads/") and not member.endswith("/"):
-                base_name = os.path.basename(member)
-                if not base_name or base_name in (".", ".."):
-                    continue
-                target_path = os.path.join(uploads_dir, base_name)
-                with open(target_path, "wb") as out_f:
-                    out_f.write(zf.read(member))
-                restored_files += 1
+            if not member.startswith("uploads/") or member.endswith("/"):
+                continue
+            rel_sub = member[len("uploads/"):].replace("\\", "/").lstrip("/")
+            if not rel_sub:
+                continue
+            parts = [p for p in rel_sub.split("/") if p]
+            if not parts or any(p in (".", "..") for p in parts):
+                continue
+            target_path = os.path.abspath(os.path.join(abs_uploads, *parts))
+            if not target_path.startswith(abs_uploads + os.sep):
+                continue
+            m_info = zf.getinfo(member)
+            if total_upload_bytes + m_info.file_size > max_upload_bytes:
+                break
+            os.makedirs(os.path.dirname(target_path), exist_ok=True)
+            data = zf.read(member)
+            total_upload_bytes += len(data)
+            with open(target_path, "wb") as out_f:
+                out_f.write(data)
+            restored_files += 1
 
     # Ensure schema matches current models even if restoring an older backup
     if isolated:
@@ -313,19 +350,20 @@ def create_local_auto_backup(app, keep_last=7, tenant=None):
                 except OSError:
                     pass
 
-        # Chain Google sync safely if enabled and token exists
-        try:
-            from app.paths import get_token_path
-            from app.services.tenant_service import get_tenant_setting
-            setting = get_tenant_setting()
-            if setting and setting.enable_google_sync and os.path.isfile(get_token_path()):
-                from app.services.gsheets import run_google_sync
-                ok, msg, _ = run_google_sync()
-                google_synced = bool(ok)
-                google_message = msg
-        except Exception as exc:
-            google_synced = False
-            google_message = str(exc)
+        # Chain Google sync safely if enabled and token exists (primary/default tenant only)
+        if not isolated:
+            try:
+                from app.paths import get_token_path
+                from app.services.tenant_service import get_tenant_setting
+                setting = get_tenant_setting()
+                if setting and setting.enable_google_sync and os.path.isfile(get_token_path()):
+                    from app.services.gsheets import run_google_sync
+                    ok, msg, _ = run_google_sync()
+                    google_synced = bool(ok)
+                    google_message = msg
+            except Exception as exc:
+                google_synced = False
+                google_message = str(exc)
 
     return {
         "ok": True,
