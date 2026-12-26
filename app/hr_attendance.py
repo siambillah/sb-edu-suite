@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 from flask import (
     Blueprint, Response, flash, g, jsonify, redirect,
-    render_template, request, send_file, url_for,
+    render_template, request, send_file, session, url_for,
 )
 from flask_login import current_user, login_required
 
@@ -277,6 +277,11 @@ def staff_list():
                 custom_username=request.form.get('login_username'),
                 custom_password=request.form.get('login_password'),
             )
+            if staff.email:
+                from app.services.password_service import sync_user_and_staff_email
+                sync_user_and_staff_email(user, staff.email, staff=staff)
+            if staff.phone and not user.phone:
+                user.phone = staff.phone
             staff.user_id = user.id
             db.session.commit()
             log_activity("TEACHER_CREATED", "User", user.id, f"Created teacher login from staff {staff.name} ({user.username})")
@@ -311,6 +316,7 @@ def staff_list():
 
         req_code = (request.form.get('staff_code') or '').strip()
         bio_id = (request.form.get('biometric_user_id') or '').strip() or None
+        raw_email = request.form.get('email') if 'email' in request.form else None
 
         if action == 'update':
             staff_id = _safe_int(request.form.get('staff_id'))
@@ -338,6 +344,14 @@ def staff_list():
             staff.shift_end = (request.form.get('shift_end') or '14:00').strip()
             staff.late_grace_minutes = max(0, _safe_int(request.form.get('late_grace_minutes'), 15))
             staff.joining_date = (request.form.get('joining_date') or '').strip() or None
+            if 'email' in request.form:
+                from app.services.password_service import sync_user_and_staff_email
+                linked_user_obj = User.query.get(staff.user_id) if staff.user_id else None
+                ok_mail, mail_err = sync_user_and_staff_email(linked_user_obj, raw_email, staff=staff)
+                if not ok_mail:
+                    db.session.rollback()
+                    flash(f"❌ {mail_err}", "danger")
+                    return redirect(url_for('hr.staff_list'))
             if request.form.get('remove_photo') == '1':
                 staff.photo_path = None
             uploaded_photo = _save_staff_photo(request.files.get('photo'))
@@ -360,6 +374,7 @@ def staff_list():
         dept_val = (request.form.get('department') or 'Teaching').strip()
         create_login = request.form.get('create_login_account') in ('1', 'true', 'on', 'yes')
         created_login_info = None
+        created_user_obj = None
         if linked_user_id is None and create_login:
             new_u, raw_pw = _create_teacher_user_for_staff(
                 name,
@@ -370,6 +385,7 @@ def staff_list():
                 custom_password=request.form.get('login_password'),
             )
             linked_user_id = new_u.id
+            created_user_obj = new_u
             created_login_info = (new_u.username, raw_pw)
 
         staff = StaffProfile(
@@ -394,6 +410,14 @@ def staff_list():
             is_active=True,
         )
         db.session.add(staff)
+        if 'email' in request.form and (raw_email or '').strip():
+            from app.services.password_service import sync_user_and_staff_email
+            target_u = created_user_obj or (User.query.get(linked_user_id) if linked_user_id else None)
+            ok_mail, mail_err = sync_user_and_staff_email(target_u, raw_email, staff=staff)
+            if not ok_mail:
+                db.session.rollback()
+                flash(f"❌ {mail_err}", "danger")
+                return redirect(url_for('hr.staff_list'))
         db.session.commit()
         log_activity("STAFF_CREATED", "StaffProfile", staff.id, f"Created {staff.staff_code} - {staff.name}")
         if created_login_info:
@@ -415,10 +439,12 @@ def staff_list():
             | (StaffProfile.staff_code.ilike(like_pat))
             | (StaffProfile.biometric_user_id.ilike(like_pat))
             | (StaffProfile.phone.ilike(like_pat))
+            | (StaffProfile.email.ilike(like_pat))
         )
     staff_members = q.order_by(StaffProfile.id.asc()).all()
     users = scope_model_query(User.query, User, include_branch=False).order_by(User.name.asc()).all()
     users_map = {u.id: u for u in users}
+    one_time_reset_pw = session.pop('_one_time_reset_pw', None)
 
     return render_template(
         'hr/staff_list.html',
@@ -427,7 +453,70 @@ def staff_list():
         users_map=users_map,
         search_q=search_q,
         dept_filter=dept_filter,
+        one_time_reset_pw=one_time_reset_pw,
     )
+
+
+@hr_bp.route('/hr/staff/<int:staff_id>/reset-password', methods=['POST'])
+@login_required
+@admin_required
+@module_required('hr_biometric')
+def reset_staff_password(staff_id):
+    """Direct admin password reset for a staff member with a linked login account."""
+    from flask import abort
+    from app.services.password_service import (
+        apply_user_password,
+        can_admin_reset_user,
+        generate_strong_temp_password,
+        validate_password_strength,
+    )
+
+    staff = get_scoped_or_404(StaffProfile, staff_id, include_branch=False)
+    if not staff.user_id:
+        flash('❌ এই স্টাফের কোনো লগইন অ্যাকাউন্ট যুক্ত নেই। আগে লগইন অ্যাকাউন্ট তৈরি করুন।', 'danger')
+        return redirect(url_for('hr.staff_list'))
+
+    target_user = scope_model_query(
+        User.query.filter_by(id=staff.user_id), User, include_branch=False
+    ).first()
+    if not target_user:
+        flash('❌ যুক্ত ইউজার অ্যাকাউন্টটি পাওয়া যায়নি।', 'danger')
+        return redirect(url_for('hr.staff_list'))
+
+    if not can_admin_reset_user(current_user, target_user):
+        abort(403)
+
+    mode = (request.form.get('mode') or 'auto').strip().lower()
+    if mode == 'custom':
+        new_pw = request.form.get('new_password') or ''
+        ok_pw, err = validate_password_strength(new_pw, username=target_user.username)
+        if not ok_pw:
+            flash(f'❌ {err}', 'danger')
+            return redirect(url_for('hr.staff_list'))
+    else:
+        new_pw = generate_strong_temp_password()
+
+    apply_user_password(
+        target_user,
+        new_pw,
+        mark_pending_requests_status='approved',
+        reviewer=current_user,
+        admin_note='Direct reset from HR Staff Directory',
+    )
+    db.session.commit()
+    session['_one_time_reset_pw'] = {
+        'username': target_user.username,
+        'name': target_user.name,
+        'password': new_pw,
+    }
+    log_activity(
+        "ADMIN_RESET_TEACHER_PASSWORD",
+        "User",
+        target_user.id,
+        f"Admin {current_user.username} reset password for staff {staff.staff_code} ({target_user.username}) via HR",
+    )
+    flash(f"✅ '{target_user.name}' ({target_user.username})-এর পাসওয়ার্ড রিসেট করা হয়েছে। নিচের ব্যানার থেকে এককালীন পাসওয়ার্ড কপি করুন।", 'success')
+    return redirect(url_for('hr.staff_list'))
 
 
 # =========================================================

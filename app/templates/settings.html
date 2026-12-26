@@ -79,6 +79,18 @@
                             <label class="form-label fw-semibold small">Principal Name</label>
                             <input type="text" class="form-control form-control-sm" name="principal_name" value="{{ setting.principal_name or '' }}" placeholder="Principal / Headmaster Name">
                         </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">EIIN / মাদরাসা কোড</label>
+                            <input type="text" class="form-control form-control-sm" name="eiin_number" value="{{ setting.eiin_number or '' }}" placeholder="e.g. 134890">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">প্রতিষ্ঠাকাল (Est. Year)</label>
+                            <input type="text" class="form-control form-control-sm" name="established_year" value="{{ setting.established_year or '' }}" placeholder="e.g. 2008">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold small">বোর্ড / অধিভুক্তি (Board Affiliation)</label>
+                            <input type="text" class="form-control form-control-sm" name="board_affiliation" value="{{ setting.board_affiliation or '' }}" placeholder="Dhaka Board / Befaq / Madrasah Board">
+                        </div>
                         <div class="col-12">
                             <label class="form-label fw-semibold small">{{ _("Principal's Message") }}</label>
                             <textarea name="principal_message" rows="2" class="form-control form-control-sm" placeholder="Welcome message on public homepage...">{{ setting.principal_message or '' }}</textarea>
@@ -321,9 +333,90 @@
                         </div>
                     </div>
 
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3" id="smtpSettingsCard">
+                        <i class="fas fa-envelope-open-text me-1"></i> {{ _('Outbound SMTP Email Settings') }}
+                        <span class="badge {{ 'bg-success' if setting.smtp_enabled and setting.smtp_host else 'bg-secondary' }} ms-1" style="font-size:0.7rem;">
+                            {{ _('Enabled') if setting.smtp_enabled and setting.smtp_host else _('Disabled') }}
+                        </span>
+                    </h6>
+                    <input type="hidden" name="smtp_section_present" value="1">
+                    <div class="row g-3 mb-4">
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="smtpEnabledSwitch" name="smtp_enabled" {% if setting.smtp_enabled %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="smtpEnabledSwitch">
+                                    {{ _('Enable Automatic SMTP Email (Teacher Password Reset Links & Notifications)') }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold small">{{ _('SMTP Host') }}</label>
+                            <input type="text" class="form-control form-control-sm" name="smtp_host" value="{{ setting.smtp_host or '' }}" placeholder="smtp.gmail.com">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">{{ _('SMTP Port') }}</label>
+                            <input type="number" class="form-control form-control-sm" name="smtp_port" value="{{ setting.smtp_port or 587 }}" min="1" max="65535">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">{{ _('Security') }}</label>
+                            <select class="form-select form-select-sm" name="smtp_security">
+                                <option value="tls" {% if (setting.smtp_security or 'tls') == 'tls' %}selected{% endif %}>STARTTLS (587)</option>
+                                <option value="ssl" {% if setting.smtp_security == 'ssl' %}selected{% endif %}>SSL/TLS (465)</option>
+                                <option value="none" {% if setting.smtp_security == 'none' %}selected{% endif %}>None (Plain)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">{{ _('SMTP Username') }}</label>
+                            <input type="text" class="form-control form-control-sm" name="smtp_username" value="{{ setting.smtp_username or '' }}" placeholder="school@gmail.com" autocomplete="off">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">
+                                {{ _('SMTP Password / App Password') }}
+                                {% if setting.smtp_password %}
+                                    <span class="badge bg-success-subtle text-success border ms-1">{{ _('Saved') }}</span>
+                                {% endif %}
+                            </label>
+                            <input type="password" class="form-control form-control-sm" name="smtp_password" value="" placeholder="{{ _('Leave blank to keep existing password') if setting.smtp_password else _('Enter SMTP password / App Password') }}" autocomplete="new-password">
+                            {% if setting.smtp_password %}
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" name="clear_smtp_password" value="1" id="clearSmtpPwChk">
+                                <label class="form-check-label small text-danger" for="clearSmtpPwChk">{{ _('Clear saved SMTP password') }}</label>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">{{ _('Sender From Email') }}</label>
+                            <input type="email" class="form-control form-control-sm" name="smtp_from_email" value="{{ setting.smtp_from_email or '' }}" placeholder="noreply@madrasa.edu.bd">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">{{ _('Sender From Name') }}</label>
+                            <input type="text" class="form-control form-control-sm" name="smtp_from_name" value="{{ setting.smtp_from_name or '' }}" placeholder="{{ setting.school_name or 'SB EduSuite' }}">
+                        </div>
+                    </div>
+
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
                         <button type="submit" class="btn btn-primary btn-lg px-4 fw-bold shadow-sm">
                             <i class="fas fa-save me-1"></i> {{ _('Save') }} All Settings
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Standalone SMTP Test Email Form (outside main settings form) -->
+        <div class="card border-0 mb-4">
+            <div class="card-header bg-light border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-paper-plane me-2 text-primary"></i>{{ _('Test SMTP Email Delivery') }}</h6>
+                <span class="small text-muted">{{ _('Save settings above first') }}</span>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('main.test_smtp_settings') }}" method="POST" class="row g-2 align-items-center">
+                    <div class="col-md-8">
+                        <input type="email" name="test_email" class="form-control form-control-sm" value="{{ setting.email or setting.smtp_from_email or '' }}" placeholder="{{ _('Recipient test email address...') }}" required>
+                    </div>
+                    <div class="col-md-4 d-grid">
+                        <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                            <i class="fas fa-paper-plane me-1"></i> {{ _('Send Test Email') }}
                         </button>
                     </div>
                 </form>

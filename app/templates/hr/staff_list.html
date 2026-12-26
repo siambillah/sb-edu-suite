@@ -28,13 +28,26 @@
     </div>
 </div>
 
+{% if one_time_reset_pw %}
+<div class="alert alert-success border-success shadow-sm mb-4" role="alert">
+    <div class="fw-bold mb-1"><i class="fas fa-key me-2"></i>{{ _('One-Time New Password Ready — Copy Now!') }}</div>
+    <div class="small mb-2">{{ _('Staff / User') }}: <strong>{{ one_time_reset_pw.name }}</strong> (<code>{{ one_time_reset_pw.username }}</code>)</div>
+    <div class="d-inline-flex align-items-center gap-2 bg-white border rounded px-3 py-1">
+        <code id="hrOneTimePw" class="fs-5 fw-bold text-danger user-select-all">{{ one_time_reset_pw.password }}</code>
+        <button type="button" class="btn btn-sm btn-outline-dark" onclick="if(navigator.clipboard) navigator.clipboard.writeText(document.getElementById('hrOneTimePw').textContent.trim())">
+            <i class="fas fa-copy me-1"></i>{{ _('Copy') }}
+        </button>
+    </div>
+</div>
+{% endif %}
+
 <!-- Search / Filter -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
         <form method="GET" action="{{ url_for('hr.staff_list') }}" class="row g-2 align-items-end">
             <div class="col-md-5">
                 <label class="form-label small fw-semibold text-secondary">{{ _('Search') }}</label>
-                <input type="text" name="q" class="form-control form-control-sm" value="{{ search_q }}" placeholder="Name, Code, Biometric PIN, Phone...">
+                <input type="text" name="q" class="form-control form-control-sm" value="{{ search_q }}" placeholder="Name, Code, Biometric PIN, Phone, Email...">
             </div>
             <div class="col-md-3">
                 <label class="form-label small fw-semibold text-secondary">{{ _('Department') }}</label>
@@ -83,6 +96,7 @@
                 <tbody>
                     {% for s in staff_members %}
                     {% set gross = (s.basic_salary or 0) + (s.house_allowance or 0) + (s.medical_allowance or 0) %}
+                    {% set linked_u = users_map.get(s.user_id) if users_map and s.user_id else None %}
                     <tr>
                         <td class="ps-3"><span class="badge bg-secondary font-monospace">{{ format_num(s.staff_code or '-') }}</span></td>
                         <td>
@@ -92,14 +106,14 @@
                                 <div>
                                     <div class="fw-bold text-dark">{{ s.name }}</div>
                                     {% if s.name_bn %}<small class="text-muted d-block">{{ s.name_bn }}</small>{% endif %}
-                                    {% if s.phone %}<small class="text-muted"><i class="fas fa-phone-alt me-1"></i>{{ format_num(s.phone) }}</small>{% endif %}
+                                    {% if s.phone %}<small class="text-muted d-block"><i class="fas fa-phone-alt me-1"></i>{{ format_num(s.phone) }}</small>{% endif %}
+                                    {% if s.email or (linked_u and linked_u.email) %}<small class="text-muted d-block"><i class="fas fa-envelope me-1"></i>{{ s.email or linked_u.email }}</small>{% endif %}
                                 </div>
                             </div>
                         </td>
                         <td>
                             <span class="fw-semibold">{{ s.designation or '-' }}</span>
                             <br><span class="badge bg-primary bg-opacity-10 text-primary">{{ s.department or 'Teaching' }}</span>
-                            {% set linked_u = users_map.get(s.user_id) if users_map and s.user_id else None %}
                             {% if linked_u %}
                                 <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" title="Linked Login"><i class="fas fa-user-check me-1"></i>{{ linked_u.username }}</span>
                             {% else %}
@@ -136,6 +150,11 @@
                                 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editStaffModal{{ s.id }}" title="{{ _('Edit') }}">
                                     <i class="fas fa-edit"></i>
                                 </button>
+                                {% if linked_u and linked_u.role not in ('admin', 'superadmin') %}
+                                <button type="button" class="btn btn-outline-info text-dark" data-bs-toggle="modal" data-bs-target="#resetStaffPwModal{{ s.id }}" title="{{ _('Reset Password') }}">
+                                    <i class="fas fa-key"></i>
+                                </button>
+                                {% endif %}
                                 <form method="POST" action="{{ url_for('hr.staff_list') }}" class="d-inline">
                                     <input type="hidden" name="action" value="toggle_active">
                                     <input type="hidden" name="staff_id" value="{{ s.id }}">
@@ -167,8 +186,9 @@
     </div>
 </div>
 
-<!-- Edit Modals -->
+<!-- Edit & Reset Password Modals (outside table) -->
 {% for s in staff_members %}
+{% set linked_u = users_map.get(s.user_id) if users_map and s.user_id else None %}
 <div class="modal fade" id="editStaffModal{{ s.id }}" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <form method="POST" action="{{ url_for('hr.staff_list') }}" enctype="multipart/form-data" class="modal-content">
@@ -206,6 +226,10 @@
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
                     <input type="text" name="phone" class="form-control form-control-sm" value="{{ s.phone or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Email (for Password Reset)') }}</label>
+                    <input type="email" name="email" class="form-control form-control-sm" value="{{ s.email or (linked_u.email if linked_u else '') or '' }}" placeholder="staff@example.com">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">{{ _('Biometric PIN') }}</label>
@@ -272,6 +296,37 @@
         </form>
     </div>
 </div>
+
+{% if linked_u and linked_u.role not in ('admin', 'superadmin') %}
+<div class="modal fade" id="resetStaffPwModal{{ s.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ url_for('hr.reset_staff_password', staff_id=s.id) }}" class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="fas fa-key me-2"></i>{{ _('Reset Staff Login Password') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small mb-3">{{ _('Resetting password for') }} <strong>{{ s.name }}</strong> (<code>{{ linked_u.username }}</code>)</p>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="mode" id="hrResetAuto{{ s.id }}" value="auto" checked onchange="document.getElementById('hrCustomPw{{ s.id }}').classList.add('d-none')">
+                    <label class="form-check-label small fw-semibold" for="hrResetAuto{{ s.id }}">{{ _('Auto-generate strong temporary password') }}</label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="mode" id="hrResetCustom{{ s.id }}" value="custom" onchange="document.getElementById('hrCustomPw{{ s.id }}').classList.remove('d-none')">
+                    <label class="form-check-label small fw-semibold" for="hrResetCustom{{ s.id }}">{{ _('Set custom password') }}</label>
+                </div>
+                <div id="hrCustomPw{{ s.id }}" class="d-none mt-2">
+                    <input type="password" name="new_password" class="form-control form-control-sm" minlength="8" placeholder="{{ _('Min 8 chars, letters + numbers') }}">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+                <button type="submit" class="btn btn-warning text-dark btn-sm fw-bold"><i class="fas fa-key me-1"></i>{{ _('Reset Password') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 {% endfor %}
 
 <!-- Add Staff Modal -->
@@ -312,6 +367,10 @@
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
                     <input type="text" name="phone" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">{{ _('Email (Optional)') }}</label>
+                    <input type="email" name="email" class="form-control form-control-sm" placeholder="staff@example.com">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">{{ _('Biometric PIN') }}</label>

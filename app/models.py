@@ -338,6 +338,28 @@ class SystemSetting(db.Model):
     office_hours_en = db.Column(db.String(180), nullable=True)
     office_hours_bn = db.Column(db.String(180), nullable=True)
     id_card_font_choice = db.Column(db.String(120), nullable=True)            # Custom font for Student ID cards
+    # Institution / Madrasa Profile Metadata
+    eiin_number = db.Column(db.String(40), nullable=True)
+    established_year = db.Column(db.String(20), nullable=True)
+    board_affiliation = db.Column(db.String(150), nullable=True)
+    institution_history_bn = db.Column(db.Text, nullable=True)
+    institution_history_en = db.Column(db.Text, nullable=True)
+    # Custom SEO & Search Engine Indexing
+    seo_meta_title = db.Column(db.String(160), nullable=True)
+    seo_meta_description = db.Column(db.String(320), nullable=True)
+    seo_meta_keywords = db.Column(db.String(500), nullable=True)
+    seo_og_image = db.Column(db.String(255), nullable=True)
+    seo_google_verification = db.Column(db.String(150), nullable=True)
+    seo_allow_indexing = db.Column(db.Boolean, default=True)
+    # SMTP Outbound Email Configuration (Password Reset & Notifications)
+    smtp_enabled = db.Column(db.Boolean, default=False)
+    smtp_host = db.Column(db.String(150), nullable=True)
+    smtp_port = db.Column(db.Integer, default=587)
+    smtp_security = db.Column(db.String(15), default='tls')                   # tls, ssl, none
+    smtp_username = db.Column(db.String(150), nullable=True)
+    smtp_password = db.Column(db.String(255), nullable=True)
+    smtp_from_email = db.Column(db.String(150), nullable=True)
+    smtp_from_name = db.Column(db.String(120), nullable=True)
 
 
 # ৯. User Table (অ্যাডমিন বা ইউজার লগইন এর জন্য)
@@ -351,6 +373,8 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), default='admin')
     preferred_lang = db.Column(db.String(10), default='en')
     phone = db.Column(db.String(30), nullable=True)
+    email = db.Column(db.String(120), nullable=True, index=True)
+    password_changed_at = db.Column(db.DateTime, nullable=True)
 
     assigned_subjects = db.relationship('TeacherSubject', backref='teacher', lazy=True, cascade="all, delete")
 
@@ -450,6 +474,8 @@ class WebsiteNotice(db.Model):
     show_as_popup = db.Column(db.Boolean, default=False)
     popup_expires_at = db.Column(db.String(20), nullable=True)
     published_at = db.Column(db.String(20), nullable=True)
+    meta_title = db.Column(db.String(160), nullable=True)
+    meta_description = db.Column(db.String(320), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -510,11 +536,97 @@ class WebsitePage(db.Model):
     title_bn = db.Column(db.String(150), nullable=True)
     content = db.Column(db.Text, nullable=True)
     image_path = db.Column(db.String(255), nullable=True)
+    meta_title = db.Column(db.String(160), nullable=True)
+    meta_description = db.Column(db.String(320), nullable=True)
+    is_active = db.Column(db.Boolean, default=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     __table_args__ = (
         db.UniqueConstraint('tenant_id', 'slug', name='uq_website_page_tenant_slug'),
     )
+
+
+class CommitteeGroup(db.Model):
+    __tablename__ = 'committee_group'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    name_en = db.Column(db.String(150), nullable=False)
+    name_bn = db.Column(db.String(150), nullable=True)
+    slug = db.Column(db.String(80), nullable=True, index=True)
+    description_en = db.Column(db.Text, nullable=True)
+    description_bn = db.Column(db.Text, nullable=True)
+    term_period = db.Column(db.String(60), nullable=True)
+    sort_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    members = db.relationship(
+        'CommitteeMember',
+        backref='group',
+        lazy=True,
+        cascade='all, delete-orphan',
+        order_by='CommitteeMember.sort_order.asc(), CommitteeMember.id.asc()',
+    )
+
+
+class CommitteeMember(db.Model):
+    __tablename__ = 'committee_member'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    group_id = db.Column(db.Integer, db.ForeignKey('committee_group.id'), nullable=False, index=True)
+    name_en = db.Column(db.String(120), nullable=False)
+    name_bn = db.Column(db.String(120), nullable=True)
+    designation_en = db.Column(db.String(120), nullable=False)
+    designation_bn = db.Column(db.String(120), nullable=True)
+    photo_path = db.Column(db.String(255), nullable=True)
+    bio_en = db.Column(db.Text, nullable=True)
+    bio_bn = db.Column(db.Text, nullable=True)
+    phone = db.Column(db.String(30), nullable=True)
+    term_period = db.Column(db.String(60), nullable=True)
+    sort_order = db.Column(db.Integer, default=0)
+    show_on_home = db.Column(db.Boolean, default=False)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class PasswordResetRequest(db.Model):
+    __tablename__ = 'password_reset_request'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    requested_identifier = db.Column(db.String(150), nullable=True)
+    source = db.Column(db.String(30), default='portal')          # portal, forgot_fallback, forgot_manual
+    reason = db.Column(db.String(300), nullable=True)
+    status = db.Column(db.String(20), default='pending', nullable=False, index=True)  # pending, approved, rejected, completed
+    admin_note = db.Column(db.String(300), nullable=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    reviewed_by = db.Column(db.String(80), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    request_ip = db.Column(db.String(60), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+
+
+class PasswordResetToken(db.Model):
+    __tablename__ = 'password_reset_token'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    sent_to_email = db.Column(db.String(150), nullable=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    used_at = db.Column(db.DateTime, nullable=True)
+    invalidated_at = db.Column(db.DateTime, nullable=True)
+    request_ip = db.Column(db.String(60), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id])
 
 
 # ==========================================
@@ -532,6 +644,7 @@ class StaffProfile(db.Model):
     designation = db.Column(db.String(80), nullable=True)
     department = db.Column(db.String(60), default='Teaching')
     phone = db.Column(db.String(25), nullable=True)
+    email = db.Column(db.String(120), nullable=True)
     biometric_user_id = db.Column(db.String(40), nullable=True, index=True)
     basic_salary = db.Column(db.Float, default=0.0)
     house_allowance = db.Column(db.Float, default=0.0)

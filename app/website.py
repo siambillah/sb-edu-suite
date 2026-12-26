@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     flash,
@@ -24,6 +25,8 @@ from app.models import (
     Branch,
     ClassFeeStructure,
     ClassLevel,
+    CommitteeGroup,
+    CommitteeMember,
     Exam,
     FeePayment,
     OnlineAdmission,
@@ -44,7 +47,14 @@ from app.services.auth_service import admin_required
 from app.services.calendar_service import get_header_calendar_dates
 from app.services.i18n import translate as _
 from app.services.media_service import save_compressed_image
-from app.services.module_service import module_required
+from app.services.module_service import is_module_enabled, module_required
+from app.services.seo_service import (
+    build_robots_txt,
+    build_seo_context,
+    build_sitemap_xml,
+    clean_google_verification_token,
+    sanitize_og_image_url,
+)
 from app.services.tenant_service import (
     get_scoped_or_404,
     get_tenant_setting,
@@ -58,11 +68,13 @@ _DOC_EXTS = {'.pdf', '.png', '.jpg', '.jpeg', '.webp', '.doc', '.docx'}
 _STANDARD_PAGE_SLUGS = ('about', 'principal', 'history', 'contact')
 
 
-def _safe_int(value):
+def _safe_int(value, default=None):
     try:
+        if value is None or str(value).strip() == '':
+            return default
         return int(float(value))
     except (ValueError, TypeError):
-        return None
+        return default
 
 
 def _is_default_tenant():
@@ -717,6 +729,28 @@ def build_public_site_home_context():
     leadership_cards = _build_teacher_cards(staff_teachers[:4], [], linked_user_ids, inst_type=inst_type)
     upcoming_events = _build_upcoming_events(inst_type=inst_type)
 
+    active_committee_groups = (
+        scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False)
+        .filter((CommitteeGroup.is_active == True) | (CommitteeGroup.is_active.is_(None)))  # noqa: E712
+        .order_by(CommitteeGroup.sort_order.asc(), CommitteeGroup.id.asc())
+        .all()
+    )
+    active_group_ids = [grp.id for grp in active_committee_groups]
+    featured_committee_members = []
+    if active_group_ids:
+        grp_order_map = {grp.id: (grp.sort_order or 0, grp.id) for grp in active_committee_groups}
+        raw_featured = (
+            scope_model_query(CommitteeMember.query, CommitteeMember, include_branch=False)
+            .filter(
+                CommitteeMember.group_id.in_(active_group_ids),
+                CommitteeMember.show_on_home == True,  # noqa: E712
+                (CommitteeMember.is_active == True) | (CommitteeMember.is_active.is_(None)),  # noqa: E712
+            )
+            .all()
+        )
+        raw_featured.sort(key=lambda m: (grp_order_map.get(m.group_id, (999, 999)), m.sort_order or 0, m.id))
+        featured_committee_members = raw_featured[:8]
+
     return {
         'classes': classes,
         'exams': exams,
@@ -728,6 +762,8 @@ def build_public_site_home_context():
         'leadership_cards': leadership_cards,
         'upcoming_events': upcoming_events,
         'top_performers': top_performers,
+        'featured_committee_members': featured_committee_members,
+        'committee_groups_count': len(active_committee_groups),
         'hero_slides': _get_hero_slides(setting),
         'academic_programs': _get_academic_programs(setting),
         'stats': {
@@ -776,7 +812,15 @@ def notice_detail(id):
     notice = get_scoped_or_404(WebsiteNotice, id)
     if notice.is_published is False and not current_user.is_authenticated:
         abort(404)
-    return render_template('public_site/notice_detail.html', notice=notice)
+    setting = get_tenant_setting()
+    notice_seo = build_seo_context(
+        setting=setting,
+        tenant=getattr(g, 'current_tenant', None),
+        page_title=(notice.meta_title or notice.title),
+        page_description=(notice.meta_description or (notice.content or '')[:220]),
+        og_type='article',
+    )
+    return render_template('public_site/notice_detail.html', notice=notice, seo=notice_seo)
 
 
 @website_bp.route('/teachers')
@@ -834,27 +878,45 @@ def events():
 @website_bp.route('/committee')
 @module_required('website_cms')
 def committee():
-    from app.services.i18n import get_current_lang
-    is_bn = (get_current_lang() == 'bn')
     setting = get_tenant_setting()
-    inst_type = ((getattr(setting, 'institution_type', None) or 'school') if setting else 'school').strip().lower()
-    p_name = setting.principal_name if (setting and setting.principal_name) else ('মাওলানা প্রফেসর আব্দুর রহমান' if is_bn else 'Prof. Abdur Rahman')
-    head_title = _get_institution_terms(setting)['head_title']
-    if inst_type == 'qawmi':
-        members = [
-            {'name': 'হাজী মোঃ আব্দুস সালাম' if is_bn else 'Hazi Md. Abdus Salam', 'role': 'সভাপতি (মজলিসে শূরা)' if is_bn else 'Chairman (Majlis-e-Shura)', 'note': 'প্রতিষ্ঠাতা ও প্রধান পৃষ্ঠপোষক' if is_bn else 'Founder & Chief Patron', 'avatar': 'img/demo/principal_portrait.jpg'},
-            {'name': p_name, 'role': 'মুহতামিম ও সদস্য সচিব' if is_bn else 'Muhtamim & Member Secretary', 'note': 'প্রধান নির্বাহী ও তালীমি তত্ত্বাবধায়ক' if is_bn else 'Chief Executive & Academic Head', 'avatar': 'img/demo/teacher_1.jpg'},
-            {'name': 'মাওলানা মুফতি ইব্রাহীম খলিল' if is_bn else 'Maulana Mufti Ibrahim Khalil', 'role': 'শিক্ষা ও শূরা সদস্য' if is_bn else 'Academic & Shura Member', 'note': 'পাঠ্যক্রম ও ফতোয়া বিভাগ' if is_bn else 'Curriculum & Fatwa Department', 'avatar': 'img/demo/teacher_1.jpg'},
-            {'name': 'আলহাজ্ব মোঃ শফিকুল ইসলাম' if is_bn else 'Alhaj Md. Shafiqul Islam', 'role': 'কোষাধ্যক্ষ' if is_bn else 'Treasurer', 'note': 'আর্থিক ও লিল্লাহ ফান্ড তদারকি' if is_bn else 'Finance & Lillah Fund Oversight', 'avatar': 'img/demo/principal_portrait.jpg'},
-        ]
-    else:
-        members = [
-            {'name': 'আলহাজ্ব মোঃ রফিকুল ইসলাম' if is_bn else 'Alhaj Md. Rafiqul Islam', 'role': 'সভাপতি' if is_bn else 'Chairman', 'note': 'শিক্ষানুরাগী ও প্রধান পৃষ্ঠপোষক' if is_bn else 'Education Patron & Chair', 'avatar': 'img/demo/principal_portrait.jpg'},
-            {'name': p_name, 'role': (f'সদস্য সচিব ({head_title})' if is_bn else f'Member Secretary ({head_title})'), 'note': 'প্রতিষ্ঠান প্রধান' if is_bn else 'Head of Institution', 'avatar': 'img/demo/teacher_1.jpg'},
-            {'name': 'অধ্যাপক ডাঃ ফারহানা আক্তার' if is_bn else 'Prof. Dr. Farhana Akter', 'role': 'বিদ্যোৎসাহী সদস্য' if is_bn else 'Academic Member', 'note': 'শিক্ষা ও মান উন্নয়ন উপ-কমিটি' if is_bn else 'Quality Assurance Sub-Committee', 'avatar': 'img/demo/teacher_2.jpg'},
-            {'name': 'মোঃ মাহবুবুর রহমান' if is_bn else 'Md. Mahbubur Rahman', 'role': 'অভিভাবক প্রতিনিধি' if is_bn else 'Guardian Representative', 'note': 'অভিভাবক ও শৃঙ্খলা কমিটি' if is_bn else 'Guardian & Discipline Committee', 'avatar': 'img/demo/teacher_1.jpg'},
-        ]
-    return render_template('public_site/committee.html', members=members)
+    committee_groups = (
+        scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False)
+        .filter((CommitteeGroup.is_active == True) | (CommitteeGroup.is_active.is_(None)))  # noqa: E712
+        .order_by(CommitteeGroup.sort_order.asc(), CommitteeGroup.id.asc())
+        .all()
+    )
+    group_ids = [grp.id for grp in committee_groups]
+    members_by_group = {gid: [] for gid in group_ids}
+    if group_ids:
+        active_members = (
+            scope_model_query(CommitteeMember.query, CommitteeMember, include_branch=False)
+            .filter(
+                CommitteeMember.group_id.in_(group_ids),
+                (CommitteeMember.is_active == True) | (CommitteeMember.is_active.is_(None)),  # noqa: E712
+            )
+            .order_by(CommitteeMember.sort_order.asc(), CommitteeMember.id.asc())
+            .all()
+        )
+        for m in active_members:
+            members_by_group.setdefault(m.group_id, []).append(m)
+
+    group_param = (request.args.get('group') or '').strip().lower()
+    selected_group = None
+    if group_param:
+        for grp in committee_groups:
+            if (grp.slug and grp.slug.lower() == group_param) or str(grp.id) == group_param:
+                selected_group = grp
+                break
+    visible_groups = [selected_group] if selected_group else committee_groups
+
+    return render_template(
+        'public_site/committee.html',
+        site_setting=setting,
+        committee_groups=committee_groups,
+        visible_groups=visible_groups,
+        members_by_group=members_by_group,
+        selected_group=selected_group,
+    )
 
 
 @website_bp.route('/donate')
@@ -1027,6 +1089,11 @@ def admission_status():
             else:
                 error_msg = _('No application matched the provided Tracking Number and Phone.')
 
+    status_seo = build_seo_context(
+        setting=get_tenant_setting(),
+        tenant=getattr(g, 'current_tenant', None),
+        noindex=True,
+    )
     return render_template(
         'public_site/admission_status.html',
         tracking_no=tracking_no,
@@ -1034,6 +1101,7 @@ def admission_status():
         searched=searched,
         admission=admission_record,
         error_msg=error_msg,
+        seo=status_seo,
     )
 
 
@@ -1096,6 +1164,44 @@ def results():
     )
 
 
+@website_bp.route('/robots.txt')
+def robots_txt():
+    setting = get_tenant_setting()
+    tenant = getattr(g, 'current_tenant', None)
+    body = build_robots_txt(setting=setting, tenant=tenant)
+    resp = Response(body, mimetype='text/plain; charset=utf-8')
+    resp.headers['Cache-Control'] = 'public, max-age=300'
+    return resp
+
+
+@website_bp.route('/sitemap.xml')
+def sitemap_xml():
+    setting = get_tenant_setting()
+    tenant = getattr(g, 'current_tenant', None)
+    cms_on = is_module_enabled('website_cms')
+    pub_notices = []
+    all_pages = []
+    if cms_on:
+        pub_notices = (
+            scope_model_query(WebsiteNotice.query, WebsiteNotice, include_branch=False)
+            .filter_by(is_published=True)
+            .order_by(WebsiteNotice.id.desc())
+            .all()
+        )
+        all_pages = scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).all()
+    xml_body = build_sitemap_xml(
+        setting=setting,
+        tenant=tenant,
+        cms_enabled=cms_on,
+        notices=pub_notices,
+        pages=all_pages,
+        standard_slugs=_STANDARD_PAGE_SLUGS,
+    )
+    resp = Response(xml_body, mimetype='application/xml; charset=utf-8')
+    resp.headers['Cache-Control'] = 'public, max-age=300'
+    return resp
+
+
 @website_bp.route('/page/<slug>')
 @module_required('website_cms')
 def page_view(slug):
@@ -1107,6 +1213,11 @@ def page_view(slug):
     ).first()
 
     setting = get_tenant_setting()
+    if page and page.is_active is False and not (
+        current_user.is_authenticated and getattr(current_user, 'role', None) in ('admin', 'superadmin')
+    ):
+        abort(404)
+
     if not page:
         if clean_slug not in _STANDARD_PAGE_SLUGS:
             abort(404)
@@ -1127,7 +1238,8 @@ def page_view(slug):
             'history': (
                 "School History & Heritage",
                 "প্রতিষ্ঠানের ইতিহাস",
-                f"{school_name} serves the community with quality education, modern classrooms, and moral values.",
+                (setting.institution_history_en if setting and setting.institution_history_en else '')
+                or f"{school_name} serves the community with quality education, modern classrooms, and moral values.",
             ),
             'contact': (
                 "Contact & Campus Address",
@@ -1142,7 +1254,15 @@ def page_view(slug):
         p.slug: p
         for p in scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).all()
     }
-    return render_template('public_site/page.html', page=page, slug=clean_slug, all_pages=all_pages)
+    page_seo = build_seo_context(
+        setting=setting,
+        tenant=getattr(g, 'current_tenant', None),
+        page_title=(page.meta_title or page.title),
+        page_description=(page.meta_description or (page.content or '')[:220]),
+        page_image=page.image_path,
+        og_type='article',
+    )
+    return render_template('public_site/page.html', page=page, slug=clean_slug, all_pages=all_pages, seo=page_seo)
 
 
 # ==========================================
@@ -1163,6 +1283,8 @@ def admin_dashboard():
         setting_fields = (
             'website_tagline', 'principal_name', 'principal_message',
             'phone', 'email', 'office_hours_en', 'office_hours_bn', 'remove_principal_photo',
+            'eiin_number', 'established_year', 'board_affiliation',
+            'institution_history_bn', 'institution_history_en',
         )
         if any(f in request.form for f in setting_fields) or ('principal_photo' in request.files):
             if 'website_tagline' in request.form:
@@ -1179,6 +1301,16 @@ def admin_dashboard():
                 setting.office_hours_en = (request.form.get('office_hours_en') or '').strip()[:180] or None
             if 'office_hours_bn' in request.form:
                 setting.office_hours_bn = (request.form.get('office_hours_bn') or '').strip()[:180] or None
+            if 'eiin_number' in request.form:
+                setting.eiin_number = (request.form.get('eiin_number') or '').strip()[:40] or None
+            if 'established_year' in request.form:
+                setting.established_year = (request.form.get('established_year') or '').strip()[:20] or None
+            if 'board_affiliation' in request.form:
+                setting.board_affiliation = (request.form.get('board_affiliation') or '').strip()[:150] or None
+            if 'institution_history_bn' in request.form:
+                setting.institution_history_bn = (request.form.get('institution_history_bn') or '').strip() or None
+            if 'institution_history_en' in request.form:
+                setting.institution_history_en = (request.form.get('institution_history_en') or '').strip() or None
             if request.form.get('remove_principal_photo') == '1':
                 setting.principal_photo = None
                 principal_pg = scope_model_query(
@@ -1203,6 +1335,8 @@ def admin_dashboard():
         # Single-page upsert via explicit slug field
         single_slug = (request.form.get('slug') or '').strip().lower()
         if single_slug:
+            single_slug = re.sub(r'[^a-z0-9_-]+', '-', single_slug).strip('-')[:60]
+        if single_slug:
             page = scope_model_query(
                 WebsitePage.query.filter_by(slug=single_slug),
                 WebsitePage,
@@ -1222,6 +1356,12 @@ def admin_dashboard():
                 page.title_bn = (request.form.get('title_bn') or '').strip()[:150] or None
             if 'content' in request.form:
                 page.content = (request.form.get('content') or '').strip() or None
+            if 'meta_title' in request.form:
+                page.meta_title = (request.form.get('meta_title') or '').strip()[:160] or None
+            if 'meta_description' in request.form:
+                page.meta_description = (request.form.get('meta_description') or '').strip()[:320] or None
+            if 'page_active_flag_present' in request.form:
+                page.is_active = bool(request.form.get('is_active'))
             img_file = request.files.get('image') or request.files.get('image_file')
             if img_file and img_file.filename:
                 saved_img, err = _save_uploaded_file(img_file, f"page_{single_slug}", _IMAGE_EXTS)
@@ -1268,16 +1408,16 @@ def admin_dashboard():
             flash(_('Website settings and pages updated successfully!'), 'success')
         return redirect(url_for('website.admin_dashboard'))
 
-    existing_pages = {
-        p.slug: p
-        for p in scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).all()
-    }
+    all_pages_list = scope_model_query(WebsitePage.query, WebsitePage, include_branch=False).order_by(WebsitePage.id.asc()).all()
+    existing_pages = {p.slug: p for p in all_pages_list}
+    custom_pages = [p for p in all_pages_list if p.slug not in _STANDARD_PAGE_SLUGS]
     stats = {
         'notices': scope_model_query(WebsiteNotice.query, WebsiteNotice).count(),
         'gallery': scope_model_query(WebsiteGallery.query, WebsiteGallery).count(),
         'pending_admissions': scope_model_query(OnlineAdmission.query, OnlineAdmission)
         .filter_by(status='Pending')
         .count(),
+        'committee_groups': scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False).count(),
     }
     inst_terms = _get_institution_terms(setting)
 
@@ -1285,6 +1425,7 @@ def admin_dashboard():
         'public_site/admin_dashboard.html',
         setting=setting,
         pages=existing_pages,
+        custom_pages=custom_pages,
         standard_slugs=_STANDARD_PAGE_SLUGS,
         stats=stats,
         header_menu=_get_public_header_menu(setting, inst_terms),
@@ -1292,6 +1433,304 @@ def admin_dashboard():
         hero_slides=_get_hero_slides(setting),
         academic_programs=_get_academic_programs(setting),
     )
+
+
+def _slugify_committee(name_en: str, name_bn: str, tid, exclude_id=None) -> str:
+    base = re.sub(r'[^a-z0-9]+', '-', (name_en or '').strip().lower()).strip('-')[:60]
+    if not base:
+        base = 'committee'
+    cand = base
+    idx = 2
+    while True:
+        q = scope_model_query(
+            CommitteeGroup.query.filter_by(slug=cand), CommitteeGroup, include_branch=False
+        )
+        if exclude_id is not None:
+            q = q.filter(CommitteeGroup.id != exclude_id)
+        if not q.first():
+            return cand
+        cand = f"{base[:52]}-{idx}"
+        idx += 1
+
+
+@website_bp.route('/admin/website/committee', methods=['GET'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_committee():
+    groups = (
+        scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False)
+        .order_by(CommitteeGroup.sort_order.asc(), CommitteeGroup.id.asc())
+        .all()
+    )
+    group_ids = [grp.id for grp in groups]
+    members_by_group = {gid: [] for gid in group_ids}
+    if group_ids:
+        all_members = (
+            scope_model_query(CommitteeMember.query, CommitteeMember, include_branch=False)
+            .filter(CommitteeMember.group_id.in_(group_ids))
+            .order_by(CommitteeMember.sort_order.asc(), CommitteeMember.id.asc())
+            .all()
+        )
+        for m in all_members:
+            members_by_group.setdefault(m.group_id, []).append(m)
+    return render_template(
+        'public_site/admin_committee.html',
+        groups=groups,
+        members_by_group=members_by_group,
+    )
+
+
+@website_bp.route('/admin/website/committee/presets', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_committee_presets():
+    tid = getattr(g, 'current_tenant_id', None)
+    bid = getattr(g, 'current_branch_id', None)
+    preset = (request.form.get('preset') or 'school').strip().lower()
+    if preset == 'madrasa':
+        specs = [
+            ('Advisory Committee', 'উপদেষ্টা কমিটি', 'Senior advisors and patrons of the institution.', 'প্রতিষ্ঠানের সার্বিক দিকনির্দেশনায় সম্মানিত উপদেষ্টামণ্ডলী।'),
+            ('Majlis-e-Shura', 'মজলিসে শূরা', 'Supreme policy-making Shura council.', 'সর্বোচ্চ নীতিনির্ধারণী মজলিসে শূরা।'),
+            ('Majlis-e-Amela', 'মজলিসে আমেলা (কার্যনির্বাহী কমিটি)', 'Executive working committee for daily governance.', 'প্রশাসনিক ও দৈনন্দিন কার্যক্রম পরিচালনাকারী কার্যনির্বাহী কমিটি।'),
+            ('Guardian Committee', 'অভিভাবক কমিটি', 'Guardian representatives and parent liaison.', 'অভিভাবক প্রতিনিধি ও সমন্বয় কমিটি।'),
+        ]
+    else:
+        specs = [
+            ('Advisory Committee', 'উপদেষ্টা কমিটি', 'Senior advisors and patrons guiding institutional vision.', 'প্রতিষ্ঠানের সার্বিক দিকনির্দেশনায় সম্মানিত উপদেষ্টামণ্ডলী।'),
+            ('Governing Body', 'গভর্নিং বডি / পরিচালনা পর্ষদ', 'Executive governing body overseeing management and quality.', 'প্রতিষ্ঠান পরিচালনাকারী কার্যনির্বাহী গভর্নিং বডি।'),
+            ('Parent-Teacher Association', 'অভিভাবক ও শিক্ষক কমিটি', 'Collaborative committee for student welfare and discipline.', 'শিক্ষার্থীদের কল্যাণ ও শৃঙ্খলায় অভিভাবক-শিক্ষক সমন্বয় কমিটি।'),
+        ]
+
+    existing_names = {
+        (grp.name_en or '').strip().lower()
+        for grp in scope_model_query(CommitteeGroup.query, CommitteeGroup, include_branch=False).all()
+    }
+    order_base = len(existing_names)
+    added = 0
+    for idx, (en, bn, d_en, d_bn) in enumerate(specs, start=1):
+        if en.lower() in existing_names:
+            continue
+        grp = CommitteeGroup(
+            tenant_id=tid,
+            branch_id=bid,
+            name_en=en,
+            name_bn=bn,
+            slug=_slugify_committee(en, bn, tid),
+            description_en=d_en,
+            description_bn=d_bn,
+            sort_order=order_base + idx,
+            is_active=True,
+        )
+        db.session.add(grp)
+        db.session.flush()
+        added += 1
+    db.session.commit()
+    flash(f"✅ {added}টি কমিটি প্রিসেট যুক্ত হয়েছে!" if added else "ℹ️ এই প্রিসেট কমিটিগুলো ইতিমধ্যেই তৈরি করা আছে।", 'success' if added else 'info')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/groups', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_create_committee_group():
+    tid = getattr(g, 'current_tenant_id', None)
+    bid = getattr(g, 'current_branch_id', None)
+    name_en = (request.form.get('name_en') or '').strip()[:150]
+    name_bn = (request.form.get('name_bn') or '').strip()[:150]
+    if not name_en and not name_bn:
+        flash(_('Committee name (English or Bangla) is required.'), 'danger')
+        return redirect(url_for('website.admin_committee'))
+    if not name_en:
+        name_en = name_bn
+
+    grp = CommitteeGroup(
+        tenant_id=tid,
+        branch_id=bid,
+        name_en=name_en,
+        name_bn=name_bn or None,
+        slug=_slugify_committee(name_en, name_bn, tid),
+        description_en=(request.form.get('description_en') or '').strip() or None,
+        description_bn=(request.form.get('description_bn') or '').strip() or None,
+        term_period=(request.form.get('term_period') or '').strip()[:60] or None,
+        sort_order=max(0, _safe_int(request.form.get('sort_order'), 0) or 0),
+        is_active=bool(request.form.get('is_active', '1')) if 'is_active' in request.form else True,
+    )
+    db.session.add(grp)
+    db.session.commit()
+    log_activity('COMMITTEE_GROUP_CREATED', 'CommitteeGroup', grp.id, f"Created committee group: {grp.name_en}")
+    flash(_('Committee group created successfully!'), 'success')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/groups/<int:id>/edit', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_edit_committee_group(id):
+    grp = get_scoped_or_404(CommitteeGroup, id, include_branch=False)
+    name_en = (request.form.get('name_en') or '').strip()[:150]
+    name_bn = (request.form.get('name_bn') or '').strip()[:150]
+    if not name_en and not name_bn:
+        flash(_('Committee name (English or Bangla) is required.'), 'danger')
+        return redirect(url_for('website.admin_committee'))
+    grp.name_en = name_en or name_bn
+    grp.name_bn = name_bn or None
+    grp.slug = _slugify_committee(grp.name_en, grp.name_bn or '', grp.tenant_id, exclude_id=grp.id)
+    grp.description_en = (request.form.get('description_en') or '').strip() or None
+    grp.description_bn = (request.form.get('description_bn') or '').strip() or None
+    grp.term_period = (request.form.get('term_period') or '').strip()[:60] or None
+    grp.sort_order = max(0, _safe_int(request.form.get('sort_order'), grp.sort_order or 0) or 0)
+    grp.is_active = bool(request.form.get('is_active'))
+    db.session.commit()
+    log_activity('COMMITTEE_GROUP_UPDATED', 'CommitteeGroup', grp.id, f"Updated committee group: {grp.name_en}")
+    flash(_('Committee group updated!'), 'success')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/groups/<int:id>/delete', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_delete_committee_group(id):
+    grp = get_scoped_or_404(CommitteeGroup, id, include_branch=False)
+    gname = grp.name_en
+    CommitteeMember.query.filter_by(group_id=grp.id).delete(synchronize_session=False)
+    db.session.delete(grp)
+    db.session.commit()
+    log_activity('COMMITTEE_GROUP_DELETED', 'CommitteeGroup', id, f"Deleted committee group: {gname}")
+    flash(_('Committee group deleted.'), 'info')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/members', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_create_committee_member():
+    tid = getattr(g, 'current_tenant_id', None)
+    bid = getattr(g, 'current_branch_id', None)
+    group_id = _safe_int(request.form.get('group_id'))
+    if not group_id:
+        flash(_('Please select a committee group.'), 'danger')
+        return redirect(url_for('website.admin_committee'))
+    grp = get_scoped_or_404(CommitteeGroup, group_id, include_branch=False)
+
+    name_en = (request.form.get('name_en') or '').strip()[:120]
+    name_bn = (request.form.get('name_bn') or '').strip()[:120]
+    desig_en = (request.form.get('designation_en') or '').strip()[:120]
+    desig_bn = (request.form.get('designation_bn') or '').strip()[:120]
+    if (not name_en and not name_bn) or (not desig_en and not desig_bn):
+        flash(_('Member name and designation are required.'), 'danger')
+        return redirect(url_for('website.admin_committee'))
+
+    photo_path = None
+    photo_file = request.files.get('photo')
+    if photo_file and photo_file.filename:
+        saved, err = _save_uploaded_file(photo_file, 'committee', _IMAGE_EXTS)
+        if err:
+            flash(err, 'danger')
+            return redirect(url_for('website.admin_committee'))
+        photo_path = f"uploads/{saved}"
+
+    member = CommitteeMember(
+        tenant_id=tid,
+        branch_id=bid,
+        group_id=grp.id,
+        name_en=name_en or name_bn,
+        name_bn=name_bn or None,
+        designation_en=desig_en or desig_bn,
+        designation_bn=desig_bn or None,
+        photo_path=photo_path,
+        bio_en=(request.form.get('bio_en') or '').strip() or None,
+        bio_bn=(request.form.get('bio_bn') or '').strip() or None,
+        phone=(request.form.get('phone') or '').strip()[:30] or None,
+        term_period=(request.form.get('term_period') or '').strip()[:60] or None,
+        sort_order=max(0, _safe_int(request.form.get('sort_order'), 0) or 0),
+        show_on_home=bool(request.form.get('show_on_home')),
+        is_active=bool(request.form.get('is_active', '1')) if 'is_active' in request.form else True,
+    )
+    db.session.add(member)
+    db.session.commit()
+    log_activity('COMMITTEE_MEMBER_CREATED', 'CommitteeMember', member.id, f"Added {member.name_en} to {grp.name_en}")
+    flash(_('Committee member added successfully!'), 'success')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/members/<int:id>/edit', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_edit_committee_member(id):
+    member = get_scoped_or_404(CommitteeMember, id, include_branch=False)
+    new_gid = _safe_int(request.form.get('group_id'))
+    if new_gid and new_gid != member.group_id:
+        grp = get_scoped_or_404(CommitteeGroup, new_gid, include_branch=False)
+        member.group_id = grp.id
+
+    name_en = (request.form.get('name_en') or '').strip()[:120]
+    name_bn = (request.form.get('name_bn') or '').strip()[:120]
+    desig_en = (request.form.get('designation_en') or '').strip()[:120]
+    desig_bn = (request.form.get('designation_bn') or '').strip()[:120]
+    if (not name_en and not name_bn) or (not desig_en and not desig_bn):
+        flash(_('Member name and designation are required.'), 'danger')
+        return redirect(url_for('website.admin_committee'))
+
+    member.name_en = name_en or name_bn
+    member.name_bn = name_bn or None
+    member.designation_en = desig_en or desig_bn
+    member.designation_bn = desig_bn or None
+    member.bio_en = (request.form.get('bio_en') or '').strip() or None
+    member.bio_bn = (request.form.get('bio_bn') or '').strip() or None
+    member.phone = (request.form.get('phone') or '').strip()[:30] or None
+    member.term_period = (request.form.get('term_period') or '').strip()[:60] or None
+    member.sort_order = max(0, _safe_int(request.form.get('sort_order'), member.sort_order or 0) or 0)
+    member.show_on_home = bool(request.form.get('show_on_home'))
+    member.is_active = bool(request.form.get('is_active'))
+
+    if request.form.get('remove_photo') == '1':
+        member.photo_path = None
+    photo_file = request.files.get('photo')
+    if photo_file and photo_file.filename:
+        saved, err = _save_uploaded_file(photo_file, f'committee_{member.id}', _IMAGE_EXTS)
+        if err:
+            flash(err, 'danger')
+            return redirect(url_for('website.admin_committee'))
+        member.photo_path = f"uploads/{saved}"
+
+    db.session.commit()
+    log_activity('COMMITTEE_MEMBER_UPDATED', 'CommitteeMember', member.id, f"Updated committee member: {member.name_en}")
+    flash(_('Committee member updated!'), 'success')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/members/<int:id>/toggle-home', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_toggle_committee_member_home(id):
+    member = get_scoped_or_404(CommitteeMember, id, include_branch=False)
+    member.show_on_home = not bool(member.show_on_home)
+    db.session.commit()
+    log_activity('COMMITTEE_MEMBER_HOME_TOGGLED', 'CommitteeMember', member.id, f"show_on_home={member.show_on_home}")
+    flash(_('Homepage highlight status updated.'), 'success')
+    return redirect(url_for('website.admin_committee'))
+
+
+@website_bp.route('/admin/website/committee/members/<int:id>/delete', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_delete_committee_member(id):
+    member = get_scoped_or_404(CommitteeMember, id, include_branch=False)
+    mname = member.name_en
+    db.session.delete(member)
+    db.session.commit()
+    log_activity('COMMITTEE_MEMBER_DELETED', 'CommitteeMember', id, f"Deleted committee member: {mname}")
+    flash(_('Committee member deleted.'), 'info')
+    return redirect(url_for('website.admin_committee'))
 
 
 @website_bp.route('/admin/website/navigation', methods=['POST'])
@@ -1520,6 +1959,60 @@ def admin_save_programs():
     return redirect(url_for('website.admin_dashboard') + '#cms-programs-section')
 
 
+@website_bp.route('/admin/website/seo', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_save_seo():
+    setting = _get_or_create_tenant_setting()
+    setting.seo_meta_title = (request.form.get('seo_meta_title') or '').strip()[:160] or None
+    setting.seo_meta_description = (request.form.get('seo_meta_description') or '').strip()[:320] or None
+    setting.seo_meta_keywords = (request.form.get('seo_meta_keywords') or '').strip()[:500] or None
+    setting.seo_google_verification = clean_google_verification_token(request.form.get('seo_google_verification'))
+    setting.seo_allow_indexing = bool(request.form.get('seo_allow_indexing'))
+
+    if request.form.get('remove_seo_og_image') == '1':
+        setting.seo_og_image = None
+
+    og_file = request.files.get('seo_og_image_file')
+    if og_file and og_file.filename:
+        saved_og, err = _save_uploaded_file(og_file, 'seo_og', _IMAGE_EXTS)
+        if err:
+            flash(err, 'danger')
+            return redirect(url_for('website.admin_dashboard') + '#cms-seo-section')
+        setting.seo_og_image = f"uploads/{saved_og}"
+    elif 'seo_og_image_url' in request.form:
+        raw_url = (request.form.get('seo_og_image_url') or '').strip()
+        if raw_url:
+            clean_url = sanitize_og_image_url(raw_url)
+            if not clean_url:
+                flash(_('Invalid Open Graph image URL. Please use a valid http(s) URL.'), 'danger')
+                return redirect(url_for('website.admin_dashboard') + '#cms-seo-section')
+            setting.seo_og_image = clean_url
+
+    db.session.commit()
+    log_activity('WEBSITE_SEO_UPDATED', 'SystemSetting', setting.id, f"Updated SEO (indexing={setting.seo_allow_indexing})")
+    flash(_('Custom SEO settings updated successfully!'), 'success')
+    return redirect(url_for('website.admin_dashboard') + '#cms-seo-section')
+
+
+@website_bp.route('/admin/website/pages/<int:id>/delete', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_delete_page(id):
+    page = get_scoped_or_404(WebsitePage, id, include_branch=False)
+    if page.slug in _STANDARD_PAGE_SLUGS:
+        flash(_('Standard website pages cannot be deleted.'), 'warning')
+        return redirect(url_for('website.admin_dashboard'))
+    slug = page.slug
+    db.session.delete(page)
+    db.session.commit()
+    log_activity('WEBSITE_PAGE_DELETED', 'WebsitePage', id, f"Deleted custom page /page/{slug}")
+    flash(_('Custom page deleted.'), 'info')
+    return redirect(url_for('website.admin_dashboard'))
+
+
 @website_bp.route('/admin/website/notices', methods=['GET', 'POST'])
 @login_required
 @admin_required
@@ -1559,6 +2052,8 @@ def admin_notices():
             show_as_popup=bool(request.form.get('show_as_popup')),
             popup_expires_at=(request.form.get('popup_expires_at') or '').strip()[:20] or None,
             published_at=(request.form.get('published_at') or '').strip()[:20] or datetime.now().strftime('%Y-%m-%d'),
+            meta_title=(request.form.get('meta_title') or '').strip()[:160] or None,
+            meta_description=(request.form.get('meta_description') or '').strip()[:320] or None,
         )
         db.session.add(notice)
         db.session.commit()
@@ -1572,6 +2067,41 @@ def admin_notices():
         .all()
     )
     return render_template('public_site/admin_notices.html', notices=notice_list)
+
+
+@website_bp.route('/admin/website/notices/<int:id>/edit', methods=['POST'])
+@login_required
+@admin_required
+@module_required('website_cms')
+def admin_edit_notice(id):
+    notice = get_scoped_or_404(WebsiteNotice, id)
+    title = (request.form.get('title') or '').strip()
+    if not title:
+        flash(_('Notice title is required.'), 'danger')
+        return redirect(url_for('website.admin_notices'))
+
+    notice.title = title[:200]
+    if 'title_bn' in request.form:
+        notice.title_bn = (request.form.get('title_bn') or '').strip()[:200] or None
+    if 'category' in request.form:
+        notice.category = (request.form.get('category') or 'General').strip()[:40] or 'General'
+    if 'content' in request.form:
+        notice.content = (request.form.get('content') or '').strip() or None
+    if 'published_at' in request.form and (request.form.get('published_at') or '').strip():
+        notice.published_at = request.form.get('published_at').strip()[:20]
+    if 'meta_title' in request.form:
+        notice.meta_title = (request.form.get('meta_title') or '').strip()[:160] or None
+    if 'meta_description' in request.form:
+        notice.meta_description = (request.form.get('meta_description') or '').strip()[:320] or None
+    if 'publish_flag_present' in request.form:
+        notice.is_pinned = bool(request.form.get('is_pinned'))
+        notice.is_published = bool(request.form.get('is_published'))
+        notice.show_as_popup = bool(request.form.get('show_as_popup'))
+
+    db.session.commit()
+    log_activity('NOTICE_UPDATED', 'WebsiteNotice', notice.id, f"Updated notice: {notice.title}")
+    flash(_('Notice updated successfully!'), 'success')
+    return redirect(url_for('website.admin_notices'))
 
 
 @website_bp.route('/admin/website/notices/<int:id>/toggle-popup', methods=['POST'])

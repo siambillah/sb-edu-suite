@@ -27,6 +27,8 @@ CSRF_EXEMPT_ENDPOINTS = frozenset({
 # Per-endpoint rate limits: (max_requests, window_seconds)
 RATE_LIMIT_RULES = {
     'main.login': (12, 300),
+    'main.forgot_password': (8, 600),
+    'main.reset_password': (10, 600),
     'portal.parent_dashboard': (15, 300),
     'website.admission': (10, 600),
     'main.public_home': (40, 60),

@@ -180,6 +180,25 @@ def ensure_database_schema_for_engine(engine):
             ("office_hours_en", "VARCHAR(180)"),
             ("office_hours_bn", "VARCHAR(180)"),
             ("id_card_font_choice", "VARCHAR(120)"),
+            ("eiin_number", "VARCHAR(40)"),
+            ("established_year", "VARCHAR(20)"),
+            ("board_affiliation", "VARCHAR(150)"),
+            ("institution_history_bn", "TEXT"),
+            ("institution_history_en", "TEXT"),
+            ("seo_meta_title", "VARCHAR(160)"),
+            ("seo_meta_description", "VARCHAR(320)"),
+            ("seo_meta_keywords", "VARCHAR(500)"),
+            ("seo_og_image", "VARCHAR(255)"),
+            ("seo_google_verification", "VARCHAR(150)"),
+            ("seo_allow_indexing", bool_true),
+            ("smtp_enabled", bool_false),
+            ("smtp_host", "VARCHAR(150)"),
+            ("smtp_port", "INTEGER DEFAULT 587"),
+            ("smtp_security", "VARCHAR(15) DEFAULT 'tls'"),
+            ("smtp_username", "VARCHAR(150)"),
+            ("smtp_password", "VARCHAR(255)"),
+            ("smtp_from_email", "VARCHAR(150)"),
+            ("smtp_from_name", "VARCHAR(120)"),
         ],
         "branch": [
             ("tenant_id", "INTEGER"),
@@ -208,6 +227,8 @@ def ensure_database_schema_for_engine(engine):
             ("branch_id", "INTEGER"),
             ("preferred_lang", "VARCHAR(10) DEFAULT 'en'"),
             ("phone", "VARCHAR(30)"),
+            ("email", "VARCHAR(120)"),
+            ("password_changed_at", "DATETIME"),
         ],
         "teacher_subject": [
             ("tenant_id", "INTEGER"),
@@ -228,10 +249,18 @@ def ensure_database_schema_for_engine(engine):
         ],
         "staff_profile": [
             ("photo_path", "VARCHAR(255)"),
+            ("email", "VARCHAR(120)"),
         ],
         "website_notice": [
             ("show_as_popup", bool_false),
             ("popup_expires_at", "VARCHAR(20)"),
+            ("meta_title", "VARCHAR(160)"),
+            ("meta_description", "VARCHAR(320)"),
+        ],
+        "website_page": [
+            ("meta_title", "VARCHAR(160)"),
+            ("meta_description", "VARCHAR(320)"),
+            ("is_active", bool_true),
         ],
         "subject": [
             ("monthly_full_marks", "INTEGER DEFAULT 30"),
@@ -248,6 +277,11 @@ def ensure_database_schema_for_engine(engine):
         ("idx_att_student_date", "attendance", ["student_id", "date"]),
         ("idx_fee_date", "fee_payment", ["payment_date"]),
         ("idx_fee_student", "fee_payment", ["student_id"]),
+        ("idx_user_email", "user", ["email"]),
+        ("idx_committee_group_tenant_order", "committee_group", ["tenant_id", "sort_order"]),
+        ("idx_committee_member_group_order", "committee_member", ["group_id", "sort_order"]),
+        ("idx_pw_reset_req_tenant_status", "password_reset_request", ["tenant_id", "status"]),
+        ("idx_pw_reset_tok_user_exp", "password_reset_token", ["user_id", "expires_at"]),
     ]
 
     with engine.begin() as conn:
@@ -593,9 +627,20 @@ def create_app():
 # User Loader for Flask-Login
 @login_manager.user_loader
 def load_user(user_id):
+    from flask import session as flask_session
     from app.models import User
+    from app.services.password_service import compute_password_fingerprint
     try:
         uid = int(user_id)
     except (ValueError, TypeError):
         return None
-    return User.query.get(uid)
+    user = User.query.get(uid)
+    if not user:
+        return None
+    sess_fp = flask_session.get('_pw_fp')
+    if sess_fp:
+        expected_fp = compute_password_fingerprint(user.password_hash)
+        if sess_fp != expected_fp:
+            flask_session.pop('_pw_fp', None)
+            return None
+    return user

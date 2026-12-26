@@ -1,7 +1,7 @@
 {% extends 'public_site/base_public.html' %}
 
 {% set cfg = site_setting or system_settings %}
-{% block title %}{{ page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title }}{% endblock %}
+{% block title %}{{ page.meta_title if page.meta_title else (page.title_bn if (current_lang == 'bn' and page.title_bn) else page.title) }}{% endblock %}
 
 {% block content %}
 <section class="pub-page-header">

@@ -10,6 +10,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_committee') }}" class="btn btn-sm btn-outline-success fw-semibold"><i class="fas fa-users me-1"></i>{{ _('Committees') }} ({{ format_num(stats.committee_groups or 0) }})</a>
         <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }} ({{ format_num(stats.notices) }})</a>
         <a href="{{ url_for('website.admin_gallery') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Gallery') }} ({{ format_num(stats.gallery) }})</a>
         <a href="{{ url_for('website.admin_admissions') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold">{{ _('Online Admission') }} ({{ format_num(stats.pending_admissions) }})</a>
@@ -19,7 +20,8 @@
 
 <!-- Quick Section Jump Links -->
 <div class="d-flex flex-wrap gap-2 mb-4">
-    <a href="#cms-general-section" class="btn btn-sm btn-light border"><i class="fas fa-user-tie me-1 text-primary"></i>হেডমাস্টার ও সাধারণ তথ্য</a>
+    <a href="#cms-general-section" class="btn btn-sm btn-light border"><i class="fas fa-user-tie me-1 text-primary"></i>হেডমাস্টার ও প্রতিষ্ঠান প্রোফাইল</a>
+    <a href="#cms-seo-section" class="btn btn-sm btn-light border"><i class="fas fa-search me-1 text-danger"></i>কাস্টম SEO ও সাইটম্যাপ</a>
     <a href="#cms-nav-section" class="btn btn-sm btn-light border"><i class="fas fa-bars me-1 text-success"></i>হেডার ও ফুটার মেনু</a>
     <a href="#cms-hero-section" class="btn btn-sm btn-light border"><i class="fas fa-images me-1 text-info"></i>হিরো স্লাইডার ({{ format_num(hero_slides|length) }})</a>
     <a href="#cms-programs-section" class="btn btn-sm btn-light border"><i class="fas fa-graduation-cap me-1 text-warning"></i>একাডেমিক প্রোগ্রাম ও শিফট ({{ format_num(academic_programs|length) }})</a>
@@ -37,6 +39,28 @@
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Website Tagline</label>
                         <input type="text" name="website_tagline" class="form-control" value="{{ setting.website_tagline or '' }}" placeholder="Quality Education for Future Leaders">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">EIIN / মাদরাসা কোড</label>
+                            <input type="text" name="eiin_number" class="form-control form-control-sm" value="{{ setting.eiin_number or '' }}" placeholder="যেমন: 134890">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">প্রতিষ্ঠাকাল (Est. Year)</label>
+                            <input type="text" name="established_year" class="form-control form-control-sm" value="{{ setting.established_year or '' }}" placeholder="যেমন: 2005">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">বোর্ড / অধিভুক্তি (Board Affiliation)</label>
+                            <input type="text" name="board_affiliation" class="form-control form-control-sm" value="{{ setting.board_affiliation or '' }}" placeholder="যেমন: বেফাকুল মাদারিসিল আরাবিয়া / বাংলাদেশ মাদরাসা শিক্ষা বোর্ড">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">প্রতিষ্ঠানের সংক্ষিপ্ত ইতিহাস / পরিচিতি (বাংলা)</label>
+                        <textarea name="institution_history_bn" class="form-control form-control-sm" rows="3" placeholder="মাদরাসা বা স্কুলের প্রতিষ্ঠার ইতিহাস ও লক্ষ্য...">{{ setting.institution_history_bn or '' }}</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Institution Profile / History (English)</label>
+                        <textarea name="institution_history_en" class="form-control form-control-sm" rows="2" placeholder="Brief institutional history & vision...">{{ setting.institution_history_en or '' }}</textarea>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">প্রধান শিক্ষক / মুহতামিমের নাম (Principal Name)</label>
@@ -127,11 +151,26 @@
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label fw-semibold">Page Content</label>
-                                    <textarea name="content" class="form-control" rows="6">{{ p.content if p and p.content else '' }}</textarea>
+                                    <textarea name="content" class="form-control" rows="5">{{ p.content if p and p.content else '' }}</textarea>
                                 </div>
-                                <div class="col-12">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small text-muted">SEO Meta Title (Optional)</label>
+                                    <input type="text" name="meta_title" class="form-control form-control-sm" maxlength="160" value="{{ p.meta_title if p and p.meta_title else '' }}" placeholder="Custom Google title for /page/{{ s }}">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small text-muted">SEO Meta Description (Optional)</label>
+                                    <input type="text" name="meta_description" class="form-control form-control-sm" maxlength="320" value="{{ p.meta_description if p and p.meta_description else '' }}" placeholder="Short summary for search engines">
+                                </div>
+                                <div class="col-md-8">
                                     <label class="form-label fw-semibold">Banner Image (Optional)</label>
-                                    <input type="file" name="image" class="form-control" accept=".png,.jpg,.jpeg,.webp">
+                                    <input type="file" name="image" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <input type="hidden" name="page_active_flag_present" value="1">
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="pageAct_{{ s }}" {% if (not p) or (p.is_active is none) or p.is_active %}checked{% endif %}>
+                                        <label class="form-check-label small fw-semibold" for="pageAct_{{ s }}">Active / Published</label>
+                                    </div>
                                 </div>
                             </div>
                             <div class="mt-3 d-flex justify-content-between align-items-center">
@@ -146,8 +185,141 @@
                     </div>
                     {% endfor %}
                 </div>
+
+                <!-- Custom CMS Pages -->
+                <div class="mt-4 pt-3 border-top">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0 small text-uppercase text-muted"><i class="fas fa-plus-square text-primary me-1"></i>Custom Pages (কাস্টম পেজ)</h6>
+                    </div>
+                    {% if custom_pages %}
+                    <div class="list-group list-group-flush border rounded mb-3">
+                        {% for cp in custom_pages %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center py-2 small">
+                            <div>
+                                <a href="{{ url_for('website.page_view', slug=cp.slug) }}" target="_blank" class="fw-semibold text-decoration-none">/page/{{ cp.slug }}</a>
+                                <span class="text-muted ms-1">— {{ cp.title_bn or cp.title }}</span>
+                                {% if cp.is_active is sameas false %}<span class="badge bg-secondary ms-1">Hidden</span>{% endif %}
+                            </div>
+                            <form method="POST" action="{{ url_for('website.admin_delete_page', id=cp.id) }}" class="d-inline" onsubmit="return confirm('Delete custom page /page/{{ cp.slug }}?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('website.admin_dashboard') }}" class="row g-2 bg-light p-2 rounded border">
+                        <input type="hidden" name="page_active_flag_present" value="1">
+                        <input type="hidden" name="is_active" value="1">
+                        <div class="col-md-3">
+                            <input type="text" name="slug" class="form-control form-control-sm" placeholder="slug (e.g. hostel)" required>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="text" name="title" class="form-control form-control-sm" placeholder="Page Title (EN)" required>
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" name="title_bn" class="form-control form-control-sm" placeholder="পেজের শিরোনাম (বাংলা)">
+                        </div>
+                        <div class="col-12">
+                            <textarea name="content" rows="2" class="form-control form-control-sm" placeholder="Page content..."></textarea>
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" name="meta_title" class="form-control form-control-sm" placeholder="SEO Meta Title (Optional)">
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" name="meta_description" class="form-control form-control-sm" placeholder="SEO Meta Description (Optional)">
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" class="btn btn-sm btn-outline-primary fw-bold"><i class="fas fa-plus"></i> Add</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Custom SEO & Google Ranking Support -->
+<div class="card border-0 shadow-sm mb-4" id="cms-seo-section">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-bold"><i class="fas fa-search text-danger me-2"></i>কাস্টম SEO ও Google র‍্যাংকিং সেটিংস (Custom SEO &amp; Sitemap)</div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('website.robots_txt') }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-robot me-1"></i>/robots.txt
+            </a>
+            <a href="{{ url_for('website.sitemap_xml') }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-sitemap me-1"></i>/sitemap.xml
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('website.admin_save_seo') }}" enctype="multipart/form-data">
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">কাস্টম Meta Title (সর্বোচ্চ ১৬০ অক্ষর)</label>
+                        <input type="text" name="seo_meta_title" class="form-control form-control-sm" maxlength="160"
+                               value="{{ setting.seo_meta_title or '' }}"
+                               placeholder="{{ setting.school_name or 'Your School / Madrasa' }} — Official Website &amp; Online Admission">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">কাস্টম Meta Description (সর্বোচ্চ ৩২০ অক্ষর)</label>
+                        <textarea name="seo_meta_description" class="form-control form-control-sm" rows="3" maxlength="320"
+                                  placeholder="Google সার্চে আপনার মাদরাসা/স্কুলের নিচে যে বিবরণ দেখাবে...">{{ setting.seo_meta_description or '' }}</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">SEO Keywords (কমা দিয়ে লিখুন)</label>
+                        <input type="text" name="seo_meta_keywords" class="form-control form-control-sm" maxlength="500"
+                               value="{{ setting.seo_meta_keywords or '' }}"
+                               placeholder="মাদরাসা, দাখিল, হিফজ, স্কুল ভর্তি, online admission, Dhaka">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Google Search Console Verification Code</label>
+                        <input type="text" name="seo_google_verification" class="form-control form-control-sm font-monospace" maxlength="150"
+                               value="{{ setting.seo_google_verification or '' }}"
+                               placeholder="টোকেন অথবা সম্পূর্ণ &lt;meta name=&quot;google-site-verification&quot; ...&gt; ট্যাগ পেস্ট করুন">
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="p-3 border rounded-3 bg-light mb-3">
+                        <div class="small fw-bold text-muted mb-1"><i class="fab fa-google text-primary me-1"></i>Google Search Preview</div>
+                        <div class="text-primary fw-semibold" style="font-size: 0.98rem;">
+                            {{ setting.seo_meta_title or setting.school_name or 'Your School / Madrasa' }}
+                        </div>
+                        <div class="text-success small font-monospace">{{ request.host_url }}</div>
+                        <div class="text-muted small mt-1">
+                            {{ (setting.seo_meta_description or setting.website_tagline or 'Official Institutional Profile, Notices, Admissions & Results.')[:160] }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Open Graph শেয়ার ছবি (Facebook / WhatsApp Preview)</label>
+                        {% if setting.seo_og_image %}
+                        <div class="d-flex align-items-center gap-2 p-2 border rounded bg-light mb-2">
+                            <img src="{{ media_url(setting.seo_og_image) }}" alt="OG Image" style="width:72px;height:44px;object-fit:cover;" class="rounded border">
+                            <div class="form-check small mb-0">
+                                <input class="form-check-input" type="checkbox" name="remove_seo_og_image" value="1" id="rmOgImg">
+                                <label class="form-check-label text-danger" for="rmOgImg">ছবি মুছে ফেলুন</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        <input type="file" name="seo_og_image_file" class="form-control form-control-sm mb-2" accept=".png,.jpg,.jpeg,.webp">
+                        <input type="text" name="seo_og_image_url" class="form-control form-control-sm" value="{{ setting.seo_og_image if (setting.seo_og_image and setting.seo_og_image.startswith('http')) else '' }}" placeholder="অথবা ছবির URL দিন (https://...)">
+                    </div>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" name="seo_allow_indexing" value="1" id="seoAllowIndexing"
+                               {% if (setting.seo_allow_indexing is none) or setting.seo_allow_indexing %}checked{% endif %}>
+                        <label class="form-check-label small fw-semibold" for="seoAllowIndexing">
+                            Google / সার্চ ইঞ্জিন ইনডেক্সিং চালু রাখুন (Allow Search Indexing)
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">
+                        <i class="fas fa-save me-1"></i>SEO সেটিংস সংরক্ষণ করুন (Save SEO)
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 

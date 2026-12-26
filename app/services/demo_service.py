@@ -22,6 +22,8 @@ from app.models import (
     ClassFeeStructure,
     ClassLevel,
     ClassRoutine,
+    CommitteeGroup,
+    CommitteeMember,
     Exam,
     ExamRoutine,
     FeePayment,
@@ -29,6 +31,8 @@ from app.models import (
     Mark,
     NotificationLog,
     OnlineAdmission,
+    PasswordResetRequest,
+    PasswordResetToken,
     PaymentTransaction,
     QuestionPaper,
     SalaryPayment,
@@ -140,6 +144,10 @@ def factory_reset_database(
     অ্যাডমিন একাউন্ট ও লাইসেন্স কী নিরাপদে অক্ষুণ্ণ থাকে।
     """
     # Strict child-first deletion order (PRAGMA foreign_keys=ON safe)
+    PasswordResetToken.query.delete(synchronize_session=False)
+    PasswordResetRequest.query.delete(synchronize_session=False)
+    CommitteeMember.query.delete(synchronize_session=False)
+    CommitteeGroup.query.delete(synchronize_session=False)
     QuestionPaper.query.delete(synchronize_session=False)
     NotificationLog.query.delete(synchronize_session=False)
     Homework.query.delete(synchronize_session=False)
@@ -195,6 +203,26 @@ def factory_reset_database(
     setting.results_published = True
     setting.admit_rules = DEFAULT_ADMIT_RULES
     setting.setup_completed = not launch_wizard
+    # Reset Institution Profile, SEO & SMTP fields
+    setting.eiin_number = None
+    setting.established_year = None
+    setting.board_affiliation = None
+    setting.institution_history_bn = None
+    setting.institution_history_en = None
+    setting.seo_meta_title = None
+    setting.seo_meta_description = None
+    setting.seo_meta_keywords = None
+    setting.seo_og_image = None
+    setting.seo_google_verification = None
+    setting.seo_allow_indexing = True
+    setting.smtp_enabled = False
+    setting.smtp_host = None
+    setting.smtp_port = 587
+    setting.smtp_security = 'tls'
+    setting.smtp_username = None
+    setting.smtp_password = None
+    setting.smtp_from_email = None
+    setting.smtp_from_name = None
 
     if clear_google:
         for p in (get_token_path(), get_client_secret_path()):
@@ -693,6 +721,116 @@ def load_one_year_demo_data(db_ext, session_year='2026', tenant=None, branch=Non
             content=p_body,
             image_path=p_img,
         ))
+
+    # Institution Profile Metadata & Demo Committee Groups / Members
+    setting.eiin_number = "134890"
+    setting.established_year = "2008"
+    setting.board_affiliation = "Dhaka Education Board & Bangladesh Madrasah Education Board"
+    setting.institution_history_en = (
+        "Established in 2008, Sunrise Model School & Madrasa combines modern academic rigor "
+        "with strong ethical and Islamic values, serving students from Play through Class 10."
+    )
+    setting.institution_history_bn = (
+        "২০০৮ সালে প্রতিষ্ঠিত সানরাইজ মডেল স্কুল অ্যান্ড মাদরাসা আধুনিক মানসম্মত শিক্ষা ও "
+        "নৈতিক আদর্শের সমন্বয়ে শিক্ষার্থীদের সুপ্ত প্রতিভা বিকাশে নিরলসভাবে কাজ করে যাচ্ছে।"
+    )
+
+    grp_advisory = CommitteeGroup(
+        tenant_id=tid,
+        branch_id=bid,
+        name_en="Advisory Committee",
+        name_bn="উপদেষ্টা কমিটি",
+        slug="advisory-committee",
+        description_en="Senior patrons and scholars guiding strategic vision and values.",
+        description_bn="প্রতিষ্ঠানের সার্বিক দিকনির্দেশনা ও মান উন্নয়নে সম্মানিত উপদেষ্টামণ্ডলী।",
+        term_period="2025–2027",
+        sort_order=1,
+        is_active=True,
+    )
+    grp_governing = CommitteeGroup(
+        tenant_id=tid,
+        branch_id=bid,
+        name_en="Governing Body",
+        name_bn="গভর্নিং বডি / পরিচালনা পর্ষদ",
+        slug="governing-body",
+        description_en="Executive management committee overseeing administration and academic policy.",
+        description_bn="প্রশাসনিক ও একাডেমিক কার্যক্রম পরিচালনাকারী কার্যনির্বাহী পর্ষদ।",
+        term_period="2025–2027",
+        sort_order=2,
+        is_active=True,
+    )
+    db_ext.session.add_all([grp_advisory, grp_governing])
+    db_ext.session.flush()
+
+    p_demo_img = demo_assets.get("principal_portrait.jpg") or "img/demo/principal_portrait.jpg"
+    t1_demo_img = demo_assets.get("teacher_1.jpg") or "img/demo/teacher_1.jpg"
+    t2_demo_img = demo_assets.get("teacher_2.jpg") or "img/demo/teacher_2.jpg"
+    db_ext.session.add_all([
+        CommitteeMember(
+            tenant_id=tid,
+            branch_id=bid,
+            group_id=grp_advisory.id,
+            name_en="Hazi Md. Abdus Salam",
+            name_bn="হাজী মোঃ আব্দুস সালাম",
+            designation_en="President, Advisory Board",
+            designation_bn="উপদেষ্টা মণ্ডলীর সভাপতি",
+            photo_path=p_demo_img,
+            bio_en="Founder patron and dedicated supporter of quality education.",
+            bio_bn="প্রতিষ্ঠাতা পৃষ্ঠপোষক ও শিক্ষানুরাগী ব্যক্তিত্ব।",
+            term_period="2025–2027",
+            sort_order=1,
+            show_on_home=True,
+            is_active=True,
+        ),
+        CommitteeMember(
+            tenant_id=tid,
+            branch_id=bid,
+            group_id=grp_advisory.id,
+            name_en="Maulana Mufti Ibrahim Khalil",
+            name_bn="মাওলানা মুফতি ইব্রাহীম খলিল",
+            designation_en="Chief Religious Advisor",
+            designation_bn="প্রধান দ্বীনি উপদেষ্টা",
+            photo_path=t1_demo_img,
+            bio_en="Islamic scholar advising curriculum and moral discipline.",
+            bio_bn="পাঠ্যক্রম ও নৈতিক শিক্ষা বিষয়ক প্রধান উপদেষ্টা।",
+            term_period="2025–2027",
+            sort_order=2,
+            show_on_home=False,
+            is_active=True,
+        ),
+        CommitteeMember(
+            tenant_id=tid,
+            branch_id=bid,
+            group_id=grp_governing.id,
+            name_en="Alhaj Md. Rafiqul Islam",
+            name_bn="আলহাজ্ব মোঃ রফিকুল ইসলাম",
+            designation_en="Chairman, Governing Body",
+            designation_bn="সভাপতি, গভর্নিং বডি",
+            photo_path=p_demo_img,
+            bio_en="Overseeing institutional development and governance.",
+            bio_bn="প্রতিষ্ঠানের অবকাঠামো ও সার্বিক উন্নয়ন তত্ত্বাবধায়ক।",
+            term_period="2025–2027",
+            sort_order=1,
+            show_on_home=True,
+            is_active=True,
+        ),
+        CommitteeMember(
+            tenant_id=tid,
+            branch_id=bid,
+            group_id=grp_governing.id,
+            name_en="Prof. Dr. Farhana Akter",
+            name_bn="অধ্যাপক ডাঃ ফারহানা আক্তার",
+            designation_en="Academic Member",
+            designation_bn="শিক্ষা ও মান উন্নয়ন সদস্য",
+            photo_path=t2_demo_img,
+            bio_en="Academic quality assurance and parent liaison.",
+            bio_bn="একাডেমিক মান উন্নয়ন ও অভিভাবক সমন্বয়ক।",
+            term_period="2025–2027",
+            sort_order=2,
+            show_on_home=False,
+            is_active=True,
+        ),
+    ])
 
     # Website Gallery (6 realistic items)
     gallery_specs = [

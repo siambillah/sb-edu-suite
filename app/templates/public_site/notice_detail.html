@@ -5,7 +5,7 @@
 {% set lh_mode = (cfg.letterhead_mode or 'header_only') if lh_img else 'default' %}
 {% set lh_top_mm = cfg.letterhead_top_margin_mm if (cfg and cfg.letterhead_top_margin_mm) else 38 %}
 
-{% block title %}{{ notice.title_bn if (current_lang == 'bn' and notice.title_bn) else notice.title }} - {{ _('Notice Board') }}{% endblock %}
+{% block title %}{{ notice.meta_title if notice.meta_title else ((notice.title_bn if (current_lang == 'bn' and notice.title_bn) else notice.title) ~ ' - ' ~ _('Notice Board')) }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">

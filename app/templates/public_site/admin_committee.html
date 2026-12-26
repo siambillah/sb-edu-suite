@@ -1,0 +1,442 @@
+{% extends 'base.html' %}
+{% set is_bn = (current_lang == 'bn') %}
+
+{% block title %}{{ _('Committee Management') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">
+            <i class="fas fa-users-cog text-primary me-2"></i>
+            {{ 'কমিটি ও পরিচালনা পর্ষদ ম্যানেজমেন্ট' if is_bn else 'Committee & Governing Body Management' }}
+        </h4>
+        <p class="text-muted small mb-0">
+            {{ 'উপদেষ্টা কমিটি, গভর্নিং বডি, মজলিসে শূরা বা যেকোনো কমিটি তৈরি করুন এবং সদস্য ও ছবি যুক্ত করুন।' if is_bn else 'Create unlimited committee groups (Advisory Committee, Governing Body, Majlis-e-Shura, etc.) and manage members.' }}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('website.admin_dashboard') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Website CMS') }}</a>
+        <a href="{{ url_for('website.admin_committee') }}" class="btn btn-sm btn-primary fw-semibold">{{ _('Committees') }} ({{ format_num(groups|length) }})</a>
+        <a href="{{ url_for('website.admin_notices') }}" class="btn btn-sm btn-outline-primary fw-semibold">{{ _('Notice Board') }}</a>
+        <a href="{{ url_for('website.committee') }}" target="_blank" class="btn btn-sm btn-dark fw-semibold">
+            <i class="fas fa-external-link-alt me-1"></i>{{ 'পাবলিক কমিটি পেজ' if is_bn else 'Public /committee' }}
+        </a>
+    </div>
+</div>
+
+<!-- 1-Click Presets -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small">
+            <strong class="text-dark"><i class="fas fa-magic text-warning me-1"></i>{{ 'কুইক কমিটি প্রিসেট:' if is_bn else 'Quick Committee Presets:' }}</strong>
+            <span class="text-muted ms-1">{{ 'এক ক্লিকে মাদরাসা বা স্কুলের আদর্শ কমিটি গ্রুপগুলো তৈরি করুন।' if is_bn else 'Seed standard Madrasa or School committee groups in 1 click.' }}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="POST" action="{{ url_for('website.admin_committee_presets') }}" class="d-inline">
+                <input type="hidden" name="preset" value="madrasa">
+                <button type="submit" class="btn btn-sm btn-outline-success fw-semibold">
+                    <i class="fas fa-mosque me-1"></i>{{ 'মাদরাসা প্রিসেট (উপদেষ্টা, শূরা, আমেলা, অভিভাবক)' if is_bn else 'Madrasa Presets (Advisory, Shura, Amela)' }}
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('website.admin_committee_presets') }}" class="d-inline">
+                <input type="hidden" name="preset" value="school">
+                <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
+                    <i class="fas fa-school me-1"></i>{{ 'স্কুল প্রিসেট (উপদেষ্টা, গভর্নিং বডি, অভিভাবক)' if is_bn else 'School Presets (Advisory, Governing Body, PTA)' }}
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Create Committee Group Form -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fas fa-layer-group text-primary me-2"></i>{{ 'নতুন কমিটি গ্রুপ যোগ করুন' if is_bn else 'Add New Committee Group' }}
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('website.admin_create_committee_group') }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ 'কমিটির নাম (বাংলা)' if is_bn else 'Committee Name (Bangla)' }}</label>
+                        <input type="text" name="name_bn" class="form-control form-control-sm" placeholder="যেমন: উপদেষ্টা কমিটি / গভর্নিং বডি / মজলিসে শূরা">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ 'কমিটির নাম (English)' if is_bn else 'Committee Name (English)' }}</label>
+                        <input type="text" name="name_en" class="form-control form-control-sm" placeholder="e.g. Advisory Committee / Governing Body">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">{{ 'মেয়াদকাল (Term Period)' if is_bn else 'Term Period' }}</label>
+                            <input type="text" name="term_period" class="form-control form-control-sm" placeholder="2025–2027">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">{{ 'ক্রম (Sort Order)' if is_bn else 'Sort Order' }}</label>
+                            <input type="number" name="sort_order" class="form-control form-control-sm" value="{{ (groups|length) + 1 }}" min="0">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ 'বিবরণ (বাংলা)' if is_bn else 'Description (Bangla)' }}</label>
+                        <textarea name="description_bn" rows="2" class="form-control form-control-sm" placeholder="কমিটির দায়িত্ব ও ভূমিকা..."></textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ 'Description (English)' }}</label>
+                        <textarea name="description_en" rows="2" class="form-control form-control-sm" placeholder="Short overview of this committee..."></textarea>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="newGroupActive" checked>
+                        <label class="form-check-label small fw-semibold" for="newGroupActive">{{ 'পাবলিক ওয়েবসাইটে সক্রিয় রাখুন' if is_bn else 'Active on Public Website' }}</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
+                        <i class="fas fa-plus-circle me-1"></i>{{ 'কমিটি গ্রুপ তৈরি করুন' if is_bn else 'Create Committee Group' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Committee Member Form -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fas fa-user-plus text-success me-2"></i>{{ 'কমিটির নতুন সদস্য যোগ করুন' if is_bn else 'Add Committee Member' }}
+            </div>
+            <div class="card-body">
+                {% if not groups %}
+                <div class="alert alert-info small mb-0">
+                    <i class="fas fa-info-circle me-1"></i>
+                    {{ 'সদস্য যোগ করার আগে বাম পাশ থেকে অন্তত একটি কমিটি গ্রুপ তৈরি করুন (অথবা উপরে কুইক প্রিসেট ক্লিক করুন)।' if is_bn else 'Create at least one committee group on the left (or click a Quick Preset above) before adding members.' }}
+                </div>
+                {% else %}
+                <form method="POST" action="{{ url_for('website.admin_create_committee_member') }}" enctype="multipart/form-data">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'কমিটি নির্বাচন করুন *' if is_bn else 'Committee Group *' }}</label>
+                            <select name="group_id" class="form-select form-select-sm" required>
+                                {% for g_item in groups %}
+                                <option value="{{ g_item.id }}">{{ g_item.name_bn or g_item.name_en }}{% if g_item.name_bn and g_item.name_en %} ({{ g_item.name_en }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">{{ 'মেয়াদকাল' if is_bn else 'Term Period' }}</label>
+                            <input type="text" name="term_period" class="form-control form-control-sm" placeholder="2025–2027">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">{{ 'ক্রম' if is_bn else 'Order' }}</label>
+                            <input type="number" name="sort_order" class="form-control form-control-sm" value="1" min="0">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'সদস্যের নাম (বাংলা)' if is_bn else 'Member Name (Bangla)' }}</label>
+                            <input type="text" name="name_bn" class="form-control form-control-sm" placeholder="যেমন: হাজী মোঃ আব্দুস সালাম">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'Member Name (English)' }}</label>
+                            <input type="text" name="name_en" class="form-control form-control-sm" placeholder="e.g. Hazi Md. Abdus Salam">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'পদবি (বাংলা)' if is_bn else 'Designation (Bangla)' }}</label>
+                            <input type="text" name="designation_bn" class="form-control form-control-sm" placeholder="যেমন: উপদেষ্টা মণ্ডলীর সভাপতি / সভাপতি / কোষাধ্যক্ষ">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'Designation (English)' }}</label>
+                            <input type="text" name="designation_en" class="form-control form-control-sm" placeholder="e.g. President, Advisory Board / Chairman">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'ছবি আপলোড (ঐচ্ছিক)' if is_bn else 'Portrait Photo (Optional)' }}</label>
+                            <input type="file" name="photo" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'মোবাইল নম্বর (ঐচ্ছিক)' if is_bn else 'Phone (Optional)' }}</label>
+                            <input type="text" name="phone" class="form-control form-control-sm" placeholder="017XXXXXXXX">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'সংক্ষিপ্ত পরিচিতি (বাংলা)' if is_bn else 'Short Bio / Note (Bangla)' }}</label>
+                            <input type="text" name="bio_bn" class="form-control form-control-sm" placeholder="দায়িত্ব বা সংক্ষিপ্ত পরিচয়...">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">{{ 'Short Bio / Note (English)' }}</label>
+                            <input type="text" name="bio_en" class="form-control form-control-sm" placeholder="Role or brief bio...">
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="show_on_home" value="1" id="newMemberHome">
+                            <label class="form-check-label small fw-semibold text-primary" for="newMemberHome">
+                                <i class="fas fa-star me-1"></i>{{ 'হোমপেজে ফিচার হিসেবে দেখান' if is_bn else 'Highlight on Homepage' }}
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_active" value="1" id="newMemberActive" checked>
+                            <label class="form-check-label small fw-semibold" for="newMemberActive">{{ 'সক্রিয়' if is_bn else 'Active' }}</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
+                        <i class="fas fa-user-check me-1"></i>{{ 'সদস্য সংরক্ষণ করুন' if is_bn else 'Save Committee Member' }}
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Existing Committee Groups & Members -->
+{% for grp in groups %}
+{% set grp_members = members_by_group.get(grp.id, []) %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <span class="badge bg-primary-subtle text-primary me-1">#{{ grp.sort_order }}</span>
+            <strong class="text-dark">{{ grp.name_bn or grp.name_en }}</strong>
+            {% if grp.name_bn and grp.name_en and grp.name_bn != grp.name_en %}
+            <span class="text-muted small">({{ grp.name_en }})</span>
+            {% endif %}
+            {% if grp.term_period %}
+            <span class="badge bg-light text-dark border ms-1">{{ grp.term_period }}</span>
+            {% endif %}
+            {% if not grp.is_active %}
+            <span class="badge bg-secondary ms-1">{{ 'নিষ্ক্রিয়' if is_bn else 'Inactive' }}</span>
+            {% endif %}
+            <span class="badge bg-success-subtle text-success ms-1">{{ format_num(grp_members|length) }} {{ 'সদস্য' if is_bn else 'member(s)' }}</span>
+        </div>
+        <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editGroupModal{{ grp.id }}">
+                <i class="fas fa-edit me-1"></i>{{ _('Edit') }}
+            </button>
+            <form method="POST" action="{{ url_for('website.admin_delete_committee_group', id=grp.id) }}" onsubmit="return confirm('Delete this committee group and all its members?');">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+            </form>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if grp_members %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 55px;">#</th>
+                        <th>{{ 'সদস্য' if is_bn else 'Member' }}</th>
+                        <th>{{ 'পদবি' if is_bn else 'Designation' }}</th>
+                        <th>{{ 'মোবাইল ও মেয়াদ' if is_bn else 'Phone & Term' }}</th>
+                        <th class="text-center">{{ 'হোমপেজ' if is_bn else 'Homepage' }}</th>
+                        <th class="text-end">{{ 'অ্যাকশন' if is_bn else 'Actions' }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in grp_members %}
+                    {% set m_img = media_url(m.photo_path) if m.photo_path else url_for('static', filename='img/avatar_neutral.svg') %}
+                    <tr>
+                        <td class="text-muted fw-semibold">{{ m.sort_order }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <img src="{{ m_img }}" alt="{{ m.name_en }}" class="rounded-circle border" style="width:42px;height:42px;object-fit:cover;object-position:top;">
+                                <div>
+                                    <div class="fw-bold text-dark">{{ m.name_bn or m.name_en }}</div>
+                                    {% if m.name_bn and m.name_en and m.name_bn != m.name_en %}
+                                    <div class="text-muted" style="font-size:0.75rem;">{{ m.name_en }}</div>
+                                    {% endif %}
+                                    {% if not m.is_active %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold text-primary">{{ m.designation_bn or m.designation_en }}</div>
+                            {% if m.bio_bn or m.bio_en %}
+                            <div class="text-muted text-truncate" style="max-width:240px;">{{ m.bio_bn if (is_bn and m.bio_bn) else (m.bio_en or m.bio_bn) }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if m.phone %}<div><i class="fas fa-phone-alt text-muted me-1"></i>{{ m.phone }}</div>{% endif %}
+                            {% if m.term_period %}<span class="badge bg-light text-dark border">{{ m.term_period }}</span>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            <form method="POST" action="{{ url_for('website.admin_toggle_committee_member_home', id=m.id) }}">
+                                <button type="submit" class="btn btn-sm {{ 'btn-warning text-dark' if m.show_on_home else 'btn-outline-secondary' }} rounded-pill px-2 py-0" title="Toggle homepage highlight">
+                                    <i class="fas fa-star"></i> {{ 'হ্যাঁ' if (is_bn and m.show_on_home) else ('Yes' if m.show_on_home else ('না' if is_bn else 'No')) }}
+                                </button>
+                            </form>
+                        </td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal" data-bs-target="#editMemberModal{{ m.id }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('website.admin_delete_committee_member', id=m.id) }}" class="d-inline" onsubmit="return confirm('Delete this member?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted small">
+            {{ 'এই কমিটিতে এখনও কোনো সদস্য যোগ করা হয়নি।' if is_bn else 'No members added to this committee group yet.' }}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Edit Group Modal -->
+<div class="modal fade" id="editGroupModal{{ grp.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('website.admin_edit_committee_group', id=grp.id) }}">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold">{{ 'কমিটি গ্রুপ এডিট করুন' if is_bn else 'Edit Committee Group' }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Name (বাংলা)</label>
+                        <input type="text" name="name_bn" class="form-control form-control-sm" value="{{ grp.name_bn or '' }}">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Name (English)</label>
+                        <input type="text" name="name_en" class="form-control form-control-sm" value="{{ grp.name_en or '' }}">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">Term Period</label>
+                            <input type="text" name="term_period" class="form-control form-control-sm" value="{{ grp.term_period or '' }}">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">Sort Order</label>
+                            <input type="number" name="sort_order" class="form-control form-control-sm" value="{{ grp.sort_order or 0 }}" min="0">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Description (বাংলা)</label>
+                        <textarea name="description_bn" rows="2" class="form-control form-control-sm">{{ grp.description_bn or '' }}</textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Description (English)</label>
+                        <textarea name="description_en" rows="2" class="form-control form-control-sm">{{ grp.description_en or '' }}</textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="editGrpActive{{ grp.id }}" {% if grp.is_active %}checked{% endif %}>
+                        <label class="form-check-label small fw-semibold" for="editGrpActive{{ grp.id }}">{{ 'সক্রিয়' if is_bn else 'Active' }}</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-bold">{{ _('Save') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% for m in grp_members %}
+<!-- Edit Member Modal -->
+<div class="modal fade" id="editMemberModal{{ m.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('website.admin_edit_committee_member', id=m.id) }}" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold">{{ 'সদস্যের তথ্য আপডেট করুন' if is_bn else 'Edit Committee Member' }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Committee Group</label>
+                            <select name="group_id" class="form-select form-select-sm">
+                                {% for g_opt in groups %}
+                                <option value="{{ g_opt.id }}" {% if g_opt.id == m.group_id %}selected{% endif %}>{{ g_opt.name_bn or g_opt.name_en }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Term Period</label>
+                            <input type="text" name="term_period" class="form-control form-control-sm" value="{{ m.term_period or '' }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Sort Order</label>
+                            <input type="number" name="sort_order" class="form-control form-control-sm" value="{{ m.sort_order or 0 }}" min="0">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Name (বাংলা)</label>
+                            <input type="text" name="name_bn" class="form-control form-control-sm" value="{{ m.name_bn or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Name (English)</label>
+                            <input type="text" name="name_en" class="form-control form-control-sm" value="{{ m.name_en or '' }}">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Designation (বাংলা)</label>
+                            <input type="text" name="designation_bn" class="form-control form-control-sm" value="{{ m.designation_bn or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Designation (English)</label>
+                            <input type="text" name="designation_en" class="form-control form-control-sm" value="{{ m.designation_en or '' }}">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Phone</label>
+                            <input type="text" name="phone" class="form-control form-control-sm" value="{{ m.phone or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">New Photo (Optional)</label>
+                            <input type="file" name="photo" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
+                            {% if m.photo_path %}
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="rmPhoto{{ m.id }}">
+                                <label class="form-check-label small text-danger" for="rmPhoto{{ m.id }}">Remove existing photo</label>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Bio (বাংলা)</label>
+                            <textarea name="bio_bn" rows="2" class="form-control form-control-sm">{{ m.bio_bn or '' }}</textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Bio (English)</label>
+                            <textarea name="bio_en" rows="2" class="form-control form-control-sm">{{ m.bio_en or '' }}</textarea>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-3 mt-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="show_on_home" value="1" id="editHome{{ m.id }}" {% if m.show_on_home %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="editHome{{ m.id }}">Highlight on Homepage</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_active" value="1" id="editAct{{ m.id }}" {% if m.is_active %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="editAct{{ m.id }}">Active</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-bold">{{ _('Save') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5 text-muted">
+        <i class="fas fa-users fa-2x opacity-50 mb-2"></i>
+        <p class="mb-0">{{ 'এখনও কোনো কমিটি তৈরি করা হয়নি। উপরের ফর্ম বা কুইক প্রিসেট ব্যবহার করে শুরু করুন।' if is_bn else 'No committee groups configured yet. Create one above or click a Quick Preset to get started.' }}</p>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

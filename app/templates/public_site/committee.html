@@ -1,31 +1,126 @@
 {% extends 'public_site/base_public.html' %}
 {% set is_bn = (current_lang == 'bn') %}
+{% set cfg = site_setting or system_settings %}
+{% set school_title = display_school_name or (cfg.school_name if cfg and cfg.school_name else 'School') %}
 
-{% block title %}{{ inst_terms.committee_title }} - {{ (site_setting.school_name if site_setting else 'School') }}{% endblock %}
+{% block title %}{{ inst_terms.committee_title }} - {{ school_title }}{% endblock %}
 
 {% block content %}
 <section class="pub-page-header">
     <div class="container">
-        <span class="pub-eyebrow mb-2"><i class="fas fa-users"></i> {{ 'পরিচালনা পর্ষদ' if is_bn else 'Leadership & Governance' }}</span>
-        <h1 class="h2 fw-bold text-dark mb-1">{{ inst_terms.committee_title }}</h1>
-        <p class="text-muted small mb-0">{{ (inst_terms.institution_word ~ 'র সার্বিক উন্নয়ন, শৃঙ্খলা ও নীতিনির্ধারণে সম্মানিত সদস্যবৃন্দ।') if is_bn else ('Respected committee members guiding the growth, discipline, and policies of our ' ~ inst_terms.institution_word|lower ~ '.') }}</p>
+        <span class="pub-eyebrow mb-2"><i class="fas fa-users"></i> {{ 'পরিচালনা পর্ষদ ও কমিটিসমূহ' if is_bn else 'Leadership & Governance' }}</span>
+        <h1 class="h2 fw-bold text-dark mb-2">{{ inst_terms.committee_title }}</h1>
+        <p class="text-muted small mb-3">
+            {{ (inst_terms.institution_word ~ 'র সার্বিক উন্নয়ন, শৃঙ্খলা ও নীতিনির্ধারণে সম্মানিত কমিটি ও সদস্যবৃন্দ।') if is_bn else ('Respected committee groups and members guiding the growth, discipline, and policies of our ' ~ inst_terms.institution_word|lower ~ '.') }}
+        </p>
+
+        {% if cfg and (cfg.eiin_number or cfg.established_year or cfg.board_affiliation) %}
+        <div class="d-flex flex-wrap gap-2">
+            {% if cfg.eiin_number %}
+            <span class="badge bg-white text-dark border rounded-pill px-3 py-2 fw-semibold">
+                <i class="fas fa-id-card text-primary me-1"></i>{{ 'EIIN:' if not is_bn else 'EIIN:' }} {{ format_num(cfg.eiin_number) }}
+            </span>
+            {% endif %}
+            {% if cfg.established_year %}
+            <span class="badge bg-white text-dark border rounded-pill px-3 py-2 fw-semibold">
+                <i class="fas fa-landmark text-success me-1"></i>{{ ('প্রতিষ্ঠিত: ' ~ format_num(cfg.established_year)) if is_bn else ('Est. ' ~ cfg.established_year) }}
+            </span>
+            {% endif %}
+            {% if cfg.board_affiliation %}
+            <span class="badge bg-white text-dark border rounded-pill px-3 py-2 fw-semibold">
+                <i class="fas fa-certificate text-warning me-1"></i>{{ cfg.board_affiliation }}
+            </span>
+            {% endif %}
+        </div>
+        {% endif %}
     </div>
 </section>
 
 <section class="pub-section-sm">
     <div class="container">
-        <div class="row g-4">
-            {% for m in members %}
-            <div class="col-sm-6 col-lg-3">
-                <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
-                    <img src="{{ url_for('static', filename=m.avatar) }}" alt="{{ m.name }}" class="rounded-circle mb-3 border" style="width: 92px; height: 92px; object-fit: cover; object-position: top;">
-                    <h6 class="fw-bold text-dark mb-1">{{ m.name }}</h6>
-                    <div class="small text-primary fw-semibold mb-2">{{ m.role }}</div>
-                    <p class="small text-muted mb-0 mt-auto">{{ m.note }}</p>
+        {% if committee_groups %}
+            {% if committee_groups|length > 1 %}
+            <!-- Committee Group Filter Pills -->
+            <ul class="nav nav-pills gap-2 mb-4" role="tablist">
+                <li class="nav-item">
+                    <a class="nav-link rounded-pill px-3 py-2 small fw-semibold {{ 'active' if not selected_group else 'bg-white border text-dark' }}"
+                       href="{{ url_for('website.committee') }}">
+                        <i class="fas fa-th-large me-1"></i>{{ 'সকল কমিটি' if is_bn else 'All Committees' }}
+                    </a>
+                </li>
+                {% for grp in committee_groups %}
+                {% set g_title = grp.name_bn if (is_bn and grp.name_bn) else (grp.name_en or grp.name_bn) %}
+                <li class="nav-item">
+                    <a class="nav-link rounded-pill px-3 py-2 small fw-semibold {{ 'active' if selected_group and selected_group.id == grp.id else 'bg-white border text-dark' }}"
+                       href="{{ url_for('website.committee', group=(grp.slug or grp.id)) }}">
+                        {{ g_title }}
+                        <span class="badge rounded-pill ms-1 {{ 'bg-white text-primary' if selected_group and selected_group.id == grp.id else 'bg-light text-muted' }}">
+                            {{ format_num((members_by_group.get(grp.id) or [])|length) }}
+                        </span>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            {% for grp in visible_groups %}
+            {% set g_title = grp.name_bn if (is_bn and grp.name_bn) else (grp.name_en or grp.name_bn) %}
+            {% set g_desc = grp.description_bn if (is_bn and grp.description_bn) else (grp.description_en or grp.description_bn) %}
+            {% set g_members = members_by_group.get(grp.id, []) %}
+            <div class="mb-5">
+                <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 pb-2 mb-3 border-bottom">
+                    <div>
+                        <h2 class="h4 fw-bold text-dark mb-1">{{ g_title }}</h2>
+                        {% if g_desc %}<p class="small text-muted mb-0">{{ g_desc }}</p>{% endif %}
+                    </div>
+                    {% if grp.term_period %}
+                    <span class="sb-badge-soft"><i class="far fa-calendar-alt me-1"></i>{{ grp.term_period }}</span>
+                    {% endif %}
                 </div>
+
+                {% if g_members %}
+                <div class="row g-4">
+                    {% for m in g_members %}
+                    {% set m_name = m.name_bn if (is_bn and m.name_bn) else (m.name_en or m.name_bn) %}
+                    {% set m_desig = m.designation_bn if (is_bn and m.designation_bn) else (m.designation_en or m.designation_bn) %}
+                    {% set m_bio = m.bio_bn if (is_bn and m.bio_bn) else (m.bio_en or m.bio_bn) %}
+                    {% set m_avatar = media_url(m.photo_path) if m.photo_path else url_for('static', filename='img/avatar_neutral.svg') %}
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
+                            <img src="{{ m_avatar }}" alt="{{ m_name }}" class="rounded-circle mb-3 border bg-light" style="width: 96px; height: 96px; object-fit: cover; object-position: top;">
+                            <h6 class="fw-bold text-dark mb-1">{{ m_name }}</h6>
+                            <div class="small text-primary fw-semibold mb-2">{{ m_desig }}</div>
+                            {% if m.term_period %}
+                            <span class="badge bg-light text-muted border rounded-pill mb-2" style="font-size: 0.72rem;">{{ m.term_period }}</span>
+                            {% endif %}
+                            {% if m_bio %}
+                            <p class="small text-muted mb-2">{{ m_bio }}</p>
+                            {% endif %}
+                            {% if m.phone %}
+                            <a href="tel:{{ m.phone }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 mt-auto" style="font-size: 0.76rem;">
+                                <i class="fas fa-phone-alt me-1"></i>{{ format_num(m.phone) }}
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="pub-card p-4 text-center text-muted small">
+                    {{ 'এই কমিটির সদস্যদের তালিকা শীঘ্রই প্রকাশ করা হবে।' if is_bn else 'Member list for this committee will be published shortly.' }}
+                </div>
+                {% endif %}
             </div>
             {% endfor %}
+        {% else %}
+        <div class="pub-card p-5 text-center">
+            <i class="fas fa-users fa-3x text-primary opacity-25 mb-3"></i>
+            <h5 class="fw-bold text-dark mb-1">{{ 'কমিটির তথ্য শীঘ্রই যুক্ত করা হবে' if is_bn else 'Committee Directory Coming Soon' }}</h5>
+            <p class="small text-muted mb-0">
+                {{ 'প্রতিষ্ঠানের উপদেষ্টা কমিটি, গভর্নিং বডি ও অন্যান্য কমিটির সদস্যবৃন্দের তালিকা শীঘ্রই এখানে প্রকাশিত হবে।' if is_bn else 'Advisory Committee, Governing Body, and other institutional committees will appear here once published.' }}
+            </p>
         </div>
+        {% endif %}
     </div>
 </section>
 {% endblock %}

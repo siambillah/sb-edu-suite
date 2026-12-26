@@ -6,7 +6,7 @@
 {% set pay_on = module_enabled('online_payment') %}
 {% set is_bn = (current_lang == 'bn') %}
 
-{% block title %}{{ school_title }}{% endblock %}
+{% block title %}{{ (cfg.seo_meta_title if (cfg and cfg.seo_meta_title) else school_title) }}{% endblock %}
 
 {% block content %}
 {% if notices %}
@@ -182,8 +182,35 @@
                 <h2 class="h3 fw-bold text-dark mb-3">
                     {{ 'শৃঙ্খলা, নৈতিকতা ও মানসম্মত শিক্ষার একটি বিশ্বস্ত ঠিকানা' if is_bn else 'A Trusted Home for Discipline, Values & Quality Education' }}
                 </h2>
+                {% if cfg and (cfg.eiin_number or cfg.established_year or cfg.board_affiliation) %}
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% if cfg.eiin_number %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+                        <i class="fas fa-id-card me-1"></i>EIIN: {{ format_num(cfg.eiin_number) }}
+                    </span>
+                    {% endif %}
+                    {% if cfg.established_year %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">
+                        <i class="fas fa-landmark me-1"></i>{{ ('প্রতিষ্ঠিত: ' ~ format_num(cfg.established_year)) if is_bn else ('Est. ' ~ cfg.established_year) }}
+                    </span>
+                    {% endif %}
+                    {% if cfg.board_affiliation %}
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
+                        <i class="fas fa-certificate text-warning me-1"></i>{{ cfg.board_affiliation }}
+                    </span>
+                    {% endif %}
+                </div>
+                {% endif %}
                 <p class="text-secondary lh-lg mb-4">
-                    {{ 'প্রতিটি শিক্ষার্থীর মেধা ও মননের সুষম বিকাশের লক্ষ্যে আমাদের ক্যাম্পাসে রয়েছে আধুনিক শ্রেণিকক্ষ, অভিজ্ঞ শিক্ষকমণ্ডলী, নিয়মিত মূল্যায়ন ব্যবস্থা এবং অভিভাবকদের সাথে সার্বক্ষণিক ডিজিটাল যোগাযোগ।' if is_bn else 'To nurture every learner with balanced intellectual and moral growth, our campus combines modern classrooms, dedicated faculty, regular assessments, and seamless digital parent communication.' }}
+                    {% if is_bn and cfg and cfg.institution_history_bn %}
+                        {{ cfg.institution_history_bn }}
+                    {% elif (not is_bn) and cfg and cfg.institution_history_en %}
+                        {{ cfg.institution_history_en }}
+                    {% elif cfg and (cfg.institution_history_bn or cfg.institution_history_en) %}
+                        {{ cfg.institution_history_bn or cfg.institution_history_en }}
+                    {% else %}
+                        {{ 'প্রতিটি শিক্ষার্থীর মেধা ও মননের সুষম বিকাশের লক্ষ্যে আমাদের ক্যাম্পাসে রয়েছে আধুনিক শ্রেণিকক্ষ, অভিজ্ঞ শিক্ষকমণ্ডলী, নিয়মিত মূল্যায়ন ব্যবস্থা এবং অভিভাবকদের সাথে সার্বক্ষণিক ডিজিটাল যোগাযোগ।' if is_bn else 'To nurture every learner with balanced intellectual and moral growth, our campus combines modern classrooms, dedicated faculty, regular assessments, and seamless digital parent communication.' }}
+                    {% endif %}
                 </p>
                 <div class="row g-3 small text-secondary">
                     <div class="col-6"><i class="fas fa-check-circle text-primary me-2"></i>{{ 'অভিজ্ঞ ও যত্নশীল শিক্ষকমণ্ডলী' if is_bn else 'Experienced & Caring Faculty' }}</div>
@@ -369,6 +396,43 @@
         </div>
     </div>
 </section>
+
+{% if featured_committee_members %}
+<!-- 5B. Featured Committee & Governing Body Highlight -->
+<section class="pub-section-sm bg-white border-top border-bottom">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+            <div>
+                <span class="pub-eyebrow mb-1">{{ 'পরিচালনা পর্ষদ ও উপদেষ্টামণ্ডলী' if is_bn else 'Governance & Advisory' }}</span>
+                <h3 class="h4 fw-bold text-dark mb-0">{{ inst_terms.committee_title }}</h3>
+            </div>
+            {% if cms_on %}
+            <a href="{{ url_for('website.committee') }}" class="small fw-semibold text-decoration-none">
+                {{ 'সকল কমিটি দেখুন' if is_bn else 'View All Committees' }} &rarr;
+            </a>
+            {% endif %}
+        </div>
+        <div class="row g-4">
+            {% for cm in featured_committee_members %}
+            {% set cm_name = cm.name_bn if (is_bn and cm.name_bn) else (cm.name_en or cm.name_bn) %}
+            {% set cm_desig = cm.designation_bn if (is_bn and cm.designation_bn) else (cm.designation_en or cm.designation_bn) %}
+            {% set cm_grp = (cm.group.name_bn if (is_bn and cm.group and cm.group.name_bn) else (cm.group.name_en if cm.group else '')) %}
+            {% set cm_img = media_url(cm.photo_path) if cm.photo_path else url_for('static', filename='img/avatar_neutral.svg') %}
+            <div class="col-6 col-md-3">
+                <div class="pub-card h-100 text-center p-4 d-flex flex-column align-items-center">
+                    <img src="{{ cm_img }}" alt="{{ cm_name }}" class="rounded-circle mx-auto mb-3 border bg-light" style="width: 84px; height: 84px; object-fit: cover; object-position: top;">
+                    <div class="fw-bold text-dark">{{ cm_name }}</div>
+                    <div class="small text-primary fw-semibold mt-1">{{ cm_desig }}</div>
+                    {% if cm_grp %}
+                    <span class="badge bg-light text-muted border rounded-pill mt-2" style="font-size: 0.72rem;">{{ cm_grp }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
 
 <!-- 6. Faculty with Subject / Kitab Tags & Featured Campus Gallery -->
 {% if leadership_cards %}

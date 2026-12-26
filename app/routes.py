@@ -63,10 +63,29 @@ def student_avatar_url(student_or_photo, gender=None):
 def inject_settings():
     setting = get_tenant_setting()
     lic = get_license_status(setting=setting, db_ext=db)
+    seo_ctx = None
+    try:
+        from app.services.seo_service import build_seo_context
+        seo_ctx = build_seo_context(setting=setting, tenant=getattr(g, 'current_tenant', None))
+    except Exception:
+        seo_ctx = None
+    pending_password_reset_count = 0
+    try:
+        if getattr(current_user, 'is_authenticated', False) and getattr(current_user, 'role', None) in ('admin', 'superadmin'):
+            from app.models import PasswordResetRequest
+            pending_password_reset_count = scope_model_query(
+                PasswordResetRequest.query.filter_by(status='pending'),
+                PasswordResetRequest,
+                include_branch=False,
+            ).count()
+    except Exception:
+        pending_password_reset_count = 0
     return dict(
         system_settings=setting,
         license_info=lic,
         student_avatar_url=student_avatar_url,
+        seo=seo_ctx,
+        pending_password_reset_count=pending_password_reset_count,
     )
 
 
@@ -77,6 +96,7 @@ def enforce_license_and_setup_guard():
         return None
     allowed_eps = {
         'main.login', 'main.logout', 'main.setup_admin', 'main.public_home',
+        'main.forgot_password', 'main.reset_password',
         'main.verify_marksheet', 'main.qr_code_svg',
         'main.set_lang', 'main.pwa_manifest', 'main.pwa_icon', 'main.pwa_sw',
         'operations.license_page', 'operations.setup_wizard',
@@ -84,6 +104,8 @@ def enforce_license_and_setup_guard():
         'website.notices', 'website.notice_detail', 'website.teachers',
         'website.gallery', 'website.admission', 'website.admission_status',
         'website.results', 'website.page_view',
+        'website.committee', 'website.downloads', 'website.events', 'website.donate',
+        'website.robots_txt', 'website.sitemap_xml',
         'hr.iclock_cdata_handshake', 'hr.iclock_cdata_push', 'hr.iclock_getrequest',
         'payments.pay_portal', 'payments.sslc_initiate', 'payments.sslc_success',
         'payments.sslc_fail', 'payments.sslc_cancel', 'payments.sslc_ipn',
@@ -344,6 +366,8 @@ def add_teacher():
         name = (request.form.get('name') or '').strip()
         username = (request.form.get('username') or '').strip()
         password = (request.form.get('password') or '').strip()
+        phone = (request.form.get('phone') or '').strip()[:30] or None
+        raw_email = (request.form.get('email') or '').strip() or None
 
         if not name or not username or not password:
             flash('❌ শিক্ষকের নাম, ইউজারনেম এবং পাসওয়ার্ড দেওয়া বাধ্যতামূলক।', 'danger')
@@ -364,6 +388,7 @@ def add_teacher():
             branch_id=bid,
             name=name,
             username=username,
+            phone=phone,
             password_hash=hashed_pw,
             role='teacher',
         )
@@ -371,11 +396,11 @@ def add_teacher():
         db.session.flush()
 
         # Sync with HR StaffProfile: link existing unlinked staff or create a matching Teaching profile
+        matched_staff = None
         try:
             from app.models import StaffProfile
             from app.hr_attendance import _generate_staff_code
             staff_id_raw = safe_int(request.form.get('staff_id'))
-            matched_staff = None
             if staff_id_raw:
                 matched_staff = scope_model_query(
                     StaffProfile.query.filter(StaffProfile.id == staff_id_raw, StaffProfile.user_id.is_(None)),
@@ -393,19 +418,31 @@ def add_teacher():
                 ).first()
             if matched_staff:
                 matched_staff.user_id = new_teacher.id
+                if phone and not matched_staff.phone:
+                    matched_staff.phone = phone
             else:
-                db.session.add(StaffProfile(
+                matched_staff = StaffProfile(
                     tenant_id=tid,
                     branch_id=bid,
                     user_id=new_teacher.id,
                     staff_code=_generate_staff_code(tid),
                     name=name[:100],
+                    phone=phone,
                     designation='Teacher',
                     department='Teaching',
                     is_active=True,
-                ))
+                )
+                db.session.add(matched_staff)
         except Exception:
-            pass
+            matched_staff = None
+
+        if raw_email:
+            from app.services.password_service import sync_user_and_staff_email
+            ok_mail, mail_err = sync_user_and_staff_email(new_teacher, raw_email, staff=matched_staff)
+            if not ok_mail:
+                db.session.rollback()
+                flash(f'❌ {mail_err}', 'danger')
+                return redirect(url_for('main.add_teacher'))
 
         db.session.commit()
         log_activity("TEACHER_CREATED", "User", new_teacher.id, f"Created teacher account: {name} ({username})")
@@ -440,14 +477,103 @@ def add_teacher():
             seen_sub_keys.add(key)
             subjects.append(s)
     assignments = scope_model_query(TeacherSubject.query, TeacherSubject, include_branch=False).all()
+    one_time_reset_pw = session.pop('_one_time_reset_pw', None)
     return render_template(
         'add_teacher.html',
         teachers=teachers,
         unlinked_staff=unlinked_staff,
         classes=classes,
         subjects=subjects,
-        assignments=assignments
+        assignments=assignments,
+        one_time_reset_pw=one_time_reset_pw,
     )
+
+
+@main.route('/teacher/<int:id>/update', methods=['POST'])
+@login_required
+@admin_required
+def update_teacher(id):
+    from app.services.password_service import can_admin_reset_user, sync_user_and_staff_email
+    from flask import abort
+
+    teacher = get_scoped_or_404(User, id, include_branch=False)
+    if not can_admin_reset_user(current_user, teacher):
+        abort(403)
+
+    new_name = (request.form.get('name') or '').strip()
+    if new_name:
+        teacher.name = new_name[:100]
+    if 'phone' in request.form:
+        teacher.phone = (request.form.get('phone') or '').strip()[:30] or None
+    if 'email' in request.form:
+        ok_mail, mail_err = sync_user_and_staff_email(teacher, request.form.get('email'))
+        if not ok_mail:
+            db.session.rollback()
+            flash(f'❌ {mail_err}', 'danger')
+            return redirect(url_for('main.add_teacher'))
+
+    linked_staff = scope_model_query(
+        StaffProfile.query.filter_by(user_id=teacher.id), StaffProfile, include_branch=False
+    ).first()
+    if linked_staff:
+        if new_name:
+            linked_staff.name = new_name[:100]
+        if 'phone' in request.form:
+            linked_staff.phone = teacher.phone
+
+    db.session.commit()
+    log_activity("TEACHER_UPDATED", "User", teacher.id, f"Updated teacher profile: {teacher.name} ({teacher.username})")
+    flash(f'✅ শিক্ষক {teacher.name}-এর প্রোফাইল আপডেট হয়েছে।', 'success')
+    return redirect(url_for('main.add_teacher'))
+
+
+@main.route('/teacher/<int:id>/reset-password', methods=['POST'])
+@login_required
+@admin_required
+def admin_reset_teacher_password(id):
+    from flask import abort
+    from app.services.password_service import (
+        apply_user_password,
+        can_admin_reset_user,
+        generate_strong_temp_password,
+        validate_password_strength,
+    )
+
+    teacher = get_scoped_or_404(User, id, include_branch=False)
+    if not can_admin_reset_user(current_user, teacher):
+        abort(403)
+
+    mode = (request.form.get('mode') or 'auto').strip().lower()
+    if mode == 'custom':
+        new_pw = request.form.get('new_password') or ''
+        ok_pw, err = validate_password_strength(new_pw, username=teacher.username)
+        if not ok_pw:
+            flash(f'❌ {err}', 'danger')
+            return redirect(url_for('main.add_teacher'))
+    else:
+        new_pw = generate_strong_temp_password()
+
+    apply_user_password(
+        teacher,
+        new_pw,
+        mark_pending_requests_status='approved',
+        reviewer=current_user,
+        admin_note='Direct admin password reset',
+    )
+    db.session.commit()
+    session['_one_time_reset_pw'] = {
+        'username': teacher.username,
+        'name': teacher.name,
+        'password': new_pw,
+    }
+    log_activity(
+        "ADMIN_RESET_TEACHER_PASSWORD",
+        "User",
+        teacher.id,
+        f"Admin {current_user.username} reset password for teacher {teacher.username}",
+    )
+    flash(f'✅ শিক্ষক {teacher.name} ({teacher.username})-এর পাসওয়ার্ড রিসেট করা হয়েছে। নিচের ব্যানার থেকে এককালীন পাসওয়ার্ড কপি করুন।', 'success')
+    return redirect(url_for('main.add_teacher'))
 
 
 @main.route('/teacher/activate-from-staff/<int:staff_id>', methods=['POST'])
@@ -546,6 +672,12 @@ def delete_teacher(id):
         return redirect(url_for('main.add_teacher'))
 
     # Detach FK references before deleting User (PRAGMA foreign_keys=ON safe)
+    from app.models import PasswordResetRequest, PasswordResetToken
+    PasswordResetToken.query.filter_by(user_id=teacher.id).delete(synchronize_session=False)
+    PasswordResetRequest.query.filter_by(user_id=teacher.id).delete(synchronize_session=False)
+    PasswordResetRequest.query.filter_by(reviewed_by_id=teacher.id).update(
+        {PasswordResetRequest.reviewed_by_id: None}, synchronize_session=False
+    )
     TeacherSubject.query.filter_by(user_id=teacher.id).delete(synchronize_session=False)
     StaffProfile.query.filter_by(user_id=teacher.id).update({StaffProfile.user_id: None}, synchronize_session=False)
     Homework.query.filter_by(teacher_id=teacher.id).update({Homework.teacher_id: None}, synchronize_session=False)
@@ -765,8 +897,10 @@ def login():
             ).first()
 
         if user and check_password_hash(user.password_hash, password):
+            from app.services.password_service import compute_password_fingerprint
             session.permanent = True
             login_user(user)
+            session['_pw_fp'] = compute_password_fingerprint(user.password_hash)
             session['_auth_tenant_slug'] = (
                 g.current_tenant.slug if getattr(g, 'current_tenant', None) else 'default'
             )
@@ -787,8 +921,309 @@ def logout():
     log_activity("USER_LOGOUT", "User", current_user.id, f"{current_user.username} logged out")
     logout_user()
     session.pop('_auth_tenant_slug', None)
+    session.pop('_pw_fp', None)
     flash('You have been logged out.', 'info')
     return redirect(url_for('main.login'))
+
+
+# ==========================================
+# TEACHER & ACCOUNT PASSWORD MANAGEMENT (3 WAYS)
+# ==========================================
+@main.route('/account/password', methods=['GET'])
+@login_required
+def account_password():
+    """Core un-gated fallback page for teachers/staff to manage password, email, and reset requests."""
+    from app.models import PasswordResetRequest
+    my_reset_requests = (
+        PasswordResetRequest.query.filter_by(user_id=current_user.id)
+        .order_by(PasswordResetRequest.id.desc())
+        .limit(8)
+        .all()
+    )
+    return render_template(
+        'account_password.html',
+        my_reset_requests=my_reset_requests,
+    )
+
+
+@main.route('/forgot-password', methods=['GET', 'POST'])
+def forgot_password():
+    """
+    Public self-service password reset:
+    - If SMTP is configured and user has a valid email (and mode != admin_request): sends 30-min reset link.
+    - Otherwise (or if SMTP delivery fails): automatically creates a PasswordResetRequest for Admin approval.
+    Always returns a non-enumerating response to prevent username/email enumeration.
+    """
+    from app.services.email_service import is_smtp_configured, is_valid_email, send_password_reset_email
+    from app.services.password_service import (
+        build_safe_reset_url,
+        create_or_reuse_reset_request,
+        find_tenant_user_by_identifier,
+        issue_password_reset_token,
+    )
+
+    setting = get_tenant_setting()
+    smtp_ready = is_smtp_configured(setting)
+
+    if request.method == 'POST':
+        identifier = (request.form.get('identifier') or '').strip()
+        reason = (request.form.get('reason') or '').strip()
+        request_mode = (request.form.get('request_mode') or 'auto').strip().lower()
+
+        if not identifier:
+            flash('⚠️ অনুগ্রহ করে আপনার ইউজারনেম অথবা ইমেইল লিখুন।', 'warning')
+            return redirect(url_for('main.forgot_password'))
+
+        user = find_tenant_user_by_identifier(identifier)
+        if user:
+            sent_via_email = False
+            if request_mode != 'admin_request' and smtp_ready and is_valid_email(user.email):
+                raw_token, tok_row = issue_password_reset_token(user, ip_addr=request.remote_addr)
+                reset_url = build_safe_reset_url(raw_token, tenant=getattr(g, 'current_tenant', None))
+                ok_mail, _mail_msg = send_password_reset_email(setting, user, reset_url)
+                if ok_mail:
+                    sent_via_email = True
+                    log_activity(
+                        "PASSWORD_RESET_EMAIL_SENT",
+                        "PasswordResetToken",
+                        tok_row.id,
+                        f"Sent password reset email to {user.username}",
+                    )
+                else:
+                    # Invalidate token that could not be delivered and fall back to admin approval queue
+                    tok_row.invalidated_at = datetime.utcnow()
+                    db.session.commit()
+
+            if not sent_via_email and user.role != 'superadmin':
+                fb_source = 'forgot_manual' if request_mode == 'admin_request' else 'forgot_fallback'
+                fb_reason = reason or ('Requested admin approval' if request_mode == 'admin_request' else 'Auto-fallback (SMTP unavailable or no email)')
+                req_obj, created = create_or_reuse_reset_request(
+                    user,
+                    source=fb_source,
+                    reason=fb_reason,
+                    identifier=identifier,
+                    ip_addr=request.remote_addr,
+                )
+                log_activity(
+                    "PASSWORD_RESET_REQUESTED",
+                    "PasswordResetRequest",
+                    req_obj.id,
+                    f"Reset request for {user.username} (source={fb_source}, new={created})",
+                )
+
+        # Always non-enumerating success flash
+        flash(
+            '✅ আপনার অনুরোধটি গৃহীত হয়েছে! অ্যাকাউন্টটি সঠিক হলে ইমেইলে পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে অথবা অ্যাডমিনের অনুমোদনের জন্য রিকোয়েস্ট জমা দেওয়া হয়েছে।',
+            'success',
+        )
+        return redirect(url_for('main.forgot_password'))
+
+    return render_template('forgot_password.html', smtp_ready=smtp_ready)
+
+
+@main.route('/reset-password/<token>', methods=['GET', 'POST'])
+def reset_password(token):
+    """Completes email-based password reset using a single-use 30-min SHA-256 token."""
+    from flask import make_response
+    from app.services.password_service import (
+        apply_user_password,
+        lookup_valid_reset_token,
+        validate_password_strength,
+    )
+
+    def _render_no_referrer(**ctx):
+        resp = make_response(render_template('reset_password.html', **ctx))
+        resp.headers['Referrer-Policy'] = 'no-referrer'
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+
+    tok = lookup_valid_reset_token(token)
+    if not tok or not tok.user:
+        return _render_no_referrer(token_valid=False, token=token)
+
+    if request.method == 'POST':
+        new_password = request.form.get('new_password') or ''
+        confirm_password = request.form.get('confirm_password') or ''
+        if new_password != confirm_password:
+            flash('❌ নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি।', 'danger')
+            return _render_no_referrer(token_valid=True, token=token, target_user=tok.user)
+
+        ok_pw, err_msg = validate_password_strength(new_password, username=tok.user.username)
+        if not ok_pw:
+            flash(f'❌ {err_msg}', 'danger')
+            return _render_no_referrer(token_valid=True, token=token, target_user=tok.user)
+
+        target_user = tok.user
+        tok.used_at = datetime.utcnow()
+        apply_user_password(
+            target_user,
+            new_password,
+            mark_pending_requests_status='completed',
+        )
+        db.session.commit()
+        log_activity(
+            "PASSWORD_RESET_VIA_EMAIL",
+            "User",
+            target_user.id,
+            f"Password reset completed via email token for {target_user.username}",
+        )
+        flash('✅ আপনার পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।', 'success')
+        resp = make_response(redirect(url_for('main.login')))
+        resp.headers['Referrer-Policy'] = 'no-referrer'
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+
+    return _render_no_referrer(token_valid=True, token=token, target_user=tok.user)
+
+
+@main.route('/admin/password-reset-requests', methods=['GET'])
+@login_required
+@admin_required
+def admin_password_reset_requests():
+    """Admin review queue for teacher/staff password reset requests."""
+    from app.models import PasswordResetRequest
+
+    status_filter = (request.args.get('status') or 'pending').strip().lower()
+    if status_filter not in ('pending', 'approved', 'rejected', 'completed', 'all'):
+        status_filter = 'pending'
+
+    base_q = scope_model_query(PasswordResetRequest.query, PasswordResetRequest, include_branch=False)
+    counts = {
+        'pending': base_q.filter_by(status='pending').count(),
+        'approved': base_q.filter_by(status='approved').count(),
+        'rejected': base_q.filter_by(status='rejected').count(),
+        'completed': base_q.filter_by(status='completed').count(),
+    }
+    counts['all'] = sum(counts.values())
+
+    list_q = base_q
+    if status_filter != 'all':
+        list_q = list_q.filter_by(status=status_filter)
+    requests_list = list_q.order_by(PasswordResetRequest.id.desc()).limit(200).all()
+
+    one_time_reset_pw = session.pop('_one_time_reset_pw', None)
+    return render_template(
+        'admin_password_resets.html',
+        requests_list=requests_list,
+        status_filter=status_filter,
+        counts=counts,
+        one_time_reset_pw=one_time_reset_pw,
+    )
+
+
+@main.route('/admin/password-reset-requests/<int:req_id>/approve', methods=['POST'])
+@login_required
+@admin_required
+def admin_approve_password_reset(req_id):
+    from flask import abort
+    from app.models import PasswordResetRequest
+    from app.services.email_service import is_smtp_configured, is_valid_email, send_smtp_email
+    from app.services.password_service import (
+        apply_user_password,
+        can_admin_reset_user,
+        generate_strong_temp_password,
+        validate_password_strength,
+    )
+
+    req_obj = get_scoped_or_404(PasswordResetRequest, req_id, include_branch=False)
+    target_user = req_obj.user
+    if not target_user:
+        flash('❌ সংশ্লিষ্ট ইউজার পাওয়া যায়নি।', 'danger')
+        return redirect(url_for('main.admin_password_reset_requests'))
+
+    if not can_admin_reset_user(current_user, target_user):
+        abort(403)
+
+    mode = (request.form.get('mode') or 'auto').strip().lower()
+    admin_note = (request.form.get('admin_note') or '').strip()[:300] or None
+    if mode == 'custom':
+        new_pw = request.form.get('new_password') or ''
+        ok_pw, err = validate_password_strength(new_pw, username=target_user.username)
+        if not ok_pw:
+            flash(f'❌ {err}', 'danger')
+            return redirect(url_for('main.admin_password_reset_requests'))
+    else:
+        new_pw = generate_strong_temp_password()
+
+    apply_user_password(
+        target_user,
+        new_pw,
+        mark_pending_requests_status='approved',
+        reviewer=current_user,
+        admin_note=admin_note,
+    )
+    req_obj.status = 'approved'
+    req_obj.reviewed_by_id = current_user.id
+    req_obj.reviewed_by = current_user.username
+    req_obj.admin_note = admin_note
+    req_obj.reviewed_at = datetime.utcnow()
+    db.session.commit()
+
+    session['_one_time_reset_pw'] = {
+        'username': target_user.username,
+        'name': target_user.name,
+        'password': new_pw,
+    }
+    log_activity(
+        "PASSWORD_RESET_APPROVED",
+        "PasswordResetRequest",
+        req_obj.id,
+        f"Admin {current_user.username} approved password reset for {target_user.username} (mode={mode})",
+    )
+
+    # Best-effort email notification (does not fail approval if SMTP errors)
+    emailed = False
+    if request.form.get('notify_email') == '1':
+        setting = get_tenant_setting()
+        if is_smtp_configured(setting) and is_valid_email(target_user.email):
+            school_name = (setting.school_name or 'SB EduSuite').strip()
+            ok_mail, _ = send_smtp_email(
+                setting,
+                target_user.email,
+                f"[{school_name}] Password Reset Approved",
+                (
+                    f"Assalamu Alaikum / Hello {target_user.name},\n\n"
+                    f"Your password reset request for {school_name} (Username: {target_user.username}) has been approved by the admin.\n"
+                    f"Please contact your institution admin to receive your new temporary password or log in and change it immediately.\n"
+                ),
+            )
+            emailed = ok_mail
+
+    msg = f"✅ {target_user.name} ({target_user.username})-এর পাসওয়ার্ড রিসেট অনুমোদন হয়েছে! নিচের ব্যানার থেকে এককালীন পাসওয়ার্ড কপি করুন।"
+    if emailed:
+        msg += " (ইমেইল নোটিফিকেশন পাঠানো হয়েছে)"
+    flash(msg, 'success')
+    return redirect(url_for('main.admin_password_reset_requests'))
+
+
+@main.route('/admin/password-reset-requests/<int:req_id>/reject', methods=['POST'])
+@login_required
+@admin_required
+def admin_reject_password_reset(req_id):
+    from flask import abort
+    from app.models import PasswordResetRequest
+    from app.services.password_service import can_admin_reset_user
+
+    req_obj = get_scoped_or_404(PasswordResetRequest, req_id, include_branch=False)
+    if req_obj.user and not can_admin_reset_user(current_user, req_obj.user):
+        abort(403)
+
+    admin_note = (request.form.get('admin_note') or '').strip()[:300] or None
+    req_obj.status = 'rejected'
+    req_obj.reviewed_by_id = current_user.id
+    req_obj.reviewed_by = current_user.username
+    req_obj.admin_note = admin_note
+    req_obj.reviewed_at = datetime.utcnow()
+    db.session.commit()
+
+    log_activity(
+        "PASSWORD_RESET_REJECTED",
+        "PasswordResetRequest",
+        req_obj.id,
+        f"Admin {current_user.username} rejected password reset request #{req_obj.id}",
+    )
+    flash('ℹ️ পাসওয়ার্ড রিসেট রিকোয়েস্টটি বাতিল (Rejected) করা হয়েছে।', 'info')
+    return redirect(url_for('main.admin_password_reset_requests'))
 
 
 # ==========================================
@@ -1043,6 +1478,12 @@ def settings():
             setting.principal_name = (request.form.get('principal_name') or '').strip()[:100] or None
         if 'principal_message' in request.form:
             setting.principal_message = (request.form.get('principal_message') or '').strip() or None
+        if 'eiin_number' in request.form:
+            setting.eiin_number = (request.form.get('eiin_number') or '').strip()[:40] or None
+        if 'established_year' in request.form:
+            setting.established_year = (request.form.get('established_year') or '').strip()[:20] or None
+        if 'board_affiliation' in request.form:
+            setting.board_affiliation = (request.form.get('board_affiliation') or '').strip()[:150] or None
         if 'bkash_number' in request.form:
             setting.bkash_number = (request.form.get('bkash_number') or '').strip()[:30] or None
         if 'nagad_number' in request.form:
@@ -1061,6 +1502,34 @@ def settings():
             setting.sms_gateway_url = (request.form.get('sms_gateway_url') or '').strip()[:300] or None
         if 'sms_api_key' in request.form:
             setting.sms_api_key = (request.form.get('sms_api_key') or '').strip()[:150] or None
+
+        # Outbound SMTP Email Configuration (for automatic teacher password reset & alerts)
+        if 'smtp_section_present' in request.form or 'smtp_host' in request.form:
+            setting.smtp_enabled = bool(request.form.get('smtp_enabled'))
+        if 'smtp_host' in request.form:
+            setting.smtp_host = (request.form.get('smtp_host') or '').strip()[:200] or None
+        if 'smtp_port' in request.form:
+            try:
+                sp = int(float((request.form.get('smtp_port') or '587').strip()))
+            except (ValueError, TypeError):
+                sp = 587
+            setting.smtp_port = max(1, min(65535, sp))
+        if 'smtp_security' in request.form:
+            sec = (request.form.get('smtp_security') or 'tls').strip().lower()
+            if sec in ('tls', 'ssl', 'none'):
+                setting.smtp_security = sec
+        if 'smtp_username' in request.form:
+            setting.smtp_username = (request.form.get('smtp_username') or '').strip()[:150] or None
+        if request.form.get('clear_smtp_password') == '1':
+            setting.smtp_password = None
+        elif 'smtp_password' in request.form:
+            new_smtp_pw = request.form.get('smtp_password') or ''
+            if new_smtp_pw.strip():
+                setting.smtp_password = new_smtp_pw[:255]
+        if 'smtp_from_email' in request.form:
+            setting.smtp_from_email = (request.form.get('smtp_from_email') or '').strip()[:150] or None
+        if 'smtp_from_name' in request.form:
+            setting.smtp_from_name = (request.form.get('smtp_from_name') or '').strip()[:150] or None
 
         from app.services.media_service import save_compressed_image
 
@@ -1187,6 +1656,39 @@ def settings():
         active_notices_count=active_notices_count,
         pending_admissions_count=pending_admissions_count,
     )
+
+
+@main.route('/settings/smtp-test', methods=['POST'])
+@login_required
+@admin_required
+def test_smtp_settings():
+    """Sends a test email using saved tenant SMTP settings."""
+    from app.services.email_service import is_valid_email, send_smtp_email
+
+    setting = get_tenant_setting()
+    recipient = (
+        (request.form.get('test_email') or '').strip()
+        or (getattr(setting, 'email', None) or '').strip()
+        or (getattr(setting, 'smtp_from_email', None) or '').strip()
+    )
+    if not is_valid_email(recipient):
+        flash('❌ অনুগ্রহ করে একটি সঠিক টেস্ট ইমেইল ঠিকানা দিন।', 'danger')
+        return redirect(url_for('main.settings'))
+
+    school_name = (getattr(setting, 'school_name', None) or 'SB EduSuite').strip()
+    ok, msg = send_smtp_email(
+        setting,
+        recipient,
+        f"[{school_name}] SMTP Test Email",
+        f"Assalamu Alaikum,\n\nYour SMTP email configuration for {school_name} is working properly!\nYou can now use automatic teacher password reset emails.",
+    )
+    if ok:
+        log_activity("SMTP_TEST_SUCCESS", "SystemSetting", getattr(setting, 'id', None), f"SMTP test email sent to {recipient}")
+        flash(f'✅ টেস্ট ইমেইল সফলভাবে পাঠানো হয়েছে ({recipient})!', 'success')
+    else:
+        log_activity("SMTP_TEST_FAILED", "SystemSetting", getattr(setting, 'id', None), f"SMTP test failed for {recipient}: {msg}")
+        flash(f'❌ টেস্ট ইমেইল পাঠানো যায়নি: {msg}', 'danger')
+    return redirect(url_for('main.settings'))
 
 
 @main.route('/settings/google-upload', methods=['POST'])

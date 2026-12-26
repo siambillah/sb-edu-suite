@@ -122,6 +122,14 @@ def teacher_dashboard():
             hw_query = hw_query.filter(Homework.teacher_id == current_user.id)
     recent_homework = hw_query.order_by(Homework.id.desc()).limit(8).all()
 
+    from app.models import PasswordResetRequest
+    my_reset_requests = (
+        PasswordResetRequest.query.filter_by(user_id=current_user.id)
+        .order_by(PasswordResetRequest.id.desc())
+        .limit(5)
+        .all()
+    )
+
     return render_template(
         'portal/teacher_dashboard.html',
         assignments=assignments,
@@ -131,8 +139,104 @@ def teacher_dashboard():
         leave_summary=leave_summary,
         recent_leaves=recent_leaves,
         recent_homework=recent_homework,
+        my_reset_requests=my_reset_requests,
         safe_url=_safe_url,
     )
+
+
+def _teacher_password_redirect_target():
+    if (request.form.get('redirect_to') or '').strip().lower() == 'account':
+        return url_for('main.account_password')
+    from app.services.module_service import is_module_enabled
+    if is_module_enabled('portals_pwa') and getattr(current_user, 'role', None) not in ('student', 'parent'):
+        return url_for('portal.teacher_dashboard')
+    return url_for('main.account_password')
+
+
+@portal_bp.route('/portal/teacher/change-password', methods=['POST'])
+@login_required
+def teacher_change_password():
+    """Core self-service password change (intentionally NOT gated by portals_pwa)."""
+    from werkzeug.security import check_password_hash
+    from app.services.password_service import apply_user_password, validate_password_strength
+
+    target_url = _teacher_password_redirect_target()
+    current_password = request.form.get('current_password') or ''
+    new_password = request.form.get('new_password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not current_password or not check_password_hash(current_user.password_hash, current_password):
+        flash('❌ বর্তমান পাসওয়ার্ডটি সঠিক নয় (Current password is incorrect).', 'danger')
+        return redirect(target_url)
+
+    if new_password != confirm_password:
+        flash('❌ নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মেলেনি (New passwords do not match).', 'danger')
+        return redirect(target_url)
+
+    ok_strength, msg = validate_password_strength(new_password, username=current_user.username)
+    if not ok_strength:
+        flash(f'❌ {msg}', 'danger')
+        return redirect(target_url)
+
+    if check_password_hash(current_user.password_hash, new_password):
+        flash('⚠️ নতুন পাসওয়ার্ডটি আগের পাসওয়ার্ড থেকে ভিন্ন হতে হবে।', 'warning')
+        return redirect(target_url)
+
+    apply_user_password(
+        current_user,
+        new_password,
+        update_current_session=True,
+        mark_pending_requests_status='completed',
+    )
+    db.session.commit()
+    log_activity("PASSWORD_CHANGED", "User", current_user.id, f"User {current_user.username} changed own password")
+    flash('✅ আপনার পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে! অন্যান্য ডিভাইস থেকে স্বয়ংক্রিয়ভাবে লগআউট করা হয়েছে।', 'success')
+    return redirect(target_url)
+
+
+@portal_bp.route('/portal/teacher/update-email', methods=['POST'])
+@login_required
+def teacher_update_email():
+    """Core self-service email update synced bidirectionally with StaffProfile."""
+    from app.services.password_service import sync_user_and_staff_email
+
+    target_url = _teacher_password_redirect_target()
+    raw_email = request.form.get('email')
+    ok, msg = sync_user_and_staff_email(current_user, raw_email, commit=True)
+    if not ok:
+        flash(f'❌ {msg}', 'danger')
+        return redirect(target_url)
+
+    log_activity("TEACHER_EMAIL_UPDATED", "User", current_user.id, f"Updated email for {current_user.username}")
+    flash('✅ আপনার প্রোফাইল ইমেইল সফলভাবে আপডেট হয়েছে।', 'success')
+    return redirect(target_url)
+
+
+@portal_bp.route('/portal/teacher/password-reset-request', methods=['POST'])
+@login_required
+def teacher_password_reset_request():
+    """Submits a deduplicated admin-approval password reset request from the portal."""
+    from app.services.password_service import create_or_reuse_reset_request
+
+    target_url = _teacher_password_redirect_target()
+    reason = (request.form.get('reason') or '').strip()
+    req_obj, created = create_or_reuse_reset_request(
+        current_user,
+        source='portal',
+        reason=reason,
+        ip_addr=request.remote_addr,
+    )
+    log_activity(
+        "PASSWORD_RESET_REQUESTED",
+        "PasswordResetRequest",
+        req_obj.id,
+        f"Reset request by {current_user.username} (source=portal, new={created})",
+    )
+    if created:
+        flash('✅ পাসওয়ার্ড পরিবর্তনের রিকোয়েস্ট অ্যাডমিনের কাছে পাঠানো হয়েছে। অনুমোদনের পর নতুন পাসওয়ার্ড পাবেন।', 'success')
+    else:
+        flash('ℹ️ আপনার একটি পেন্ডিং পাসওয়ার্ড রিসেট রিকোয়েস্ট ইতিমধ্যেই অ্যাডমিনের কাছে আছে (তথ্য আপডেট করা হয়েছে)।', 'info')
+    return redirect(target_url)
 
 
 # =========================================================

@@ -53,6 +53,16 @@
                         <label class="form-label fw-semibold">Content</label>
                         <textarea name="content" class="form-control" rows="4"></textarea>
                     </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12">
+                            <label class="form-label small text-muted mb-1">SEO Meta Title (Optional)</label>
+                            <input type="text" name="meta_title" class="form-control form-control-sm" maxlength="160" placeholder="Custom search title">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small text-muted mb-1">SEO Meta Description (Optional)</label>
+                            <input type="text" name="meta_description" class="form-control form-control-sm" maxlength="320" placeholder="Short summary for Google search">
+                        </div>
+                    </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Attachment (PDF/Image)</label>
                         <input type="file" name="attachment" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx">
@@ -133,6 +143,9 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editNoticeModal{{ n.id }}" title="Edit Notice &amp; SEO">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
                                     <form method="POST" action="{{ url_for('website.toggle_notice_popup', id=n.id) }}" class="d-inline">
                                         <button type="submit" class="btn btn-sm {{ 'btn-primary' if n.show_as_popup else 'btn-outline-primary' }}" title="{{ 'পপআপ বন্ধ করুন' if n.show_as_popup else 'হোমপেজ পপআপ হিসেবে দেখান' }}">
                                             <i class="fas fa-window-restore"></i>
@@ -153,4 +166,74 @@
         </div>
     </div>
 </div>
+
+{% for n in notices %}
+<div class="modal fade" id="editNoticeModal{{ n.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('website.admin_edit_notice', id=n.id) }}" enctype="multipart/form-data">
+                <input type="hidden" name="publish_flag_present" value="1">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold">Edit Notice &amp; SEO</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Title (English) *</label>
+                            <input type="text" name="title" class="form-control form-control-sm" value="{{ n.title }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Title (বাংলা)</label>
+                            <input type="text" name="title_bn" class="form-control form-control-sm" value="{{ n.title_bn or '' }}">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Category</label>
+                            <input type="text" name="category" class="form-control form-control-sm" value="{{ n.category or 'General' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Date</label>
+                            <input type="date" name="published_at" class="form-control form-control-sm" value="{{ n.published_at or '' }}">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Content</label>
+                        <textarea name="content" rows="4" class="form-control form-control-sm">{{ n.content or '' }}</textarea>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">SEO Meta Title (Optional)</label>
+                            <input type="text" name="meta_title" class="form-control form-control-sm" maxlength="160" value="{{ n.meta_title or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">SEO Meta Description (Optional)</label>
+                            <input type="text" name="meta_description" class="form-control form-control-sm" maxlength="320" value="{{ n.meta_description or '' }}">
+                        </div>
+                    </div>
+                    <div class="d-flex gap-3 mt-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_pinned" value="1" id="edPin{{ n.id }}" {% if n.is_pinned %}checked{% endif %}>
+                            <label class="form-check-label small" for="edPin{{ n.id }}">Pinned</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_published" value="1" id="edPub{{ n.id }}" {% if n.is_published %}checked{% endif %}>
+                            <label class="form-check-label small" for="edPub{{ n.id }}">Published</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="show_as_popup" value="1" id="edPop{{ n.id }}" {% if n.show_as_popup %}checked{% endif %}>
+                            <label class="form-check-label small" for="edPop{{ n.id }}">Popup</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ _('Close') }}</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-bold">{{ _('Save') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
 {% endblock %}
