@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Zakat, Sadaqah & Lillah Fund') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-hand-holding-heart text-success me-2"></i>{{ _('Zakat, Sadaqah & Lillah Boarding Fund') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Record Zakat, Fitrah, Lillah Boarding, and Mosque donations with QR receipts and automatic accounting vouchers.') }}</p>
+    </div>
+    <form method="GET" action="{{ url_for('phase8.donations') }}" class="d-flex flex-wrap gap-2 align-items-center">
+        <select name="fund_type" class="form-select form-select-sm" style="width: auto;">
+            <option value="">{{ _('All Funds') }}</option>
+            {% for ft in fund_types %}
+            <option value="{{ ft }}" {{ 'selected' if fund_filter == ft else '' }}>{{ ft }}</option>
+            {% endfor %}
+        </select>
+        <input type="month" name="month" value="{{ month_filter }}" class="form-control form-control-sm" style="width: auto;">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>{{ _('Filter') }}</button>
+    </form>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body py-3">
+            <div class="small text-muted">{{ _('Total Donations') }}</div>
+            <div class="fs-4 fw-bold text-success">{{ format_currency(total_amount) }}</div>
+        </div></div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body py-3">
+            <div class="small text-muted">{{ _('Zakat & Fitrah') }}</div>
+            <div class="fs-4 fw-bold text-primary">{{ format_currency(zakat_total) }}</div>
+        </div></div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body py-3">
+            <div class="small text-muted">{{ _('Lillah Boarding') }}</div>
+            <div class="fs-4 fw-bold text-warning-emphasis">{{ format_currency(lillah_total) }}</div>
+        </div></div>
+    </div>
+</div>
+
+<!-- Receive Donation Form -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>{{ _('Record New Donation') }}</h6></div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('phase8.donations') }}" class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Donor Name') }} *</label>
+                <input type="text" name="donor_name" class="form-control form-control-sm" placeholder="Alhaj Abdul Karim" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Fund Type') }}</label>
+                <select name="fund_type" class="form-select form-select-sm">
+                    {% for ft in fund_types %}
+                    <option value="{{ ft }}">{{ ft }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Amount (BDT)') }} *</label>
+                <input type="number" step="1" min="1" name="amount" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Method') }}</label>
+                <select name="payment_method" class="form-select form-select-sm">
+                    <option value="Cash">Cash</option>
+                    <option value="bKash">bKash</option>
+                    <option value="Nagad">Nagad</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Date') }}</label>
+                <input type="date" name="donation_date" value="{{ today_str }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Phone') }}</label>
+                <input type="text" name="donor_phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">{{ _('Address') }}</label>
+                <input type="text" name="donor_address" class="form-control form-control-sm" placeholder="{{ _('Optional address') }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Remarks') }}</label>
+                <input type="text" name="remarks" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="fas fa-save me-1"></i>{{ _('Save Receipt') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Donations Table -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Receipt No') }}</th>
+                    <th>{{ _('Date') }}</th>
+                    <th>{{ _('Donor') }}</th>
+                    <th>{{ _('Fund') }}</th>
+                    <th class="text-end">{{ _('Amount') }}</th>
+                    <th>{{ _('Method') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td class="font-monospace fw-semibold">{{ r.receipt_no }}</td>
+                    <td class="font-monospace">{{ format_num(r.donation_date) }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ r.donor_name }}</div>
+                        {% if r.donor_phone %}<small class="text-muted">{{ r.donor_phone }}</small>{% endif %}
+                    </td>
+                    <td><span class="badge bg-success-subtle text-success">{{ r.fund_type }}</span></td>
+                    <td class="text-end fw-bold text-success">{{ format_currency(r.amount) }}</td>
+                    <td>{{ r.payment_method }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('phase8.donation_receipt', rec_id=r.id) }}" target="_blank" class="btn btn-sm btn-outline-success py-0 px-2" title="{{ _('Print Receipt') }}">
+                            <i class="fas fa-print me-1"></i>{{ _('Receipt') }}
+                        </a>
+                        {% if current_user.role in ('admin', 'superadmin') %}
+                        <form method="POST" action="{{ url_for('phase8.delete_donation', rec_id=r.id) }}" class="d-inline" onsubmit="return confirm('Delete donation record?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">{{ _('No donations recorded yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

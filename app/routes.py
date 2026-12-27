@@ -97,6 +97,7 @@ def enforce_license_and_setup_guard():
     allowed_eps = {
         'main.login', 'main.logout', 'main.setup_admin', 'main.public_home',
         'main.forgot_password', 'main.reset_password', 'phase7.verify_2fa', 'phase7.apply_student_leave',
+        'phase8.submit_guardian_feedback', 'phase8.print_academic_calendar',
         'main.verify_marksheet', 'main.qr_code_svg',
         'main.set_lang', 'main.pwa_manifest', 'main.pwa_icon', 'main.pwa_sw',
         'operations.license_page', 'operations.setup_wizard',

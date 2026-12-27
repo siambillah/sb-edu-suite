@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Library & Kitabkhana') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-book text-primary me-2"></i>{{ _('Library / Kitabkhana Management') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Catalog books & kitabs by shelf, issue/return copies, track overdue returns, and auto-calculate late fines.') }}</p>
+    </div>
+    <form method="GET" action="{{ url_for('phase8.library_dashboard') }}" class="d-flex gap-2">
+        <input type="text" name="q" value="{{ q_search }}" class="form-control form-control-sm" placeholder="{{ _('Search title, author, code...') }}">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search"></i></button>
+    </form>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="card border-0 shadow-sm"><div class="card-body py-3">
+            <div class="small text-muted">{{ _('Total Titles') }}</div>
+            <div class="fs-4 fw-bold text-primary">{{ format_num(books|length) }}</div>
+        </div></div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm"><div class="card-body py-3">
+            <div class="small text-muted">{{ _('Currently Issued') }}</div>
+            <div class="fs-4 fw-bold text-info">{{ format_num(active_count) }}</div>
+        </div></div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm"><div class="card-body py-3">
+            <div class="small text-muted">{{ _('Overdue Returns') }}</div>
+            <div class="fs-4 fw-bold {{ 'text-danger' if overdue_count > 0 else 'text-success' }}">{{ format_num(overdue_count) }}</div>
+        </div></div>
+    </div>
+</div>
+
+<!-- Add Book + Issue Book -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-primary me-2"></i>{{ _('Add Book / Kitab to Catalog') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase8.library_add_book') }}" class="row g-2">
+                    <div class="col-md-7">
+                        <label class="form-label small fw-semibold">{{ _('Book / Kitab Title') }} *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">{{ _('Author') }}</label>
+                        <input type="text" name="author" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Code / ISBN') }}</label>
+                        <input type="text" name="isbn_or_code" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Shelf / Almirah') }}</label>
+                        <input type="text" name="shelf_no" class="form-control form-control-sm" placeholder="A-12">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Copies') }}</label>
+                        <input type="number" name="total_copies" min="1" value="1" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">{{ _('Language') }}</label>
+                        <select name="language" class="form-select form-select-sm">
+                            <option value="Bangla">Bangla</option>
+                            <option value="Arabic">Arabic</option>
+                            <option value="English">English</option>
+                            <option value="Urdu">Urdu</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold"><i class="fas fa-plus me-1"></i>{{ _('Add Book') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-hand-holding text-success me-2"></i>{{ _('Issue Book / Kitab') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase8.library_issue_book') }}" class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ _('Book') }} *</label>
+                        <select name="book_id" class="form-select form-select-sm" required>
+                            <option value="">-- {{ _('Select Available Book') }} --</option>
+                            {% for b in books %}
+                            <option value="{{ b.id }}">{{ b.title }} ({{ b.available_copies }}/{{ b.total_copies }} available{% if b.shelf_no %}, Shelf {{ b.shelf_no }}{% endif %})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">{{ _('Student (optional)') }}</label>
+                        <select name="student_id" class="form-select form-select-sm">
+                            <option value="">-- {{ _('Or enter Staff/Borrower below') }} --</option>
+                            {% for st in students %}
+                            <option value="{{ st.id }}">{{ st.name_en }} ({{ _('Roll') }} {{ st.roll_number }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">{{ _('Borrower Name (if Staff)') }}</label>
+                        <input type="text" name="borrower_name" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Issue Date') }}</label>
+                        <input type="date" name="issue_date" value="{{ today_str }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Due Date') }}</label>
+                        <input type="date" name="due_date" value="{{ default_due }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Fine / Day (BDT)') }}</label>
+                        <input type="number" name="daily_fine_rate" value="5" min="0" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                        <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold"><i class="fas fa-check me-1"></i>{{ _('Issue Book') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Issued & Returned Ledger -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-exchange-alt text-info me-2"></i>{{ _('Book Issue & Return Ledger') }}</h6></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Book') }}</th>
+                    <th>{{ _('Borrower') }}</th>
+                    <th>{{ _('Issued / Due') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Fine') }}</th>
+                    <th class="text-end">{{ _('Action') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for iss in issues %}
+                {% set is_overdue = (iss.status == 'Issued' and iss.due_date < today_str) %}
+                <tr class="{{ 'table-danger' if is_overdue else '' }}">
+                    <td class="fw-semibold">{{ iss.book.title if iss.book else ('#' ~ iss.book_id) }}</td>
+                    <td>
+                        <div>{{ iss.borrower_name }}</div>
+                        {% if iss.borrower_phone %}<small class="text-muted">{{ iss.borrower_phone }}</small>{% endif %}
+                    </td>
+                    <td class="font-monospace">{{ format_num(iss.issue_date) }} &rarr; <strong>{{ format_num(iss.due_date) }}</strong></td>
+                    <td>
+                        {% if iss.status == 'Returned' %}
+                            <span class="badge bg-success">{{ _('Returned') }} ({{ format_num(iss.return_date) }})</span>
+                        {% elif is_overdue %}
+                            <span class="badge bg-danger">{{ _('Overdue') }}</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">{{ _('Issued') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-bold {{ 'text-danger' if (iss.fine_amount or 0) > 0 else 'text-muted' }}">{{ format_currency(iss.fine_amount or 0) }}</td>
+                    <td class="text-end">
+                        {% if iss.status == 'Issued' %}
+                        <form method="POST" action="{{ url_for('phase8.library_return_book', issue_id=iss.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-success py-0 px-2"><i class="fas fa-undo me-1"></i>{{ _('Return') }}</button>
+                        </form>
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">{{ _('No books issued yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Books Catalog -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-books text-primary me-2"></i>{{ _('Catalog') }} ({{ format_num(books|length) }})</h6></div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Title & Author') }}</th>
+                    <th>{{ _('Code / Shelf') }}</th>
+                    <th>{{ _('Language') }}</th>
+                    <th class="text-end">{{ _('Available / Total') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in books %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ b.title }}</div>
+                        {% if b.author %}<small class="text-muted">{{ b.author }}</small>{% endif %}
+                    </td>
+                    <td><code>{{ b.isbn_or_code or '-' }}</code> {% if b.shelf_no %}<span class="badge bg-light text-dark border ms-1">{{ b.shelf_no }}</span>{% endif %}</td>
+                    <td>{{ b.language }}</td>
+                    <td class="text-end fw-bold {{ 'text-danger' if (b.available_copies or 0) == 0 else 'text-success' }}">{{ format_num(b.available_copies or 0) }} / {{ format_num(b.total_copies or 0) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">{{ _('No books in catalog yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

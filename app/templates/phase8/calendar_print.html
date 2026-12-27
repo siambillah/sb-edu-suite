@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ _('Academic Calendar') }} {{ year_filter }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <style>
+        body { background: #fff; font-size: 13px; }
+        .cal-wrap { max-width: 820px; margin: 20px auto; padding: 24px; border: 2px solid #0284c7; border-radius: 10px; }
+        @media print { .no-print { display: none !important; } .cal-wrap { border: 1px solid #0284c7; margin: 0; max-width: 100%; } }
+    </style>
+</head>
+<body>
+<div class="container py-2 no-print text-end" style="max-width: 820px;">
+    <button onclick="window.print()" class="btn btn-primary btn-sm fw-bold">Print Calendar</button>
+</div>
+<div class="cal-wrap">
+    <div class="text-center border-bottom pb-3 mb-3">
+        <h4 class="fw-bold text-primary mb-1">{{ display_school_name or (system_settings.school_name if system_settings else 'SB EduSuite') }}</h4>
+        <div class="fw-semibold">{{ _('Yearly Academic & Holiday Calendar') }} &mdash; {{ year_filter }}</div>
+    </div>
+    <table class="table table-bordered table-sm align-middle">
+        <thead class="table-light">
+            <tr>
+                <th style="width: 22%;">{{ _('Date(s)') }}</th>
+                <th style="width: 16%;">{{ _('Category') }}</th>
+                <th>{{ _('Event / Holiday') }}</th>
+                <th>{{ _('Details') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ev in events %}
+            <tr>
+                <td class="font-monospace">{{ ev.start_date }}{% if ev.end_date and ev.end_date != ev.start_date %} &rarr; {{ ev.end_date }}{% endif %}</td>
+                <td><strong>{{ ev.event_type }}</strong></td>
+                <td class="fw-semibold">{{ ev.title }}{% if ev.title_bn %} / {{ ev.title_bn }}{% endif %}</td>
+                <td>{{ ev.description or '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">{{ _('No calendar events published for this year.') }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

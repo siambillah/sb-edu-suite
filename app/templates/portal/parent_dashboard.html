@@ -233,6 +233,7 @@
                     <h6 class="fw-bold mb-1 text-dark"><i class="fas fa-file-invoice-dollar text-danger me-2"></i>{{ 'বকেয়া ও ক্লাস ফি বিবরণী' if is_bn else 'Due & Class Fee Breakdown' }}</h6>
                     <div class="small text-muted d-flex flex-wrap gap-3">
                         {% if due_summary.monthly_fee > 0 %}<span>{{ 'মাসিক ফি' if is_bn else 'Monthly Fee' }}: <strong>{{ format_currency(due_summary.monthly_fee) }}</strong></span>{% endif %}
+                        {% if due_summary.waiver_label %}<span class="badge bg-success-subtle text-success border border-success-subtle">{{ due_summary.waiver_label }}</span>{% endif %}
                         {% if due_summary.exam_fee > 0 %}<span>{{ 'পরীক্ষার ফি' if is_bn else 'Exam Fee' }}: <strong>{{ format_currency(due_summary.exam_fee) }}</strong></span>{% endif %}
                         {% if due_summary.other_fee > 0 %}<span>{{ due_summary.other_fee_label or ('অন্যান্য ফি' if is_bn else 'Other Fee') }}: <strong>{{ format_currency(due_summary.other_fee) }}</strong></span>{% endif %}
                         {% if due_summary.partial_due > 0 %}<span class="text-danger">{{ 'আংশিক বকেয়া' if is_bn else 'Partial Due' }}: <strong>{{ format_currency(due_summary.partial_due) }}</strong></span>{% endif %}
@@ -492,6 +493,93 @@
                                 {% endfor %}
                             </tbody>
                         </table>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phase 8: Transport Info, Academic Calendar & Guardian Feedback Desk -->
+    <div class="row g-3 mt-1">
+        {% if transport_alloc and transport_alloc.route %}
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-bus text-warning me-2"></i>{{ 'স্কুল পরিবহন ও ড্রাইভারের তথ্য' if is_bn else 'School Transport & Driver Info' }}</h6>
+                </div>
+                <div class="card-body small">
+                    <div class="mb-1"><strong>{{ 'রুট' if is_bn else 'Route' }}:</strong> {{ transport_alloc.route.route_name }}</div>
+                    {% if transport_alloc.pickup_stop %}<div class="mb-1"><strong>{{ 'স্টপেজ' if is_bn else 'Pickup Stop' }}:</strong> {{ transport_alloc.pickup_stop }}</div>{% endif %}
+                    {% if transport_alloc.route.vehicle_no %}<div class="mb-1"><strong>{{ 'গাড়ি নং' if is_bn else 'Vehicle' }}:</strong> {{ transport_alloc.route.vehicle_no }}</div>{% endif %}
+                    {% if transport_alloc.route.driver_name %}<div class="mb-1"><strong>{{ 'ড্রাইভার' if is_bn else 'Driver' }}:</strong> {{ transport_alloc.route.driver_name }} {% if transport_alloc.route.driver_phone %}(<a href="tel:{{ transport_alloc.route.driver_phone }}">{{ transport_alloc.route.driver_phone }}</a>){% endif %}</div>{% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if calendar_events %}
+        <div class="{{ 'col-lg-6' if (transport_alloc and transport_alloc.route) else 'col-lg-6' }}">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-calendar-alt text-info me-2"></i>{{ 'একাডেমিক ক্যালেন্ডার ও ছুটি' if is_bn else 'Academic Calendar & Holidays' }}</h6>
+                    <a href="{{ url_for('phase8.print_academic_calendar') }}" target="_blank" class="small text-decoration-none">{{ 'প্রিন্ট' if is_bn else 'Print' }}</a>
+                </div>
+                <div class="list-group list-group-flush small">
+                    {% for ev in calendar_events %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span><strong>{{ ev.title_bn if (is_bn and ev.title_bn) else ev.title }}</strong> <span class="badge bg-light text-dark border ms-1">{{ ev.event_type }}</span></span>
+                        <span class="font-monospace text-muted">{{ format_num(ev.start_date) }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="{{ 'col-lg-6' if (calendar_events and not (transport_alloc and transport_alloc.route)) else 'col-12' }}">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-comments text-primary me-2"></i>{{ 'অভিভাবক ফিডব্যাক / অভিযোগ বক্স' if is_bn else 'Guardian Feedback & Inquiry Desk' }}</h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('phase8.submit_guardian_feedback') }}" class="row g-2 mb-3">
+                        <input type="hidden" name="student_id" value="{{ student.id }}">
+                        <input type="hidden" name="student_uid" value="{{ student.student_uid or '' }}">
+                        <div class="col-sm-4">
+                            <input type="text" name="guardian_name" value="{{ student.father_name or student.name_en }}" class="form-control form-control-sm" placeholder="{{ 'অভিভাবকের নাম' if is_bn else 'Guardian Name' }}" required>
+                        </div>
+                        <div class="col-sm-4">
+                            <select name="category" class="form-select form-select-sm">
+                                <option value="Academic">Academic</option>
+                                <option value="Fees">Fees</option>
+                                <option value="Transport">Transport</option>
+                                <option value="Hostel">Hostel</option>
+                                <option value="Suggestion">Suggestion</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <input type="text" name="subject" class="form-control form-control-sm" placeholder="{{ 'বিষয়' if is_bn else 'Subject' }}" required>
+                        </div>
+                        <div class="col-sm-9">
+                            <input type="text" name="message" class="form-control form-control-sm" placeholder="{{ 'আপনার প্রশ্ন বা মতামত লিখুন...' if is_bn else 'Write your inquiry or feedback...' }}" required>
+                        </div>
+                        <div class="col-sm-3">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold"><i class="fas fa-paper-plane me-1"></i>{{ 'পাঠান' if is_bn else 'Send' }}</button>
+                        </div>
+                    </form>
+                    {% if feedback_tickets %}
+                    <div class="list-group list-group-flush small">
+                        {% for fb in feedback_tickets %}
+                        <div class="list-group-item px-0">
+                            <div class="d-flex justify-content-between">
+                                <strong>{{ fb.subject }}</strong>
+                                <span class="badge {{ 'bg-success' if fb.status == 'Resolved' else 'bg-warning text-dark' }}">{{ fb.status }}</span>
+                            </div>
+                            <div class="text-muted">{{ fb.message }}</div>
+                            {% if fb.staff_reply %}<div class="text-success mt-1"><strong>{{ 'উত্তর' if is_bn else 'Reply' }}:</strong> {{ fb.staff_reply }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
                     </div>
                     {% endif %}
                 </div>

@@ -14,6 +14,7 @@ from app.models import (
     StaffProfile, StaffAttendance, StaffLeave, FeePayment,
     WebsiteNotice, ClassRoutine, ExamRoutine, Homework,
     HifzProgress, StudentLeaveRequest,
+    TransportAllocation, AcademicEvent, GuardianFeedback,
     get_student_attendance_summary, calculate_student_due_summary, log_activity
 )
 from app.paths import get_uploads_dir
@@ -326,6 +327,8 @@ def parent_dashboard():
     latest_result = None
     hifz_entries = []
     student_leaves = []
+    transport_alloc = None
+    feedback_tickets = []
 
     if student:
         attendance_summary = get_student_attendance_summary(student.id, session_year=student.session_year)
@@ -393,6 +396,27 @@ def parent_dashboard():
             include_branch=False,
         ).order_by(StudentLeaveRequest.id.desc()).limit(10).all()
 
+        transport_alloc = scope_model_query(
+            TransportAllocation.query.filter(
+                TransportAllocation.student_id == student.id,
+                TransportAllocation.status == 'Active',
+            ),
+            TransportAllocation,
+            include_branch=False,
+        ).order_by(TransportAllocation.id.desc()).first()
+
+        feedback_tickets = scope_model_query(
+            GuardianFeedback.query.filter(GuardianFeedback.student_id == student.id),
+            GuardianFeedback,
+            include_branch=False,
+        ).order_by(GuardianFeedback.id.desc()).limit(8).all()
+
+    calendar_events = scope_model_query(
+        AcademicEvent.query.filter(AcademicEvent.is_public == True),  # noqa: E712
+        AcademicEvent,
+        include_branch=False,
+    ).order_by(AcademicEvent.start_date.asc()).limit(10).all()
+
     notices = scope_model_query(
         WebsiteNotice.query.filter(WebsiteNotice.is_published == True),  # noqa: E712
         WebsiteNotice,
@@ -419,6 +443,9 @@ def parent_dashboard():
         latest_result=latest_result,
         hifz_entries=hifz_entries,
         student_leaves=student_leaves,
+        transport_alloc=transport_alloc,
+        feedback_tickets=feedback_tickets,
+        calendar_events=calendar_events,
         today_str=datetime.now().strftime('%Y-%m-%d'),
         notices=notices,
         pay_url=pay_url,

@@ -1364,6 +1364,191 @@ class StudentLeaveRequest(db.Model):
     student = db.relationship('Student', foreign_keys=[student_id])
 
 
+# =========================================================
+# PHASE 8: CAMPUS SUITE MODELS (DONATIONS, LIBRARY, WAIVERS, TRANSPORT, INVENTORY, CALENDAR, FEEDBACK)
+# =========================================================
+class DonationRecord(db.Model):
+    __tablename__ = 'donation_record'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    receipt_no = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    fund_type = db.Column(db.String(60), default='General Donation', index=True)
+    donor_name = db.Column(db.String(140), nullable=False)
+    donor_phone = db.Column(db.String(30), nullable=True)
+    donor_address = db.Column(db.String(220), nullable=True)
+    amount = db.Column(db.Float, nullable=False, default=0.0)
+    payment_method = db.Column(db.String(40), default='Cash')
+    donation_date = db.Column(db.String(15), nullable=False, index=True)
+    remarks = db.Column(db.String(250), nullable=True)
+    voucher_id = db.Column(db.Integer, db.ForeignKey('voucher.id'), nullable=True)
+    received_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class LibraryBook(db.Model):
+    __tablename__ = 'library_book'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    author = db.Column(db.String(140), nullable=True)
+    isbn_or_code = db.Column(db.String(60), nullable=True, index=True)
+    category = db.Column(db.String(80), default='General')
+    shelf_no = db.Column(db.String(40), nullable=True)
+    language = db.Column(db.String(30), default='Bangla')
+    total_copies = db.Column(db.Integer, default=1)
+    available_copies = db.Column(db.Integer, default=1)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class LibraryIssue(db.Model):
+    __tablename__ = 'library_issue'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey('library_book.id'), nullable=False, index=True)
+    borrower_type = db.Column(db.String(20), default='student')  # student | staff
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=True, index=True)
+    borrower_name = db.Column(db.String(140), nullable=False)
+    borrower_phone = db.Column(db.String(30), nullable=True)
+    issue_date = db.Column(db.String(15), nullable=False)
+    due_date = db.Column(db.String(15), nullable=False)
+    return_date = db.Column(db.String(15), nullable=True)
+    daily_fine_rate = db.Column(db.Float, default=5.0)
+    fine_amount = db.Column(db.Float, default=0.0)
+    status = db.Column(db.String(20), default='Issued', index=True)  # Issued | Returned
+    issued_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    book = db.relationship('LibraryBook', foreign_keys=[book_id])
+    student = db.relationship('Student', foreign_keys=[student_id])
+
+
+class StudentFeeWaiver(db.Model):
+    __tablename__ = 'student_fee_waiver'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False, index=True)
+    waiver_type = db.Column(db.String(60), default='Merit Scholarship')  # Orphan / Lillah | Sibling Discount | Merit Scholarship | Staff Ward
+    discount_mode = db.Column(db.String(15), default='percent')          # percent | fixed
+    discount_value = db.Column(db.Float, default=0.0)
+    session_year = db.Column(db.String(20), nullable=True)
+    reason = db.Column(db.String(250), nullable=True)
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    approved_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
+
+
+class TransportRoute(db.Model):
+    __tablename__ = 'transport_route'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    route_name = db.Column(db.String(120), nullable=False)
+    vehicle_no = db.Column(db.String(60), nullable=True)
+    driver_name = db.Column(db.String(100), nullable=True)
+    driver_phone = db.Column(db.String(30), nullable=True)
+    stops_text = db.Column(db.String(300), nullable=True)
+    monthly_fee = db.Column(db.Float, default=0.0)
+    capacity = db.Column(db.Integer, default=30)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class TransportAllocation(db.Model):
+    __tablename__ = 'transport_allocation'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False, index=True)
+    route_id = db.Column(db.Integer, db.ForeignKey('transport_route.id'), nullable=False, index=True)
+    pickup_stop = db.Column(db.String(120), nullable=True)
+    monthly_fee = db.Column(db.Float, default=0.0)
+    join_date = db.Column(db.String(15), nullable=True)
+    status = db.Column(db.String(20), default='Active', index=True)  # Active | Stopped
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
+    route = db.relationship('TransportRoute', foreign_keys=[route_id])
+
+
+class InventoryItem(db.Model):
+    __tablename__ = 'inventory_item'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    name = db.Column(db.String(150), nullable=False)
+    sku_code = db.Column(db.String(50), nullable=True, index=True)
+    category = db.Column(db.String(60), default='Stationery')  # Uniform | Books & Kitab | Stationery | Furniture | Other
+    unit = db.Column(db.String(25), default='pcs')
+    stock_qty = db.Column(db.Integer, default=0)
+    reorder_level = db.Column(db.Integer, default=5)
+    unit_price = db.Column(db.Float, default=0.0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class InventoryTransaction(db.Model):
+    __tablename__ = 'inventory_transaction'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('inventory_item.id'), nullable=False, index=True)
+    tx_type = db.Column(db.String(15), default='IN', index=True)  # IN | OUT | SALE
+    quantity = db.Column(db.Integer, nullable=False, default=1)
+    unit_price = db.Column(db.Float, default=0.0)
+    total_amount = db.Column(db.Float, default=0.0)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=True)
+    party_name = db.Column(db.String(140), nullable=True)
+    tx_date = db.Column(db.String(15), nullable=False)
+    remarks = db.Column(db.String(250), nullable=True)
+    voucher_id = db.Column(db.Integer, db.ForeignKey('voucher.id'), nullable=True)
+    recorded_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    item = db.relationship('InventoryItem', foreign_keys=[item_id])
+    student = db.relationship('Student', foreign_keys=[student_id])
+
+
+class AcademicEvent(db.Model):
+    __tablename__ = 'academic_event'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    title_bn = db.Column(db.String(180), nullable=True)
+    event_type = db.Column(db.String(30), default='Holiday', index=True)  # Holiday | Exam | Event | Vacation
+    start_date = db.Column(db.String(15), nullable=False, index=True)
+    end_date = db.Column(db.String(15), nullable=True)
+    description = db.Column(db.Text, nullable=True)
+    is_public = db.Column(db.Boolean, default=True)
+    created_by = db.Column(db.String(80), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class GuardianFeedback(db.Model):
+    __tablename__ = 'guardian_feedback'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=True, index=True)
+    guardian_name = db.Column(db.String(120), nullable=False)
+    guardian_phone = db.Column(db.String(30), nullable=True)
+    category = db.Column(db.String(40), default='Academic')
+    subject = db.Column(db.String(180), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default='Open', index=True)  # Open | In Progress | Resolved
+    staff_reply = db.Column(db.Text, nullable=True)
+    replied_by = db.Column(db.String(80), nullable=True)
+    replied_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
+
+
 _MONTH_NAMES_ORDERED = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
@@ -1450,7 +1635,35 @@ def calculate_student_due_summary(student, payments=None):
 
     unpaid_months = []
     monthly_due = 0.0
+    waiver_label = ''
+    waiver_discount_per_month = 0.0
+    effective_monthly_fee = monthly_fee
+
     if monthly_fee > 0:
+        try:
+            active_waivers = StudentFeeWaiver.query.filter(
+                StudentFeeWaiver.student_id == student.id,
+                StudentFeeWaiver.is_active == True,  # noqa: E712
+            ).order_by(StudentFeeWaiver.id.desc()).all()
+            chosen = None
+            for w in active_waivers:
+                wy = (w.session_year or '').strip()
+                if not wy or wy == sess_year:
+                    chosen = w
+                    break
+            if chosen:
+                val = float(chosen.discount_value or 0.0)
+                if (chosen.discount_mode or 'percent').lower() == 'fixed':
+                    waiver_discount_per_month = min(monthly_fee, max(0.0, val))
+                    waiver_label = f"{chosen.waiver_type} (-{waiver_discount_per_month:.0f})"
+                else:
+                    pct = min(100.0, max(0.0, val))
+                    waiver_discount_per_month = round(monthly_fee * (pct / 100.0), 2)
+                    waiver_label = f"{chosen.waiver_type} ({pct:.0f}%)"
+                effective_monthly_fee = max(0.0, round(monthly_fee - waiver_discount_per_month, 2))
+        except Exception:
+            effective_monthly_fee = monthly_fee
+
         now = datetime.now()
         try:
             sess_int = int(sess_year)
@@ -1465,7 +1678,7 @@ def calculate_student_due_summary(student, payments=None):
         for m in months_to_check:
             if m.lower() not in paid_months:
                 unpaid_months.append(m)
-        monthly_due = round(len(unpaid_months) * monthly_fee, 2)
+        monthly_due = round(len(unpaid_months) * effective_monthly_fee, 2)
 
     total_due = round(partial_due + monthly_due, 2)
     return {
@@ -1477,6 +1690,9 @@ def calculate_student_due_summary(student, payments=None):
         'total_due': total_due,
         'unpaid_months': unpaid_months,
         'monthly_fee': monthly_fee,
+        'effective_monthly_fee': effective_monthly_fee,
+        'waiver_label': waiver_label,
+        'waiver_discount_per_month': waiver_discount_per_month,
         'exam_fee': exam_fee,
         'admission_fee': admission_fee,
         'session_fee': session_fee,

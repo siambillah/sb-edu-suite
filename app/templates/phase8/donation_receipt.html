@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ _('Donation Receipt') }} - {{ rec.receipt_no }}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <style>
+        body { background: #fff; color: #111827; font-size: 14px; }
+        .receipt-card { max-width: 720px; margin: 20px auto; border: 2px solid #15803d; border-radius: 12px; padding: 26px; }
+        @media print { .no-print { display: none !important; } .receipt-card { margin: 0; max-width: 100%; } }
+    </style>
+</head>
+<body>
+<div class="container py-2 no-print text-end" style="max-width: 720px;">
+    <button onclick="window.print()" class="btn btn-success btn-sm fw-bold">Print Receipt</button>
+    <a href="{{ url_for('phase8.donations') }}" class="btn btn-outline-secondary btn-sm">Back</a>
+</div>
+
+<div class="receipt-card">
+    <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+        <div>
+            <h4 class="fw-bold text-success mb-1">{{ display_school_name or (system_settings.school_name if system_settings else 'SB EduSuite') }}</h4>
+            <div class="small text-muted">{{ system_settings.school_address if system_settings and system_settings.school_address else '' }}</div>
+            <span class="badge bg-success mt-2">{{ _('Official Donation / Zakat / Lillah Receipt') }}</span>
+        </div>
+        <div style="width: 88px;">{{ qr_svg|safe }}</div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6"><strong>{{ _('Receipt No') }}:</strong> <code>{{ rec.receipt_no }}</code></div>
+        <div class="col-6 text-end"><strong>{{ _('Date') }}:</strong> {{ rec.donation_date }}</div>
+        <div class="col-6"><strong>{{ _('Donor Name') }}:</strong> {{ rec.donor_name }}</div>
+        <div class="col-6 text-end"><strong>{{ _('Phone') }}:</strong> {{ rec.donor_phone or '-' }}</div>
+        {% if rec.donor_address %}<div class="col-12"><strong>{{ _('Address') }}:</strong> {{ rec.donor_address }}</div>{% endif %}
+    </div>
+
+    <table class="table table-bordered align-middle mb-4">
+        <thead class="table-light">
+            <tr>
+                <th>{{ _('Fund / Purpose') }}</th>
+                <th>{{ _('Payment Method') }}</th>
+                <th class="text-end">{{ _('Amount (BDT)') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="fw-semibold">{{ rec.fund_type }}{% if rec.remarks %} &mdash; {{ rec.remarks }}{% endif %}</td>
+                <td>{{ rec.payment_method }}</td>
+                <td class="text-end fs-5 fw-bold text-success">{{ format_currency(rec.amount) }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="text-center small text-muted fst-italic mb-4">
+        "জাযাকাল্লাহু খাইরান — আল্লাহ তায়ালা আপনার দান কবুল করুন।"
+    </div>
+
+    <div class="row mt-4 pt-3 text-center small">
+        <div class="col-6"><div class="border-top pt-1">{{ _('Received By') }}: {{ rec.received_by or '-' }}</div></div>
+        <div class="col-6"><div class="border-top pt-1">{{ _('Authorized Signature & Seal') }}</div></div>
+    </div>
+</div>
+</body>
+</html>

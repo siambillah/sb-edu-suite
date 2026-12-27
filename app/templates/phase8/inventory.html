@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Inventory & School Store') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-boxes text-primary me-2"></i>{{ _('School Store, Uniform & Inventory Register') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Track uniform, books, kitabs & stationery stock, low-stock alerts, and student store sales with auto credit vouchers.') }}</p>
+    </div>
+</div>
+
+<!-- Low Stock Alert -->
+{% if low_stock_items %}
+<div class="alert alert-warning border-warning shadow-sm mb-4 small">
+    <strong><i class="fas fa-exclamation-triangle text-danger me-1"></i>{{ _('Low Stock Alert') }}:</strong>
+    {% for li in low_stock_items %}
+        <span class="badge bg-danger me-1">{{ li.name }} ({{ format_num(li.stock_qty) }} {{ li.unit }})</span>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-4"><div class="card border-0 shadow-sm"><div class="card-body py-3">
+        <div class="small text-muted">{{ _('Total Store Items') }}</div>
+        <div class="fs-4 fw-bold text-primary">{{ format_num(items|length) }}</div>
+    </div></div></div>
+    <div class="col-4"><div class="card border-0 shadow-sm"><div class="card-body py-3">
+        <div class="small text-muted">{{ _('Low Stock Items') }}</div>
+        <div class="fs-4 fw-bold {{ 'text-danger' if low_stock_items else 'text-success' }}">{{ format_num(low_stock_items|length) }}</div>
+    </div></div></div>
+    <div class="col-4"><div class="card border-0 shadow-sm"><div class="card-body py-3">
+        <div class="small text-muted">{{ _('Estimated Stock Value') }}</div>
+        <div class="fs-4 fw-bold text-success">{{ format_currency(total_stock_value) }}</div>
+    </div></div></div>
+</div>
+
+<!-- Add Item + Stock IN / OUT / SALE -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-primary me-2"></i>{{ _('Add Store / Asset Item') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase8.inventory_add_item') }}" class="row g-2">
+                    <div class="col-7">
+                        <label class="form-label small fw-semibold">{{ _('Item Name') }} *</label>
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="School Diary / Panjabi" required>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold">{{ _('SKU / Code') }}</label>
+                        <input type="text" name="sku_code" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Category') }}</label>
+                        <select name="category" class="form-select form-select-sm">
+                            {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Unit') }}</label>
+                        <input type="text" name="unit" value="pcs" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Opening Qty') }}</label>
+                        <input type="number" name="stock_qty" min="0" value="10" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Reorder Alert') }}</label>
+                        <input type="number" name="reorder_level" min="0" value="5" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Unit Price') }}</label>
+                        <input type="number" name="unit_price" min="0" value="100" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold"><i class="fas fa-plus me-1"></i>{{ _('Add Item') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-exchange-alt text-success me-2"></i>{{ _('Stock IN / OUT / Student Sale') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase8.inventory_record_tx') }}" class="row g-2">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">{{ _('Item') }} *</label>
+                        <select name="item_id" class="form-select form-select-sm" required>
+                            <option value="">-- {{ _('Select Item') }} --</option>
+                            {% for it in items %}
+                            <option value="{{ it.id }}">{{ it.name }} (Stock: {{ it.stock_qty }} {{ it.unit }} &bull; {{ format_currency(it.unit_price or 0) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">{{ _('Type') }}</label>
+                        <select name="tx_type" class="form-select form-select-sm">
+                            <option value="SALE">SALE (বিক্রয় + ভাউচার)</option>
+                            <option value="IN">IN (স্টক বৃদ্ধি)</option>
+                            <option value="OUT">OUT (ইস্যু/ব্যবহার)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">{{ _('Qty') }} *</label>
+                        <input type="number" name="quantity" min="1" value="1" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">{{ _('Price') }}</label>
+                        <input type="number" name="unit_price" min="0" step="0.5" class="form-control form-control-sm" placeholder="{{ _('Auto') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Student (optional)') }}</label>
+                        <select name="student_id" class="form-select form-select-sm">
+                            <option value="">-- {{ _('None') }} --</option>
+                            {% for st in students %}
+                            <option value="{{ st.id }}">{{ st.name_en }} ({{ _('Roll') }} {{ st.roll_number }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Party / Remarks') }}</label>
+                        <input type="text" name="party_name" class="form-control form-control-sm" placeholder="{{ _('Buyer / Vendor name') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">{{ _('Date') }}</label>
+                        <input type="date" name="tx_date" value="{{ today_str }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold"><i class="fas fa-check me-1"></i>{{ _('Record') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Table & Recent Transactions -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0">{{ _('Current Stock Register') }}</h6></div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Item') }}</th>
+                            <th>{{ _('Category') }}</th>
+                            <th class="text-end">{{ _('Stock') }}</th>
+                            <th class="text-end">{{ _('Price') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for it in items %}
+                        <tr class="{{ 'table-warning' if (it.stock_qty or 0) <= (it.reorder_level or 0) else '' }}">
+                            <td class="fw-semibold">{{ it.name }}</td>
+                            <td>{{ it.category }}</td>
+                            <td class="text-end fw-bold">{{ format_num(it.stock_qty or 0) }} {{ it.unit }}</td>
+                            <td class="text-end">{{ format_currency(it.unit_price or 0) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">{{ _('No inventory items yet.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0">{{ _('Recent Stock Movements') }}</h6></div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{{ _('Date') }}</th>
+                            <th>{{ _('Item') }}</th>
+                            <th>{{ _('Type') }}</th>
+                            <th class="text-end">{{ _('Qty') }}</th>
+                            <th class="text-end">{{ _('Amount') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in txs %}
+                        <tr>
+                            <td class="font-monospace">{{ format_num(t.tx_date) }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ t.item.name if t.item else ('#' ~ t.item_id) }}</div>
+                                {% if t.party_name %}<small class="text-muted">{{ t.party_name }}</small>{% endif %}
+                            </td>
+                            <td><span class="badge {{ 'bg-success' if t.tx_type == 'SALE' else ('bg-primary' if t.tx_type == 'IN' else 'bg-secondary') }}">{{ t.tx_type }}</span></td>
+                            <td class="text-end fw-bold">{{ format_num(t.quantity) }}</td>
+                            <td class="text-end">{{ format_currency(t.total_amount or 0) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No stock movements recorded yet.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

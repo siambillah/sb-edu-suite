@@ -702,6 +702,7 @@ def create_app():
         ('app.saas', 'saas_bp'),
         ('app.questions', 'questions_bp'),
         ('app.phase7', 'phase7_bp'),
+        ('app.phase8', 'phase8_bp'),
     ):
         try:
             mod = __import__(mod_path, fromlist=[bp_attr])

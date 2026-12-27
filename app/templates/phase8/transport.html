@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Transport & School Bus') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-bus text-warning me-2"></i>{{ _('Transport / School Bus & Van Routes') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Manage bus routes, drivers, seat capacities, auto-voucher transport fee collection, and driver contact in Parent Portal.') }}</p>
+    </div>
+</div>
+
+<!-- Add Route + Allocate Student -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-route text-primary me-2"></i>{{ _('Add Transport Route') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase8.transport_add_route') }}" class="row g-2">
+                    <div class="col-7">
+                        <label class="form-label small fw-semibold">{{ _('Route Name') }} *</label>
+                        <input type="text" name="route_name" class="form-control form-control-sm" placeholder="Mirpur 10 - Campus" required>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold">{{ _('Vehicle No') }}</label>
+                        <input type="text" name="vehicle_no" class="form-control form-control-sm" placeholder="Dhaka Metro...">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Driver Name') }}</label>
+                        <input type="text" name="driver_name" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ _('Driver Phone') }}</label>
+                        <input type="text" name="driver_phone" class="form-control form-control-sm" placeholder="01XXXXXXXXX">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">{{ _('Monthly Fee') }}</label>
+                        <input type="number" name="monthly_fee" min="0" value="1500" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-3">
+                        <label class="form-label small fw-semibold">{{ _('Seats') }}</label>
+                        <input type="number" name="capacity" min="1" value="25" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold">{{ _('Stops') }}</label>
+                        <input type="text" name="stops_text" class="form-control form-control-sm" placeholder="Stop A, Stop B">
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold"><i class="fas fa-plus me-1"></i>{{ _('Add Route') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-user-plus text-success me-2"></i>{{ _('Assign Student to Route') }}</h6></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('phase8.transport_allocate') }}" class="row g-2">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">{{ _('Student') }} *</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            <option value="">-- {{ _('Select Student') }} --</option>
+                            {% for st in students %}
+                            <option value="{{ st.id }}">{{ st.name_en }} ({{ _('Roll') }} {{ st.roll_number }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Route') }} *</label>
+                        <select name="route_id" class="form-select form-select-sm" required>
+                            <option value="">-- {{ _('Select Route') }} --</option>
+                            {% for r in routes %}
+                            {% set used = occ_by_route.get(r.id, 0) %}
+                            <option value="{{ r.id }}">{{ r.route_name }} ({{ used }}/{{ r.capacity }} &bull; {{ format_currency(r.monthly_fee or 0) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">{{ _('Pickup Stop') }}</label>
+                        <input type="text" name="pickup_stop" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Join Date') }}</label>
+                        <input type="date" name="join_date" value="{{ today_str }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">{{ _('Custom Fee') }}</label>
+                        <input type="number" name="monthly_fee" min="0" class="form-control form-control-sm" placeholder="{{ _('Route default') }}">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold"><i class="fas fa-check me-1"></i>{{ _('Assign Student') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Active Riders & Fee Collection -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-users text-warning me-2"></i>{{ _('Active Transport Riders') }} ({{ format_num(allocations|length) }})</h6></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Student') }}</th>
+                    <th>{{ _('Route & Driver') }}</th>
+                    <th>{{ _('Pickup Stop') }}</th>
+                    <th class="text-end">{{ _('Monthly Fee') }}</th>
+                    <th class="text-end">{{ _('Collect Fee / Stop') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in allocations %}
+                <tr>
+                    <td class="fw-semibold">{{ a.student.name_en if a.student else ('#' ~ a.student_id) }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ a.route.route_name if a.route else '-' }}</div>
+                        {% if a.route and a.route.driver_name %}<small class="text-muted">{{ a.route.driver_name }} ({{ a.route.driver_phone or '-' }})</small>{% endif %}
+                    </td>
+                    <td>{{ a.pickup_stop or '-' }}</td>
+                    <td class="text-end fw-bold">{{ format_currency(a.monthly_fee or 0) }}</td>
+                    <td class="text-end text-nowrap">
+                        <form method="POST" action="{{ url_for('phase8.transport_collect_fee', alloc_id=a.id) }}" class="d-inline-flex gap-1">
+                            <input type="text" name="month_name" value="{{ month_name }}" class="form-control form-control-sm" style="width: 90px;">
+                            <input type="number" name="amount" value="{{ a.monthly_fee or 0 }}" class="form-control form-control-sm" style="width: 80px;">
+                            <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-coins me-1"></i>{{ _('Collect') }}</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('phase8.transport_stop', alloc_id=a.id) }}" class="d-inline ms-1">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">{{ _('Stop') }}</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{{ _('No active transport allocations yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

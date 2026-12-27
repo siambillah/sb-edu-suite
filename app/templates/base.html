@@ -148,6 +148,15 @@
                 <a href="{{ url_for('phase7.import_dry_run_validator') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.import_dry_run_validator' else '' }}">
                     <i class="fas fa-file-excel text-success"></i> {{ _('Excel Validator') }}
                 </a>
+                <a href="{{ url_for('phase8.library_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.library_dashboard' else '' }}">
+                    <i class="fas fa-book text-primary"></i> {{ _('Library & Kitabkhana') }}
+                </a>
+                <a href="{{ url_for('phase8.academic_calendar') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.academic_calendar' else '' }}">
+                    <i class="fas fa-calendar-alt text-info"></i> {{ _('Academic Calendar') }}
+                </a>
+                <a href="{{ url_for('phase8.feedback_desk') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.feedback_desk' else '' }}">
+                    <i class="fas fa-comments text-warning"></i> {{ _('Guardian Feedback') }}
+                </a>
                 {% if module_enabled('portals_pwa') %}
                 <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}">
                     <i class="fas fa-calendar-week"></i> {{ _('Routines') }}
@@ -193,6 +202,9 @@
                 <a href="{{ url_for('phase7.hostel_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.hostel_dashboard' else '' }}">
                     <i class="fas fa-bed text-success"></i> {{ _('Hostel & Boarding') }}
                 </a>
+                <a href="{{ url_for('phase8.transport_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.transport_dashboard' else '' }}">
+                    <i class="fas fa-bus text-warning"></i> {{ _('Transport & Bus') }}
+                </a>
                 {% endif %}
 
                 {% if is_accountant_or_admin and (module_enabled('fees_accounting') or module_enabled('online_payment')) %}
@@ -222,6 +234,15 @@
                 </a>
                 <a href="{{ url_for('accounting.profit_loss') }}" class="sb-nav-link {{ 'active' if ep == 'accounting.profit_loss' else '' }}">
                     <i class="fas fa-chart-pie text-info"></i> {{ _('Profit & Loss') }}
+                </a>
+                <a href="{{ url_for('phase8.donations') }}" class="sb-nav-link {{ 'active' if ep in ['phase8.donations', 'phase8.donation_receipt'] else '' }}">
+                    <i class="fas fa-hand-holding-heart text-success"></i> {{ _('Zakat & Lillah Fund') }}
+                </a>
+                <a href="{{ url_for('phase8.fee_waivers') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.fee_waivers' else '' }}">
+                    <i class="fas fa-percent text-warning"></i> {{ _('Scholarships & Waivers') }}
+                </a>
+                <a href="{{ url_for('phase8.inventory_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.inventory_dashboard' else '' }}">
+                    <i class="fas fa-boxes text-primary"></i> {{ _('Store & Inventory') }}
                 </a>
                 {% endif %}
                 {% endif %}
@@ -483,6 +504,9 @@
                     <a href="{{ url_for('phase7.student_leaves') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.student_leaves' else '' }}"><i class="fas fa-envelope-open-text"></i> {{ _('Student Leaves') }}</a>
                     <a href="{{ url_for('phase7.academic_analytics') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.academic_analytics' else '' }}"><i class="fas fa-chart-bar"></i> {{ _('Academic Analytics') }}</a>
                     <a href="{{ url_for('phase7.import_dry_run_validator') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.import_dry_run_validator' else '' }}"><i class="fas fa-file-excel"></i> {{ _('Excel Validator') }}</a>
+                    <a href="{{ url_for('phase8.library_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.library_dashboard' else '' }}"><i class="fas fa-book"></i> {{ _('Library & Kitabkhana') }}</a>
+                    <a href="{{ url_for('phase8.academic_calendar') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.academic_calendar' else '' }}"><i class="fas fa-calendar-alt"></i> {{ _('Academic Calendar') }}</a>
+                    <a href="{{ url_for('phase8.feedback_desk') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.feedback_desk' else '' }}"><i class="fas fa-comments"></i> {{ _('Guardian Feedback') }}</a>
                     {% if module_enabled('portals_pwa') %}
                     <a href="{{ url_for('portal.routines') }}" class="sb-nav-link {{ 'active' if ep == 'portal.routines' else '' }}"><i class="fas fa-calendar-week"></i> {{ _('Routines') }}</a>
                     <a href="{{ url_for('portal.homework_list') }}" class="sb-nav-link {{ 'active' if ep == 'portal.homework_list' else '' }}"><i class="fas fa-book-open"></i> {{ _('Homework') }}</a>
@@ -503,6 +527,7 @@
                     <a href="{{ url_for('phase7.exam_hall_roster') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.exam_hall_roster' else '' }}"><i class="fas fa-clipboard-list"></i> {{ _('Exam Hall Roster') }}</a>
                     {% endif %}
                     <a href="{{ url_for('phase7.hostel_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.hostel_dashboard' else '' }}"><i class="fas fa-bed"></i> {{ _('Hostel & Boarding') }}</a>
+                    <a href="{{ url_for('phase8.transport_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.transport_dashboard' else '' }}"><i class="fas fa-bus"></i> {{ _('Transport & Bus') }}</a>
                     {% endif %}
 
                     {% if is_accountant_or_admin and (module_enabled('fees_accounting') or module_enabled('online_payment')) %}
@@ -519,6 +544,9 @@
                     <a href="{{ url_for('accounting.cashbook') }}" class="sb-nav-link {{ 'active' if ep == 'accounting.cashbook' else '' }}"><i class="fas fa-book-reader"></i> {{ _('Cashbook') }}</a>
                     <a href="{{ url_for('accounting.ledger') }}" class="sb-nav-link {{ 'active' if ep == 'accounting.ledger' else '' }}"><i class="fas fa-balance-scale"></i> {{ _('Ledger') }}</a>
                     <a href="{{ url_for('accounting.profit_loss') }}" class="sb-nav-link {{ 'active' if ep == 'accounting.profit_loss' else '' }}"><i class="fas fa-chart-pie"></i> {{ _('Profit & Loss') }}</a>
+                    <a href="{{ url_for('phase8.donations') }}" class="sb-nav-link {{ 'active' if ep in ['phase8.donations', 'phase8.donation_receipt'] else '' }}"><i class="fas fa-hand-holding-heart"></i> {{ _('Zakat & Lillah Fund') }}</a>
+                    <a href="{{ url_for('phase8.fee_waivers') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.fee_waivers' else '' }}"><i class="fas fa-percent"></i> {{ _('Scholarships & Waivers') }}</a>
+                    <a href="{{ url_for('phase8.inventory_dashboard') }}" class="sb-nav-link {{ 'active' if ep == 'phase8.inventory_dashboard' else '' }}"><i class="fas fa-boxes"></i> {{ _('Store & Inventory') }}</a>
                     {% endif %}
                     {% endif %}
 

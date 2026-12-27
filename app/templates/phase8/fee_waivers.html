@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Scholarships & Fee Waivers') }} - {{ display_school_name or 'SB EduSuite' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-percent text-success me-2"></i>{{ _('Scholarships, Orphan / Lillah & Sibling Fee Waivers') }}</h3>
+        <p class="text-muted small mb-0">{{ _('Configure standing tuition discounts per student — automatically applied to monthly fee due calculations & Parent Portal balances.') }}</p>
+    </div>
+</div>
+
+<!-- Add Waiver Rule -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3"><h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>{{ _('Assign Fee Waiver / Scholarship') }}</h6></div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('phase8.fee_waivers') }}" class="row g-2">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">{{ _('Student') }} *</label>
+                <select name="student_id" class="form-select form-select-sm" required>
+                    <option value="">-- {{ _('Select Student') }} --</option>
+                    {% for st in students %}
+                    <option value="{{ st.id }}">{{ st.name_en }} ({{ st.class_info.name if st.class_info else '' }} - {{ _('Roll') }} {{ st.roll_number }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">{{ _('Waiver Type') }}</label>
+                <select name="waiver_type" class="form-select form-select-sm">
+                    {% for wt in waiver_types %}
+                    <option value="{{ wt }}">{{ wt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Mode') }}</label>
+                <select name="discount_mode" class="form-select form-select-sm">
+                    <option value="percent">Percent (%)</option>
+                    <option value="fixed">Fixed (BDT)</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small fw-semibold">{{ _('Value') }} *</label>
+                <input type="number" step="0.5" min="1" name="discount_value" value="50" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">{{ _('Session') }}</label>
+                <input type="text" name="session_year" value="{{ active_session }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-9">
+                <input type="text" name="reason" class="form-control form-control-sm" placeholder="{{ _('Approval note / reason (optional)...') }}">
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold"><i class="fas fa-check me-1"></i>{{ _('Save Waiver Rule') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Active Rules Table -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ _('Student') }}</th>
+                    <th>{{ _('Waiver Type') }}</th>
+                    <th>{{ _('Discount') }}</th>
+                    <th>{{ _('Session') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in waivers %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ w.student.name_en if w.student else ('#' ~ w.student_id) }}</div>
+                        {% if w.reason %}<small class="text-muted">{{ w.reason }}</small>{% endif %}
+                    </td>
+                    <td>{{ w.waiver_type }}</td>
+                    <td class="fw-bold text-success">
+                        {% if w.discount_mode == 'fixed' %}
+                            -{{ format_currency(w.discount_value) }} / mo
+                        {% else %}
+                            {{ format_num(w.discount_value) }}% OFF
+                        {% endif %}
+                    </td>
+                    <td>{{ format_num(w.session_year or 'All') }}</td>
+                    <td>
+                        <span class="badge {{ 'bg-success' if w.is_active else 'bg-secondary' }}">{{ _('Active') if w.is_active else _('Paused') }}</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <form method="POST" action="{{ url_for('phase8.toggle_fee_waiver', waiver_id=w.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">{{ _('Toggle') }}</button>
+                        </form>
+                        {% if current_user.role in ('admin', 'superadmin') %}
+                        <form method="POST" action="{{ url_for('phase8.delete_fee_waiver', waiver_id=w.id) }}" class="d-inline" onsubmit="return confirm('Delete waiver?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">{{ _('No fee waiver / scholarship rules configured yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
