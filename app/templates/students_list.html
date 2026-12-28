@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="fas fa-user-graduate me-2"></i>{{ _('Students Directory') }} <span class="badge bg-secondary fs-6">{{ format_num(students|length) }}</span></h1>
+    <h1 class="h2"><i class="fas fa-user-graduate me-2"></i>{{ _('Students Directory') }} <span class="badge bg-secondary fs-6" id="visibleStudentCount">{{ format_num(students|length) }}</span></h1>
     <div class="d-flex flex-wrap gap-2">
         {% if current_user.role in ('admin', 'superadmin') %}
         <button type="button" id="bulkDeleteSelectedBtn" class="btn btn-danger fw-bold d-none" onclick="submitSelectedBulkDelete()">
@@ -45,11 +45,12 @@
         </select>
     </div>
     <div class="col-md-3">
-        <select id="sessionFilter" class="form-select" onchange="filterTable()">
-            <option value="">সকল সেশন (2025 – 2027)</option>
-            <option value="2027">Session 2027</option>
-            <option value="2026">Session 2026</option>
-            <option value="2025">Session 2025</option>
+        {% set init_sess = '' if (request.args.get('q') or request.args.get('session_year') == 'all') else (request.args.get('session_year') or active_session_year) %}
+        <select id="sessionFilter" class="form-select border-primary fw-semibold" onchange="filterTable()">
+            <option value="" {% if not init_sess %}selected{% endif %}>সকল সেশন (All Sessions)</option>
+            {% for yr in available_sessions_global %}
+                <option value="{{ yr }}" {% if init_sess|string == yr|string %}selected{% endif %}>Session {{ format_num(yr) }}</option>
+            {% endfor %}
         </select>
     </div>
 </div>
@@ -156,9 +157,9 @@
                     <div class="mb-2">
                         <label class="form-label fw-bold small">Session Year (সুপারিশকৃত — নির্দিষ্ট সেশন)</label>
                         <select name="delete_session_year" class="form-select">
-                            <option value="2026" selected>2026</option>
-                            <option value="2025">2025</option>
-                            <option value="2027">2027</option>
+                            {% for yr in available_sessions_global %}
+                                <option value="{{ yr }}" {% if active_session_year|string == yr|string %}selected{% endif %}>{{ format_num(yr) }}</option>
+                            {% endfor %}
                             <option value="">All Sessions (সব সেশন)</option>
                         </select>
                     </div>
@@ -195,15 +196,15 @@
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-bold small">Session Year</label>
-                            <input type="text" name="session_year" class="form-control form-control-sm" value="2026">
+                            <input type="text" name="session_year" class="form-control form-control-sm" value="{{ active_session_year }}">
                         </div>
                     </div>
-                    <p class="small text-muted mb-2">Supports both <strong>2025/2026 Multi-Sheet Class Workbooks</strong> (with Student Info + Subject Marks) AND simple 4-column Excel files:</p>
+                    <p class="small text-muted mb-2">Supports <strong>Multi-Sheet Class Workbooks</strong> (Student Info + Subject Marks) AND <strong>Smart Header Excel sheets</strong> (any column order, English or Bengali headers: Roll, Name EN, Name BN, Class, Father Name, Mother Name, Gender, Phone, Blood Group, Session):</p>
                     <ol class="small text-primary mb-3">
                         <li>Column A: Roll Number (e.g., 01, 02)</li>
                         <li>Column B: Student Name (English)</li>
                         <li>Column C: Class Name or ID (e.g., Play, Nursery, Class 1)</li>
-                        <li>Column D: Phone Number</li>
+                        <li>Extra Columns Auto-Detected: Name (BN), Father Name, Mother Name, Gender, Phone, Session</li>
                     </ol>
                     <input type="file" class="form-control mb-3" name="excel_file" accept=".xlsx" required>
                     <div class="d-flex flex-wrap gap-2 border-top pt-2">
@@ -253,7 +254,7 @@
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-bold small">Session (Optional)</label>
-                            <input type="text" name="session_year" class="form-control form-control-sm" placeholder="e.g. 2026">
+                            <input type="text" name="session_year" class="form-control form-control-sm" placeholder="e.g. {{ active_session_year }}">
                         </div>
                     </div>
                     <label class="form-label fw-bold small">Select Multiple Photos or 1 ZIP Archive *</label>
@@ -279,9 +280,10 @@ function filterTable() {
     const baseExport = "{{ url_for('reports.export_excel', type='students') }}";
     const params = new URLSearchParams();
     if (classValue) params.set("class_id", classValue);
-    if (sessionValue) params.set("session_year", sessionValue);
+    params.set("session_year", sessionValue || "all");
     document.getElementById("exportExcelBtn").href = baseExport + (params.toString() ? "&" + params.toString() : "");
 
+    let visibleCount = 0;
     rows.forEach(row => {
         let name = row.querySelector(".student-name").textContent.toLowerCase();
         let uid = row.querySelector(".student-uid").textContent.toLowerCase();
@@ -295,12 +297,17 @@ function filterTable() {
 
         if (matchesSearch && matchesClass && matchesSession) {
             row.style.display = "";
+            visibleCount++;
         } else {
             row.style.display = "none";
             const chk = row.querySelector(".student-select-chk");
             if (chk) chk.checked = false;
         }
     });
+    const cntBadge = document.getElementById("visibleStudentCount");
+    if (cntBadge) {
+        cntBadge.textContent = (visibleCount === rows.length) ? String(rows.length) : (visibleCount + " / " + rows.length);
+    }
     const masterChk = document.getElementById("selectAllStudents");
     if (masterChk) masterChk.checked = false;
     updateSelectedCount();
@@ -344,9 +351,7 @@ function deleteSingleStudent(btn) {
     f.submit();
 }
 document.addEventListener("DOMContentLoaded", function () {
-    if (document.getElementById("searchInput").value.trim() !== "") {
-        filterTable();
-    }
+    filterTable();
 });
 </script>
 {% endblock %}

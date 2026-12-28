@@ -14,7 +14,7 @@
         <a href="{{ url_for('accounting.vouchers') }}" class="btn btn-outline-primary fw-semibold">
             <i class="fas fa-file-invoice-dollar me-1"></i> {{ _('Vouchers') }}
         </a>
-        <a href="{{ url_for('operations.fees_dashboard', filter_class=filter_class, filter_type=filter_type, filter_month=filter_month, q=filter_q, export='excel') }}" class="btn btn-success fw-semibold">
+        <a href="{{ url_for('operations.fees_dashboard', filter_class=filter_class, filter_session=filter_session, filter_type=filter_type, filter_month=filter_month, q=filter_q, export='excel') }}" class="btn btn-success fw-semibold">
             <i class="fas fa-file-excel me-1"></i> {{ _('Export Excel') }}
         </a>
     </div>
@@ -216,7 +216,15 @@
         <div class="card border-0">
             <div class="card-header bg-white py-3">
                 <form method="GET" action="{{ url_for('operations.fees_dashboard') }}" class="row g-2 align-items-center">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
+                        <select name="filter_session" class="form-select form-select-sm border-primary fw-semibold" onchange="this.form.submit()">
+                            <option value="all" {% if not filter_session or filter_session == 'all' %}selected{% endif %}>All Sessions</option>
+                            {% for yr in sessions %}
+                                <option value="{{ yr }}" {% if filter_session|string == yr|string %}selected{% endif %}>{{ format_num(yr) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
                         <input type="text" name="q" class="form-control form-control-sm" placeholder="Receipt / ID / Name..." value="{{ filter_q }}">
                     </div>
                     <div class="col-md-3">
@@ -227,7 +235,7 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="filter_type" class="form-select form-select-sm">
                             <option value="">All Fee Types</option>
                             {% for ft in ['Monthly Tuition', 'Admission Fee', 'Exam Fee', 'Session Fee', 'Due Payment', 'ID Card Fee', 'Other'] %}

@@ -33,7 +33,7 @@
                         <div class="col-md-3">
                             <label class="form-label fw-bold">{{ _('Session Year') }} <span class="text-danger">*</span></label>
                             <input type="text" class="form-control border-primary fw-bold" name="session_year" id="sessionInput"
-                                   value="{{ student.session_year if student and student.session_year else '2026' }}"
+                                   value="{{ student.session_year if student and student.session_year else active_session_year }}"
                                    oninput="updateAutoStudentId()" required>
                         </div>
                         <div class="col-md-3">

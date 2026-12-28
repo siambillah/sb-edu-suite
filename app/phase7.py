@@ -1215,8 +1215,9 @@ def revoke_other_sessions():
 @login_required
 @staff_required
 def academic_analytics():
+    from app.services.session_service import get_active_session_year, get_exams_for_session
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
-    exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.asc()).all()
+    exams = get_exams_for_session(get_active_session_year(), fallback_all=True)
     selected_class_id = _safe_int(request.args.get('class_id')) or (classes[0].id if classes else None)
 
     term_trends = []

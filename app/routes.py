@@ -2,7 +2,7 @@ import io
 import os
 import json
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlencode, parse_qsl, urlunparse
 from flask import (
     Blueprint, render_template, request, redirect, url_for,
     flash, jsonify, session, Response, g, send_from_directory, current_app
@@ -21,6 +21,12 @@ from app.models import (
 from app.paths import get_uploads_dir, get_client_secret_path, get_token_path, get_bundle_root
 from app.services.auth_service import admin_required
 from app.services.tenant_service import get_tenant_setting, scope_model_query, get_scoped_or_404
+from app.services.session_service import (
+    get_active_session_year,
+    get_available_sessions,
+    get_school_default_session,
+    normalize_session_year,
+)
 from app.services.result_engine import calculate_single_term_result, calculate_final_yearly_result
 from app.services.gsheets import run_google_sync
 from app.services.qr_generator import generate_qr_svg, generate_qr_png
@@ -80,12 +86,19 @@ def inject_settings():
             ).count()
     except Exception:
         pending_password_reset_count = 0
+    active_session_year = get_active_session_year(setting=setting)
+    school_default_session = get_school_default_session(setting=setting)
+    available_sessions_global = get_available_sessions(setting=setting, reverse=True)
     return dict(
         system_settings=setting,
         license_info=lic,
         student_avatar_url=student_avatar_url,
         seo=seo_ctx,
         pending_password_reset_count=pending_password_reset_count,
+        active_session_year=active_session_year,
+        school_default_session=school_default_session,
+        available_sessions_global=available_sessions_global,
+        is_viewing_other_session=(active_session_year != school_default_session),
     )
 
 
@@ -144,6 +157,50 @@ def _safe_referrer_url(fallback_url: str) -> str:
         if parsed.netloc and parsed.netloc == request.host:
             return parsed.path + (f'?{parsed.query}' if parsed.query else '')
     return fallback_url
+
+
+@main.route('/switch-session', methods=['POST'])
+@login_required
+def switch_session():
+    """টপবার থেকে গ্লোবাল অ্যাক্টিভ সেশন পরিবর্তন করে — পুরো ড্যাশবোর্ড ও সব মডিউলে কাজ করে।"""
+    raw_yr = (request.form.get('custom_session_year') or request.form.get('session_year') or '').strip()
+    clean_yr = normalize_session_year(raw_yr)
+    if not clean_yr:
+        flash('⚠️ অনুগ্রহ করে ৪-ডিজিটের সঠিক সেশন বছর দিন (যেমন: 2026, 2027, 2028)।', 'warning')
+        return redirect(_safe_referrer_url(url_for('main.index')))
+
+    session['active_session_year'] = clean_yr
+    custom_list = list(session.get('custom_session_years') or [])
+    if clean_yr not in custom_list:
+        custom_list.append(clean_yr)
+        session['custom_session_years'] = custom_list[-10:]
+
+    set_as_default = (request.form.get('set_as_default') or '').strip() == '1'
+    if set_as_default and getattr(current_user, 'role', None) in ('admin', 'superadmin'):
+        setting = get_tenant_setting()
+        if setting:
+            setting.active_session = clean_yr
+            db.session.commit()
+            log_activity("DEFAULT_SESSION_UPDATED", "SystemSetting", setting.id, f"Set school default active session to {clean_yr}")
+            flash(f'✅ সেশন {clean_yr} প্রতিষ্ঠানের ডিফল্ট সেশন হিসেবে সেট করা হয়েছে!', 'success')
+    else:
+        flash(f'📅 অ্যাক্টিভ সেশন {clean_yr}-এ পরিবর্তন করা হয়েছে।', 'info')
+
+    raw_next = (request.form.get('next') or request.referrer or '').strip()
+    fallback = url_for('main.index')
+    target_url = fallback
+    if raw_next:
+        parsed = urlparse(raw_next)
+        if (not parsed.scheme and not parsed.netloc and raw_next.startswith('/') and not raw_next.startswith('//')) or (
+            parsed.netloc and parsed.netloc == request.host
+        ):
+            # Remove stale per-page session query parameters so the newly switched global session takes effect immediately
+            filtered_qs = [
+                (k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+                if k not in ('session_year', 'fee_session', 'exam_id', 'exam1_id', 'exam2_id', 'final_exam_id')
+            ]
+            target_url = urlunparse(('', '', parsed.path or '/', '', urlencode(filtered_qs), ''))
+    return redirect(target_url)
 
 
 @main.route('/set-lang/<lang>', methods=['GET', 'POST'])
@@ -984,6 +1041,7 @@ def logout():
     session.pop('_pw_fp', None)
     session.pop('_impersonator', None)
     session.pop('preview_tenant_slug', None)
+    session.pop('active_session_year', None)
     flash('You have been logged out.', 'info')
     return redirect(url_for('main.login'))
 
@@ -1580,38 +1638,34 @@ def index():
     if role in ('editor', 'content_creator', 'student', 'parent'):
         return redirect(_redirect_for_role(current_user))
     st_base_q = scope_model_query(Student.query, Student)
-    session_rows = st_base_q.with_entities(Student.session_year).distinct().all()
-    available_sessions = sorted({int(str(r[0]).strip()) for r in session_rows if r[0] and str(r[0]).strip().isdigit()})
-    for req_yr in (2025, 2026, 2027):
-        if req_yr not in available_sessions:
-            available_sessions.append(req_yr)
-    available_sessions = sorted(available_sessions)
-
     setting = get_tenant_setting()
-    default_sess = safe_int(setting.active_session) if (setting and setting.active_session) else 2025
-    selected_session = safe_int(request.args.get('session_year')) or default_sess or 2025
+    available_sessions = [int(y) for y in get_available_sessions(setting=setting, reverse=False)]
+
+    req_sess = normalize_session_year(request.args.get('session_year'))
+    active_sess = req_sess or get_active_session_year(setting=setting)
+    selected_session = safe_int(active_sess) or datetime.now().year
     selected_session_str = str(selected_session)
 
     total_students = st_base_q.filter_by(session_year=selected_session_str).count()
-    if total_students == 0:
-        total_students = st_base_q.count()
 
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     class_ids = [c.id for c in classes]
     total_classes = len(classes)
     total_subjects = Subject.query.filter(Subject.class_id.in_(class_ids)).count() if class_ids else 0
     exams_base_q = scope_model_query(Exam.query, Exam)
-    total_exams = exams_base_q.count()
+    total_exams = exams_base_q.filter_by(year=selected_session_str).count() or exams_base_q.count()
 
     token_path = get_token_path()
     is_google_connected = os.path.exists(token_path)
 
-    # আজকের হাজিরা ও চলতি মাসের ফি কালেকশন সামারি (SQL Aggregation)
+    # আজকের হাজিরা ও সংশ্লিষ্ট সেশনের ফি কালেকশন সামারি (SQL Aggregation)
     today_str = datetime.now().strftime('%Y-%m-%d')
+    now_year_str = datetime.now().strftime('%Y')
     month_prefix = datetime.now().strftime('%Y-%m-')
     att_agg = (
         scope_model_query(Attendance.query, Attendance)
-        .filter(Attendance.date == today_str)
+        .join(Student, Attendance.student_id == Student.id)
+        .filter(Attendance.date == today_str, Student.session_year == selected_session_str)
         .with_entities(
             func.count(Attendance.id),
             func.coalesce(func.sum(db.case((Attendance.status.in_(['Present', 'Late']), 1), else_=0)), 0),
@@ -1624,13 +1678,17 @@ def index():
         'present': int(att_agg[1] or 0) if att_agg else 0,
         'absent': int(att_agg[2] or 0) if att_agg else 0,
     }
-    monthly_fees_raw = (
-        scope_model_query(FeePayment.query, FeePayment)
-        .filter(FeePayment.payment_date.like(f"{month_prefix}%"))
-        .with_entities(func.coalesce(func.sum(FeePayment.paid_amount), 0.0))
-        .scalar()
-    )
+    fee_q = scope_model_query(FeePayment.query, FeePayment)
+    if selected_session_str == now_year_str:
+        fee_q = fee_q.filter(
+            FeePayment.payment_date.like(f"{month_prefix}%"),
+            (FeePayment.session_year == selected_session_str) | (FeePayment.session_year.is_(None)),
+        )
+    else:
+        fee_q = fee_q.filter(FeePayment.session_year == selected_session_str)
+    monthly_fees_raw = fee_q.with_entities(func.coalesce(func.sum(FeePayment.paid_amount), 0.0)).scalar()
     monthly_fees_total = round(float(monthly_fees_raw or 0.0), 2)
+    is_current_year_session = (selected_session_str == now_year_str)
 
     # ক্লাসভিত্তিক পাসের হার, গ্রেড ডিস্ট্রিবিউশন এবং টপ ৩ মেরিট লিস্ট হিসাব
     from app.reports import compute_annual_class_results, compute_term_class_results
@@ -1752,6 +1810,7 @@ def index():
         chart_data=chart_data,
         today_attendance=today_attendance,
         monthly_fees_total=monthly_fees_total,
+        is_current_year_session=is_current_year_session,
     )
 
 

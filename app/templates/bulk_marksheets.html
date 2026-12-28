@@ -69,9 +69,9 @@
                 <label class="form-label fw-bold text-secondary">{{ _('Session') }}</label>
                 <select name="session_year" class="form-select border-primary">
                     <option value="">{{ _('Auto') }}</option>
-                    <option value="2025" {% if selected_session|string == '2025' %}selected{% endif %}>{{ format_num(2025) }}</option>
-                    <option value="2026" {% if selected_session|string == '2026' %}selected{% endif %}>{{ format_num(2026) }}</option>
-                    <option value="2027" {% if selected_session|string == '2027' %}selected{% endif %}>{{ format_num(2027) }}</option>
+                    {% for yr in available_sessions_global %}
+                        <option value="{{ yr }}" {% if selected_session|string == yr|string %}selected{% endif %}>{{ format_num(yr) }}</option>
+                    {% endfor %}
                 </select>
             </div>
             <div class="col-md-2">

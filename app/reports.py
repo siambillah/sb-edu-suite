@@ -12,6 +12,11 @@ from app.models import (
 from app.services.auth_service import admin_required, staff_required
 from app.services.module_service import module_required
 from app.services.tenant_service import scope_model_query, get_scoped_or_404, get_tenant_setting
+from app.services.session_service import (
+    get_active_session_year,
+    get_available_sessions,
+    get_exams_for_session,
+)
 from app.services.result_engine import (
     calculate_single_term_result, calculate_gpa, grade_from_gpa, format_ordinal
 )
@@ -334,11 +339,11 @@ def compute_annual_class_results(c_id, e1_id, e2_id, e3_id, s_id=None, session_y
     return processed_results, subjects_list, full_marks_total
 
 
-def _get_scoped_academic_context():
+def _get_scoped_academic_context(session_year=None):
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     c_ids = [c.id for c in classes]
     sections = Section.query.filter(Section.class_id.in_(c_ids)).all() if c_ids else []
-    exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.asc()).all()
+    exams = get_exams_for_session(session_year, fallback_all=True)
     return classes, sections, exams
 
 
@@ -347,12 +352,14 @@ def _get_scoped_academic_context():
 @staff_required
 @module_required('results_cards')
 def tabulation_sheet():
-    classes, sections, exams = _get_scoped_academic_context()
+    req_sess = safe_int(request.args.get('session_year'))
+    active_sess = get_active_session_year()
+    session_year = req_sess or safe_int(active_sess)
+    classes, sections, exams = _get_scoped_academic_context(session_year=session_year)
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
     e_id = safe_int(request.args.get('exam_id'))
-    session_year = safe_int(request.args.get('session_year'))
     sort_by = request.args.get('sort_by', 'roll')  # 'roll' (2025 sheet style) or 'merit'
 
     processed_results = []
@@ -364,8 +371,12 @@ def tabulation_sheet():
 
     if c_id and e_id:
         get_scoped_or_404(ClassLevel, c_id)
+        eff_sess = req_sess
+        if not eff_sess:
+            ex_obj = scope_model_query(Exam.query.filter_by(id=e_id), Exam).first()
+            eff_sess = safe_int(ex_obj.year) if (ex_obj and ex_obj.year) else session_year
         processed_results, subjects_list, full_marks_total = compute_term_class_results(
-            c_id, e_id, s_id, session_year=session_year
+            c_id, e_id, s_id, session_year=eff_sess
         )
         if sort_by == 'merit':
             processed_results.sort(key=lambda x: (x['rank'] is None, x['rank'] or 9999))
@@ -388,8 +399,8 @@ def tabulation_sheet():
 @staff_required
 @module_required('results_cards')
 def individual_marksheet():
-    classes, exams_ordered, sections = None, None, None
-    classes, sections, exams = _get_scoped_academic_context()
+    active_sess = get_active_session_year()
+    classes, sections, exams = _get_scoped_academic_context(session_year=active_sess)
     student_data = None
 
     exam_id = safe_int(request.values.get('exam_id'))
@@ -398,7 +409,9 @@ def individual_marksheet():
     roll_or_uid = (request.values.get('roll_number') or '').strip()
 
     if request.method == 'POST' or (class_id and exam_id and roll_or_uid):
-        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id)
+        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id, session_year=active_sess)
+        if not student:
+            student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id)
         if student and not class_id:
             class_id = student.class_id
 
@@ -482,7 +495,8 @@ def individual_marksheet():
 @staff_required
 @module_required('results_cards')
 def annual_marksheet():
-    classes, sections, exams = _get_scoped_academic_context()
+    active_sess = get_active_session_year()
+    classes, sections, exams = _get_scoped_academic_context(session_year=active_sess)
     student_data = None
 
     class_id = safe_int(request.values.get('class_id'))
@@ -494,7 +508,9 @@ def annual_marksheet():
     final_exam_id = safe_int(request.values.get('final_exam_id')) or (exams[2].id if len(exams) > 2 else None)
 
     if request.method == 'POST' or (class_id and roll_or_uid):
-        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id)
+        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id, session_year=active_sess)
+        if not student:
+            student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id)
         if student and not class_id:
             class_id = student.class_id
 
@@ -587,11 +603,12 @@ def annual_marksheet():
 @staff_required
 @module_required('results_cards')
 def annual_tabulation_sheet():
-    classes, sections, exams = _get_scoped_academic_context()
+    req_sess = safe_int(request.args.get('session_year'))
+    session_year = req_sess or safe_int(get_active_session_year())
+    classes, sections, exams = _get_scoped_academic_context(session_year=session_year)
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
-    session_year = safe_int(request.args.get('session_year'))
     e1_id = safe_int(request.args.get('exam1_id')) or (exams[0].id if len(exams) > 0 else None)
     e2_id = safe_int(request.args.get('exam2_id')) or (exams[1].id if len(exams) > 1 else None)
     e3_id = safe_int(request.args.get('final_exam_id')) or (exams[2].id if len(exams) > 2 else None)
@@ -695,12 +712,13 @@ def compute_monthly_class_results(c_id, e_id, s_id=None, session_year=None):
 @staff_required
 @module_required('results_cards')
 def monthly_tabulation_sheet():
-    classes, sections, exams = _get_scoped_academic_context()
+    req_sess = safe_int(request.args.get('session_year'))
+    session_year = req_sess or safe_int(get_active_session_year())
+    classes, sections, exams = _get_scoped_academic_context(session_year=session_year)
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
     e_id = safe_int(request.args.get('exam_id'))
-    session_year = safe_int(request.args.get('session_year'))
     sort_by = request.args.get('sort_by', 'roll')
 
     if c_id and not e_id and exams:
@@ -739,11 +757,12 @@ def monthly_tabulation_sheet():
 @staff_required
 @module_required('results_cards')
 def bulk_marksheets():
-    classes, sections, exams = _get_scoped_academic_context()
+    req_sess = safe_int(request.args.get('session_year'))
+    session_year = req_sess or safe_int(get_active_session_year())
+    classes, sections, exams = _get_scoped_academic_context(session_year=session_year)
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
-    session_year = safe_int(request.args.get('session_year'))
     mode = request.args.get('mode', 'term')  # 'term' or 'annual'
     e_id = safe_int(request.args.get('exam_id')) or (exams[0].id if exams else None)
 
@@ -806,7 +825,13 @@ def export_excel():
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
     e_id = safe_int(request.args.get('exam_id'))
-    session_year = safe_int(request.args.get('session_year'))
+    raw_sess_arg = request.args.get('session_year')
+    if raw_sess_arg is None:
+        session_year = safe_int(get_active_session_year())
+    elif str(raw_sess_arg).strip().lower() in ('', 'all'):
+        session_year = None
+    else:
+        session_year = safe_int(raw_sess_arg)
 
     class_obj = get_scoped_or_404(ClassLevel, c_id) if c_id else None
     class_name = class_obj.name if class_obj else 'All_Classes'
@@ -824,18 +849,20 @@ def export_excel():
             query = query.filter_by(session_year=str(session_year))
         students = query.order_by(Student.class_id.asc(), db.cast(Student.roll_number, db.Integer).asc()).all()
 
-        rows = [['Student ID', 'Class Roll', 'Student Name', 'Class', 'Section', 'Session', 'Father Name', 'Mother Name', 'Guardian Phone']]
+        rows = [['Roll', 'Name (EN)', 'Class', 'Phone', 'Name (BN)', 'Father Name', 'Mother Name', 'Gender', 'Session', 'Student ID', 'Section']]
         for st in students:
             rows.append([
-                st.student_uid or '',
                 st.roll_number,
                 st.name_en,
                 st.class_info.name if st.class_info else '',
-                st.section.name if st.section else '',
-                st.session_year or 2025,
+                st.guardian_phone or st.phone or '',
+                st.name_bn or '',
                 st.father_name or '',
                 st.mother_name or '',
-                st.guardian_phone or st.phone or ''
+                st.gender or '',
+                st.session_year or 2026,
+                st.student_uid or '',
+                st.section.name if st.section else '',
             ])
         xlsx_io = generate_xlsx_bytes(f"Students_{class_name}", rows)
         filename = f"Students_{class_name}_{session_year or 'All'}.xlsx"
@@ -969,13 +996,14 @@ def export_excel():
 @staff_required
 @module_required('results_cards')
 def admit_cards():
-    classes, sections, exams = _get_scoped_academic_context()
+    req_sess = safe_int(request.args.get('session_year'))
+    session_year = req_sess or safe_int(get_active_session_year())
+    classes, sections, exams = _get_scoped_academic_context(session_year=session_year)
     setting = get_tenant_setting()
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
     e_id = safe_int(request.args.get('exam_id')) or (exams[0].id if exams else None)
-    session_year = safe_int(request.args.get('session_year'))
     card_type = request.args.get('card_type', 'admit')  # 'admit' or 'seat'
     room_no = request.args.get('room_no', '')
     default_rules = (setting.admit_rules if (setting and setting.admit_rules) else DEFAULT_ADMIT_RULES)
@@ -1021,14 +1049,16 @@ def id_cards():
     from app.services.id_card_exporter import build_id_cards_png_zip, build_id_cards_cr80_pdf
 
     classes, sections, _ = _get_scoped_academic_context()
-    session_rows = scope_model_query(Student.query, Student).with_entities(Student.session_year).distinct().all()
-    sessions = sorted({str(r[0]).strip() for r in session_rows if r[0]} | {'2027', '2026', '2025'}, reverse=True)
     setting = get_tenant_setting()
+    sessions = get_available_sessions(setting=setting, reverse=True)
     lic = get_license_status(setting=setting, db_ext=db)
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
-    session_year = (request.args.get('session_year') or '').strip()
+    if 'session_year' in request.args:
+        session_year = (request.args.get('session_year') or '').strip()
+    else:
+        session_year = get_active_session_year(setting=setting)
     student_query = (request.args.get('student_query') or '').strip()
     side_mode = request.args.get('side_mode', 'both')
     if side_mode not in ('front', 'both'):

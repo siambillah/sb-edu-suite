@@ -32,6 +32,7 @@ from app.paths import get_uploads_dir, tenant_db_exists
 from app.services.auth_service import admin_required, accountant_or_admin_required, staff_required, superadmin_required
 from app.services.governance_service import can_restore_backup
 from app.services.tenant_service import scope_model_query, get_scoped_or_404, get_tenant_setting
+from app.services.session_service import get_active_session_year, get_available_sessions
 from app.services.accounting_service import create_credit_voucher_for_fee
 from app.services.excel_handler import generate_xlsx_bytes
 from app.services.backup_service import create_backup_zip_bytes, restore_backup_zip, create_local_auto_backup
@@ -98,12 +99,7 @@ def _get_allowed_classes_for_user(user):
 
 
 def _distinct_sessions():
-    rows = scope_model_query(Student.query, Student).with_entities(Student.session_year).distinct().all()
-    vals = sorted({str(r[0]).strip() for r in rows if r[0] and str(r[0]).strip()}, reverse=True)
-    for y in ('2027', '2026', '2025'):
-        if y not in vals:
-            vals.append(y)
-    return sorted(set(vals), reverse=True)
+    return get_available_sessions(reverse=True)
 
 
 # =========================================================
@@ -217,7 +213,10 @@ def attendance_entry():
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
-    session_year = (request.args.get('session_year') or '').strip()
+    if 'session_year' in request.args:
+        session_year = (request.args.get('session_year') or '').strip()
+    else:
+        session_year = get_active_session_year()
     att_date = (request.args.get('att_date') or today_str).strip()
     active_tab = request.args.get('tab', 'entry')
     report_month = (request.args.get('report_month') or datetime.now().strftime('%Y-%m')).strip()
@@ -342,7 +341,10 @@ def certificates():
 
     if student_query:
         from app.reports import find_student_by_roll_or_uid, compute_annual_class_results, compute_term_class_results
-        student = find_student_by_roll_or_uid(c_id, student_query)
+        active_sess = get_active_session_year()
+        student = find_student_by_roll_or_uid(c_id, student_query, session_year=active_sess)
+        if not student:
+            student = find_student_by_roll_or_uid(c_id, student_query)
         if student:
             sess_yr = str(student.session_year or '2025')
             attendance_summary = get_student_attendance_summary(student.id, session_year=sess_yr)
@@ -451,7 +453,10 @@ def fees_dashboard():
         remarks = (request.form.get('remarks') or '').strip()[:200]
 
         from app.reports import find_student_by_roll_or_uid
-        student = find_student_by_roll_or_uid(class_id, student_query)
+        active_sess = get_active_session_year()
+        student = find_student_by_roll_or_uid(class_id, student_query, session_year=active_sess)
+        if not student:
+            student = find_student_by_roll_or_uid(class_id, student_query)
         if not student:
             flash("❌ শিক্ষার্থী পাওয়া যায়নি! সঠিক Student ID (যেমন: 20251001) অথবা Class ও Roll দিন।", "danger")
             return redirect(url_for('operations.fees_dashboard'))
@@ -504,12 +509,24 @@ def fees_dashboard():
     filter_type = (request.args.get('filter_type') or '').strip()
     filter_month = (request.args.get('filter_month') or '').strip()
     filter_q = (request.args.get('q') or '').strip()
+    setting = get_tenant_setting()
+    active_sess = get_active_session_year(setting=setting)
+    if 'filter_session' in request.args:
+        filter_session = (request.args.get('filter_session') or '').strip()
+    elif filter_q:
+        filter_session = ''
+    else:
+        filter_session = active_sess
 
     q = (
         scope_model_query(FeePayment.query, FeePayment)
         .join(Student)
         .options(joinedload(FeePayment.student).joinedload(Student.class_info))
     )
+    if filter_session and filter_session.lower() != 'all':
+        q = q.filter(
+            db.or_(FeePayment.session_year == filter_session, Student.session_year == filter_session)
+        )
     if filter_class:
         q = q.filter(Student.class_id == filter_class)
     if filter_type:
@@ -562,8 +579,7 @@ def fees_dashboard():
 
     payments = q.order_by(FeePayment.id.desc()).limit(250).all()
 
-    setting = get_tenant_setting()
-    fee_session = (request.args.get('fee_session') or (setting.active_session if setting and setting.active_session else str(datetime.now().year))).strip()
+    fee_session = (request.args.get('fee_session') or active_sess).strip()
     fee_structs = scope_model_query(
         ClassFeeStructure.query.filter_by(session_year=fee_session),
         ClassFeeStructure,
@@ -623,6 +639,7 @@ def fees_dashboard():
         today_collected=today_collected,
         today_str=today_str,
         filter_class=filter_class or '',
+        filter_session=filter_session,
         filter_type=filter_type,
         filter_month=filter_month,
         filter_q=filter_q,
@@ -635,7 +652,7 @@ def fees_dashboard():
 @module_required('fees_accounting')
 def save_class_fee_structure():
     setting = get_tenant_setting()
-    session_year = (request.form.get('session_year') or (setting.active_session if setting and setting.active_session else str(datetime.now().year))).strip()[:10]
+    session_year = (request.form.get('session_year') or get_active_session_year(setting=setting)).strip()[:10]
     classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     tid = getattr(g, 'current_tenant_id', None)
     bid = getattr(g, 'current_branch_id', None)

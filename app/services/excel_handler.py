@@ -49,8 +49,8 @@ def read_xlsx_sheets(file_or_path):
                         idx_ss = int(val)
                         val = ss[idx_ss] if 0 <= idx_ss < len(ss) else ''
                     elif t == 'inlineStr':
-                        t_el = c.find('.//s:t', ns)
-                        val = (t_el.text or '') if (t_el is not None and t_el.text is not None) else ''
+                        t_els = c.findall('.//s:t', ns)
+                        val = ''.join((el.text or '') for el in t_els) if t_els else ''
                     row_dict[col] = val.strip() if isinstance(val, str) else val
                 rows_data[r_idx] = row_dict
             sheets_out.append((name, rows_data))

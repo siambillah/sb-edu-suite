@@ -22,6 +22,7 @@ from app.services.license_service import get_license_status
 from app.services.media_service import save_compressed_image
 from app.services.auth_service import admin_required, staff_required
 from app.services.tenant_service import scope_model_query, get_scoped_or_404, get_tenant_setting
+from app.services.session_service import get_active_session_year, get_available_sessions
 
 students_bp = Blueprint('students', __name__)
 
@@ -77,7 +78,7 @@ def get_next_roll_for_class(class_id, session_year='2026', section_id=None):
 @admin_required
 def api_next_student_id():
     class_id = safe_int(request.args.get('class_id'))
-    session_year = request.args.get('session_year', '2026').strip() or '2026'
+    session_year = (request.args.get('session_year') or get_active_session_year()).strip() or get_active_session_year()
     roll_input = request.args.get('roll_number', '').strip()
     student_id = safe_int(request.args.get('student_id'))
 
@@ -375,7 +376,7 @@ def add_student():
             valid_sec = Section.query.filter_by(id=section_id, class_id=class_id).first() if class_id else None
             if not valid_sec:
                 section_id = None
-        session_year = (request.form.get('session_year') or '2026').strip()
+        session_year = (request.form.get('session_year') or get_active_session_year()).strip()
 
         raw_roll = (request.form.get('roll_number') or '').strip()
         if not raw_roll and class_id:
@@ -685,13 +686,141 @@ def bulk_delete_students():
     return redirect(url_for('students.students_list'))
 
 
+_HEADER_FIELD_ALIASES = {
+    'roll': {
+        'roll', 'roll no', 'roll no.', 'roll number', 'class roll', 'class roll no',
+        'sl', 'roll#', 'রোল', 'রোল নং', 'রোল নম্বর', 'ক্রমিক',
+    },
+    'name_en': {
+        'name', 'name en', 'name (en)', 'name english', 'name (english)',
+        'student name', 'student name (en)', 'student name (english)', 'english name',
+        'name_en', 'নাম (ইংরেজি)', 'ইংরেজি নাম',
+    },
+    'name_bn': {
+        'name bn', 'name (bn)', 'name bangla', 'name (bangla)', 'name bengali',
+        'name (bengali)', 'bangla name', 'bengali name', 'student name (bn)',
+        'student name (bangla)', 'name_bn', 'বাংলা নাম', 'নাম (বাংলা)', 'নাম বাংলা',
+        'শিক্ষার্থীর নাম', 'শিক্ষার্থীর নাম (বাংলা)',
+    },
+    'class': {
+        'class', 'class id', 'class name', 'class_id', 'class_name', 'grade',
+        'class id (1=play, 2=nursery, 3=one)', 'শ্রেণি', 'শ্রেণী', 'ক্লাস',
+    },
+    'section': {'section', 'sec', 'section name', 'শাখা', 'সেকশন'},
+    'student_uid': {'student id', 'student uid', 'uid', 'student_uid', 'id no', 'আইডি', 'স্টুডেন্ট আইডি'},
+    'father_name': {
+        'father', 'father name', "father's name", 'fathers name', 'father_name',
+        'পিতা', 'পিতার নাম',
+    },
+    'mother_name': {
+        'mother', 'mother name', "mother's name", 'mothers name', 'mother_name',
+        'মাতা', 'মাতার নাম',
+    },
+    'guardian_name': {'guardian', 'guardian name', "guardian's name", 'guardian_name', 'অভিভাবক', 'অভিভাবকের নাম'},
+    'gender': {'gender', 'sex', 'লিঙ্গ', 'জেন্ডার'},
+    'phone': {
+        'phone', 'phone no', 'phone number', 'mobile', 'mobile no', 'mobile number',
+        'contact', 'contact no', 'guardian phone', 'guardian mobile', 'phone_number',
+        'মোবাইল', 'ফোন', 'মোবাইল নম্বর', 'ফোন নম্বর',
+    },
+    'blood_group': {'blood', 'blood group', 'blood_group', 'রক্ত', 'রক্তের গ্রুপ'},
+    'dob': {'dob', 'date of birth', 'birth date', 'birthday', 'জন্ম তারিখ'},
+    'religion': {'religion', 'ধর্ম'},
+    'address': {'address', 'present address', 'ঠিকানা'},
+    'session_year': {'session', 'session year', 'session_year', 'academic year', 'year', 'সেশন', 'শিক্ষাবর্ষ'},
+}
+
+
+def _norm_header_cell(val):
+    s = str(val or '').strip().lower()
+    s = s.replace('য়', 'য়').replace('শ্রেণী', 'শ্রেণি').replace('_', ' ')
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def _detect_header_and_col_map(rows_dict):
+    """Detects header row (Rows 1..4) and returns (header_row_idx, {canonical_field: col_letter})."""
+    best_r = None
+    best_map = {}
+    for r_idx in (1, 2, 3, 4):
+        rdict = rows_dict.get(r_idx)
+        if not rdict:
+            continue
+        col_map = {}
+        for col_letter, raw_h in rdict.items():
+            nh = _norm_header_cell(raw_h)
+            if not nh:
+                continue
+            matched_field = None
+            for field, aliases in _HEADER_FIELD_ALIASES.items():
+                if nh in aliases:
+                    matched_field = field
+                    break
+            if not matched_field:
+                # Substring heuristics for slightly varied headers (e.g. "Class ID (1=Play...)")
+                if 'name' in nh and ('bn' in nh or 'bangla' in nh or 'bengali' in nh or 'বাংলা' in nh):
+                    matched_field = 'name_bn'
+                elif 'father' in nh or 'পিতা' in nh:
+                    matched_field = 'father_name'
+                elif 'mother' in nh or 'মাতা' in nh:
+                    matched_field = 'mother_name'
+                elif 'guardian' in nh and ('phone' in nh or 'mobile' in nh or 'মোবাইল' in nh):
+                    matched_field = 'phone'
+                elif 'guardian' in nh or 'অভিভাবক' in nh:
+                    matched_field = 'guardian_name'
+                elif 'class' in nh and 'roll' not in nh:
+                    matched_field = 'class'
+                elif 'roll' in nh or 'রোল' in nh:
+                    matched_field = 'roll'
+                elif 'gender' in nh or 'sex' in nh or 'লিঙ্গ' in nh or 'জেন্ডার' in nh:
+                    matched_field = 'gender'
+                elif 'phone' in nh or 'mobile' in nh or 'মোবাইল' in nh or 'ফোন' in nh:
+                    matched_field = 'phone'
+                elif 'blood' in nh or 'রক্ত' in nh:
+                    matched_field = 'blood_group'
+                elif 'session' in nh or 'সেশন' in nh or 'শিক্ষাবর্ষ' in nh:
+                    matched_field = 'session_year'
+                elif 'student' in nh and 'name' in nh:
+                    matched_field = 'name_en'
+                elif 'name' in nh and 'en' in nh:
+                    matched_field = 'name_en'
+            if matched_field and matched_field not in col_map:
+                col_map[matched_field] = col_letter
+        # Require at least 2 recognized student columns (with roll or name_en/name_bn)
+        has_core = ('roll' in col_map) or ('name_en' in col_map) or ('name_bn' in col_map)
+        if has_core and len(col_map) >= 2 and len(col_map) > len(best_map):
+            best_r = r_idx
+            best_map = col_map
+    return best_r, best_map
+
+
+def _clean_excel_str(val):
+    if val is None:
+        return None
+    s = str(val).strip()
+    if not s or s.lower() in ('none', 'nan', 'null') or set(s) <= {'-', '_', '—', '–'}:
+        return None
+    return s
+
+
+def _normalize_gender(val):
+    s = _clean_excel_str(val)
+    if not s:
+        return None
+    low = s.lower()
+    if low in ('m', 'male', 'boy', 'ছেলে', 'পুরুষ', 'ছাত্র', 'বালক'):
+        return 'Male'
+    if low in ('f', 'female', 'girl', 'মেয়ে', 'মেয়ে', 'মহিলা', 'ছাত্রী', 'বালিকা'):
+        return 'Female'
+    return s
+
+
 @students_bp.route('/student/import', methods=['POST'])
 @login_required
 @admin_required
 def import_students():
     file = request.files.get('excel_file')
     default_class_id = safe_int(request.form.get('class_id'))
-    default_session = (request.form.get('session_year') or '2026').strip()
+    default_session = (request.form.get('session_year') or get_active_session_year()).strip()
 
     if not file or not file.filename or not file.filename.lower().endswith('.xlsx'):
         flash('Please upload a valid Excel file (.xlsx)', 'danger')
@@ -704,12 +833,14 @@ def import_students():
             return redirect(url_for('students.students_list'))
 
         first_sheet_name, first_rows = sheets[0]
+        hdr_row_idx, col_map = _detect_header_and_col_map(first_rows)
         r3 = first_rows.get(3, {})
 
         is_2025_style = (
-            str(r3.get('A', '')).lower().startswith('roll') and
-            str(r3.get('B', '')).lower().startswith('name') and
-            len(sheets) > 1
+            len(sheets) > 1 and (
+                (str(r3.get('A', '')).lower().startswith('roll') and str(r3.get('B', '')).lower().startswith('name'))
+                or (hdr_row_idx == 3 and 'roll' in col_map and ('name_en' in col_map or 'name_bn' in col_map))
+            )
         )
 
         students_added = 0
@@ -749,6 +880,16 @@ def import_students():
             scoped_class_ids.add(new_cls.id)
             return new_cls.id
 
+        def _resolve_section(class_id_val, sec_name_raw):
+            sec_s = _clean_excel_str(sec_name_raw)
+            if not sec_s or not class_id_val:
+                return None
+            existing_sec = Section.query.filter(
+                Section.class_id == class_id_val,
+                func.lower(Section.name) == sec_s.lower(),
+            ).first()
+            return existing_sec.id if existing_sec else None
+
         def _parse_mark_cell(val):
             if val is None:
                 return (False, False, 0.0)  # (has_value, is_absent, float_val)
@@ -783,22 +924,44 @@ def import_students():
                 flash('❌ ইমপোর্ট করার আগে অন্তত একটি ক্লাস তৈরি করুন।', 'danger')
                 return redirect(url_for('students.students_list'))
 
+            wb_hdr_r = hdr_row_idx or 3
+            c_roll = col_map.get('roll', 'A')
+            c_name_en = col_map.get('name_en', 'B')
+            c_name_bn = col_map.get('name_bn', 'F')
+            c_father = col_map.get('father_name', 'D')
+            c_mother = col_map.get('mother_name', 'E')
+            c_gender = col_map.get('gender', 'G')
+            c_phone = col_map.get('phone', 'J')
+            c_blood = col_map.get('blood_group', 'L')
+            c_sess = col_map.get('session_year', 'N')
+            c_dob = col_map.get('dob')
+            c_rel = col_map.get('religion')
+            c_addr = col_map.get('address')
+            c_guard = col_map.get('guardian_name')
+            c_sec = col_map.get('section')
+
             row_to_student = {}
             for r_idx, row in sorted(first_rows.items()):
-                if r_idx < 4:
+                if r_idx <= wb_hdr_r:
                     continue
-                name_en = str(row.get('B', '')).strip()
+                name_en = _clean_excel_str(row.get(c_name_en)) or ''
+                name_bn_val = _clean_excel_str(row.get(c_name_bn))
+                if not name_en and name_bn_val:
+                    name_en = name_bn_val
                 if not name_en or name_en == '0':
                     continue
-                roll_2d = format_roll_2digit(row.get('A', '01'))
-                sess = str(row.get('N', default_session) or default_session).strip().split('.')[0]
-                name_bn_val = str(row.get('F', '') or '').strip() or None
-                gender_val = str(row.get('G', '') or '').strip() or None
-                father_val = str(row.get('D', '') or '').strip() or None
-                mother_val = str(row.get('E', '') or '').strip() or None
-                phone_raw = row.get('J')
-                phone_val = str(phone_raw).strip() if phone_raw not in [None, '', 'None'] else None
-                blood_val = str(row.get('L', '') or '').strip() or None
+                roll_2d = format_roll_2digit(row.get(c_roll, '01'))
+                sess = (_clean_excel_str(row.get(c_sess)) or str(default_session)).split('.')[0]
+                gender_val = _normalize_gender(row.get(c_gender))
+                father_val = _clean_excel_str(row.get(c_father))
+                mother_val = _clean_excel_str(row.get(c_mother))
+                phone_val = _clean_excel_str(row.get(c_phone))
+                blood_val = _clean_excel_str(row.get(c_blood))
+                dob_val = _clean_excel_str(row.get(c_dob)) if c_dob else None
+                rel_val = _clean_excel_str(row.get(c_rel)) if c_rel else None
+                addr_val = _clean_excel_str(row.get(c_addr)) if c_addr else None
+                guard_val = _clean_excel_str(row.get(c_guard)) if c_guard else None
+                sec_id = _resolve_section(class_id, row.get(c_sec)) if c_sec else None
 
                 st = scope_model_query(Student.query, Student).filter_by(
                     class_id=class_id, roll_number=roll_2d, session_year=str(sess)
@@ -816,11 +979,16 @@ def import_students():
                         name_en=name_en,
                         name_bn=name_bn_val,
                         class_id=class_id,
+                        section_id=sec_id,
                         gender=gender_val,
                         father_name=father_val,
                         mother_name=mother_val,
+                        guardian_name=guard_val,
                         phone=phone_val,
                         blood_group=blood_val,
+                        dob=dob_val,
+                        religion=rel_val,
+                        address=addr_val,
                     )
                     db.session.add(st)
                     db.session.flush()
@@ -834,12 +1002,23 @@ def import_students():
                         st.father_name = father_val
                     if mother_val:
                         st.mother_name = mother_val
+                    if guard_val:
+                        st.guardian_name = guard_val
                     if gender_val:
                         st.gender = gender_val
                     if phone_val:
                         st.phone = phone_val
                     if blood_val:
                         st.blood_group = blood_val
+                    if dob_val:
+                        st.dob = dob_val
+                    if rel_val:
+                        st.religion = rel_val
+                    if addr_val:
+                        st.address = addr_val
+                    if sec_id:
+                        st.section_id = sec_id
+                    students_updated += 1
                 row_to_student[r_idx] = st
 
             subject_name_map = {
@@ -861,7 +1040,14 @@ def import_students():
             if len(exams) < 2:
                 tid_e = getattr(g, 'current_tenant_id', None)
                 bid_e = _resolve_write_branch_id(class_id)
-                for ex_name, wt in [('1st Semester', 25), ('2nd Semester', 25), ('3rd Semester', 50)]:
+                setting_obj = get_tenant_setting()
+                inst_type = (getattr(setting_obj, 'institution_type', '') or '').strip().lower()
+                default_exam_presets = (
+                    [('১ম সাময়িক পরীক্ষা', 25), ('২য় সাময়িক পরীক্ষা', 25), ('বার্ষিক পরীক্ষা', 50)]
+                    if 'madrasa' in inst_type or 'মাদ্রাসা' in inst_type
+                    else [('1st Semester', 25), ('2nd Semester', 25), ('3rd Semester', 50)]
+                )
+                for ex_name, wt in default_exam_presets:
                     if not exams_q.filter_by(name=ex_name, year=str(default_session)).first():
                         db.session.add(Exam(
                             tenant_id=tid_e, branch_id=bid_e,
@@ -941,69 +1127,125 @@ def import_students():
                             marks_imported += 1
 
             db.session.commit()
-            flash(f'✅ 2025/2026 Full Workbook Imported! {students_added} new students & {marks_imported} mark entries updated.', 'success')
+            upd_txt = f", {students_updated} updated" if students_updated else ""
+            flash(f'✅ 2025/2026 Full Workbook Imported! {students_added} new students{upd_txt} & {marks_imported} mark entries updated.', 'success')
         else:
-            r1_vals = [str(first_rows.get(1, {}).get(chr(ord('A') + i), '') or '').strip().lower() for i in range(12)]
-            has_header = r1_vals[0] in ('roll', 'roll_number', 'roll no', 'রোল') or r1_vals[1].startswith('name')
+            # Smart Header-Aware Single-Sheet Importer (supports custom column order, Bengali headers, Export Excel, single-sheet workbook copy, AND legacy 4-column headerless files!)
+            sheet_default_cid = default_class_id if default_class_id in scoped_class_ids else None
+            if not sheet_default_cid and hdr_row_idx and hdr_row_idx > 1:
+                i2_hint = str(first_rows.get(2, {}).get('I', '') or '').strip()
+                if i2_hint:
+                    sheet_default_cid = _resolve_or_create_class(i2_hint)
+
+            use_header_map = bool(hdr_row_idx and col_map)
             for r_idx, row_dict in sorted(first_rows.items()):
-                if r_idx == 1 and has_header:
+                if use_header_map:
+                    if r_idx <= hdr_row_idx:
+                        continue
+                    raw_roll = row_dict.get(col_map['roll']) if 'roll' in col_map else None
+                    name_en = _clean_excel_str(row_dict.get(col_map['name_en'])) if 'name_en' in col_map else None
+                    name_bn_val = _clean_excel_str(row_dict.get(col_map['name_bn'])) if 'name_bn' in col_map else None
+                    if not name_en and name_bn_val:
+                        name_en = name_bn_val
+                    if not name_en:
+                        continue
+                    raw_cls = row_dict.get(col_map['class']) if 'class' in col_map else None
+                    phone = _clean_excel_str(row_dict.get(col_map['phone'])) if 'phone' in col_map else None
+                    father_val = _clean_excel_str(row_dict.get(col_map['father_name'])) if 'father_name' in col_map else None
+                    mother_val = _clean_excel_str(row_dict.get(col_map['mother_name'])) if 'mother_name' in col_map else None
+                    guard_val = _clean_excel_str(row_dict.get(col_map['guardian_name'])) if 'guardian_name' in col_map else None
+                    gender_val = _normalize_gender(row_dict.get(col_map['gender'])) if 'gender' in col_map else None
+                    blood_val = _clean_excel_str(row_dict.get(col_map['blood_group'])) if 'blood_group' in col_map else None
+                    dob_val = _clean_excel_str(row_dict.get(col_map['dob'])) if 'dob' in col_map else None
+                    rel_val = _clean_excel_str(row_dict.get(col_map['religion'])) if 'religion' in col_map else None
+                    addr_val = _clean_excel_str(row_dict.get(col_map['address'])) if 'address' in col_map else None
+                    sec_raw = row_dict.get(col_map['section']) if 'section' in col_map else None
+                    raw_sess = _clean_excel_str(row_dict.get(col_map['session_year'])) if 'session_year' in col_map else None
+                    sess_val = (raw_sess.split('.')[0] if raw_sess else '') or str(default_session)
+                else:
+                    row = col_dict_to_list(row_dict, 12)
+                    if not row[0] or not row[1]:
+                        continue
+                    raw_roll = row[0]
+                    name_en = _clean_excel_str(row[1])
+                    if not name_en:
+                        continue
+                    raw_cls = row[2]
+                    phone = _clean_excel_str(row[3])
+                    name_bn_val = _clean_excel_str(row[4])
+                    father_val = _clean_excel_str(row[5])
+                    mother_val = _clean_excel_str(row[6])
+                    gender_val = _normalize_gender(row[7])
+                    sess_val = (_clean_excel_str(row[8]) or str(default_session)).split('.')[0]
+                    guard_val = blood_val = dob_val = rel_val = addr_val = sec_raw = None
+
+                c_id = _resolve_or_create_class(raw_cls) if raw_cls not in (None, '') else None
+                if not c_id:
+                    c_id = sheet_default_cid or fallback_class_id
+                if not c_id:
                     continue
-                row = col_dict_to_list(row_dict, 12)
-                if row[0] and row[1]:
-                    roll_2d = format_roll_2digit(row[0])
-                    name_en = str(row[1]).strip()
-                    c_id = _resolve_or_create_class(row[2]) if row[2] else None
-                    if not c_id:
-                        c_id = default_class_id if default_class_id in scoped_class_ids else fallback_class_id
-                    if not c_id:
-                        continue
-                    phone = str(row[3]).strip() if row[3] not in (None, '', 'None') else None
-                    name_bn_val = str(row[4]).strip() if row[4] not in (None, '', 'None') else None
-                    father_val = str(row[5]).strip() if row[5] not in (None, '', 'None') else None
-                    mother_val = str(row[6]).strip() if row[6] not in (None, '', 'None') else None
-                    gender_val = str(row[7]).strip() if row[7] not in (None, '', 'None') else None
-                    sess_val = (str(row[8]).strip().split('.')[0] if row[8] not in (None, '', 'None') else '') or str(default_session)
 
-                    existing_st = scope_model_query(Student.query, Student).filter_by(
-                        class_id=c_id, roll_number=roll_2d, session_year=sess_val
-                    ).first()
-                    cls_label = next((c.name for c in scoped_classes if c.id == c_id), str(c_id))
-                    class_counts[cls_label] = class_counts.get(cls_label, 0) + 1
-                    if existing_st:
-                        existing_st.name_en = name_en
-                        if name_bn_val:
-                            existing_st.name_bn = name_bn_val
-                        if father_val:
-                            existing_st.father_name = father_val
-                        if mother_val:
-                            existing_st.mother_name = mother_val
-                        if gender_val:
-                            existing_st.gender = gender_val
-                        if phone:
-                            existing_st.phone = phone
-                        students_updated += 1
-                        continue
+                roll_2d = format_roll_2digit(raw_roll) if _clean_excel_str(raw_roll) else get_next_roll_for_class(c_id, sess_val)
+                sec_id = _resolve_section(c_id, sec_raw) if sec_raw else None
 
-                    tid = getattr(g, 'current_tenant_id', None)
-                    bid = _resolve_write_branch_id(c_id)
-                    uid = generate_student_uid(sess_val, c_id, roll_2d, tenant_id=tid)
-                    new_student = Student(
-                        tenant_id=tid,
-                        branch_id=bid,
-                        student_uid=uid,
-                        session_year=sess_val,
-                        roll_number=roll_2d,
-                        name_en=name_en,
-                        name_bn=name_bn_val,
-                        father_name=father_val,
-                        mother_name=mother_val,
-                        gender=gender_val,
-                        class_id=c_id,
-                        phone=phone,
-                    )
-                    db.session.add(new_student)
-                    db.session.flush()
-                    students_added += 1
+                existing_st = scope_model_query(Student.query, Student).filter_by(
+                    class_id=c_id, roll_number=roll_2d, session_year=sess_val
+                ).first()
+                cls_label = next((c.name for c in scoped_classes if c.id == c_id), str(c_id))
+                class_counts[cls_label] = class_counts.get(cls_label, 0) + 1
+                if existing_st:
+                    existing_st.name_en = name_en
+                    if name_bn_val:
+                        existing_st.name_bn = name_bn_val
+                    if father_val:
+                        existing_st.father_name = father_val
+                    if mother_val:
+                        existing_st.mother_name = mother_val
+                    if guard_val:
+                        existing_st.guardian_name = guard_val
+                    if gender_val:
+                        existing_st.gender = gender_val
+                    if phone:
+                        existing_st.phone = phone
+                    if blood_val:
+                        existing_st.blood_group = blood_val
+                    if dob_val:
+                        existing_st.dob = dob_val
+                    if rel_val:
+                        existing_st.religion = rel_val
+                    if addr_val:
+                        existing_st.address = addr_val
+                    if sec_id:
+                        existing_st.section_id = sec_id
+                    students_updated += 1
+                    continue
+
+                tid = getattr(g, 'current_tenant_id', None)
+                bid = _resolve_write_branch_id(c_id)
+                uid = generate_student_uid(sess_val, c_id, roll_2d, tenant_id=tid)
+                new_student = Student(
+                    tenant_id=tid,
+                    branch_id=bid,
+                    student_uid=uid,
+                    session_year=sess_val,
+                    roll_number=roll_2d,
+                    name_en=name_en,
+                    name_bn=name_bn_val,
+                    father_name=father_val,
+                    mother_name=mother_val,
+                    guardian_name=guard_val,
+                    gender=gender_val,
+                    blood_group=blood_val,
+                    dob=dob_val,
+                    religion=rel_val,
+                    address=addr_val,
+                    class_id=c_id,
+                    section_id=sec_id,
+                    phone=phone,
+                )
+                db.session.add(new_student)
+                db.session.flush()
+                students_added += 1
             db.session.commit()
             breakdown = ', '.join(f"{k}: {v}" for k, v in class_counts.items())
             upd_txt = f", {students_updated} updated" if students_updated else ""

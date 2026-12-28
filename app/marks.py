@@ -6,6 +6,7 @@ from app.services.excel_handler import read_xlsx_sheets, col_dict_to_list
 from app.services.auth_service import staff_required
 from app.services.module_service import module_required
 from app.services.tenant_service import scope_model_query, get_scoped_or_404
+from app.services.session_service import get_active_session_year, get_exams_for_session
 
 marks_bp = Blueprint('marks', __name__)
 
@@ -160,13 +161,14 @@ def marks_entry():
             return redirect(url_for('marks.marks_entry'))
 
     sections = Section.query.filter(Section.class_id.in_(scoped_class_ids)).all() if scoped_class_ids else []
-    exams = scope_model_query(Exam.query, Exam).order_by(Exam.id.asc()).all()
-
+    active_sess = get_active_session_year()
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
     sub_id = safe_int(request.args.get('subject_id'))
     e_id = safe_int(request.args.get('exam_id'))
-    session_year = safe_int(request.args.get('session_year'))
+    req_session_year = safe_int(request.args.get('session_year'))
+    effective_session = str(req_session_year) if req_session_year else active_sess
+    exams = get_exams_for_session(effective_session, fallback_all=True)
     entry_type = request.args.get('entry_type', 'both')
 
     allowed_class_id_set = set(scoped_class_ids)
@@ -182,11 +184,13 @@ def marks_entry():
         if s_id:
             query = query.filter_by(section_id=s_id)
 
-        target_year = str(session_year) if session_year else None
+        target_year = str(req_session_year) if req_session_year else None
         if not target_year and e_id:
             exam_obj = scope_model_query(Exam.query.filter_by(id=e_id), Exam).first()
             if exam_obj and exam_obj.year and query.filter_by(session_year=str(exam_obj.year)).count() > 0:
                 target_year = str(exam_obj.year)
+        if not target_year:
+            target_year = active_sess
 
         if target_year:
             query = query.filter_by(session_year=str(target_year))
@@ -214,7 +218,7 @@ def marks_entry():
         selected_section=s_id if s_id else '',
         selected_subject=sub_id if sub_id else '',
         selected_exam=e_id if e_id else '',
-        selected_session=session_year if session_year else '',
+        selected_session=effective_session,
         entry_type=entry_type,
         is_restricted_teacher=is_restricted_teacher
     )

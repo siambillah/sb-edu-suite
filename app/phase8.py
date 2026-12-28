@@ -476,15 +476,19 @@ def fee_waivers():
         flash(f'✅ {st.name_en}-এর জন্য বেতন মওকুফ/বৃত্তি রুল সক্রিয় হয়েছে!', 'success')
         return redirect(url_for('phase8.fee_waivers'))
 
+    from app.services.session_service import get_active_session_year
+    active_session = get_active_session_year()
     waivers = scope_model_query(StudentFeeWaiver.query, StudentFeeWaiver).order_by(StudentFeeWaiver.id.desc()).all()
+    base_st_q = scope_model_query(Student.query, Student).filter(
+        (Student.status == 'Active') | (Student.status.is_(None))
+    )
     students = (
-        scope_model_query(Student.query, Student)
-        .filter((Student.status == 'Active') | (Student.status.is_(None)))
+        base_st_q.filter(Student.session_year == str(active_session))
         .order_by(Student.class_id.asc(), Student.roll_number.asc())
         .all()
     )
-    setting = get_tenant_setting()
-    active_session = (setting.active_session if setting and setting.active_session else str(datetime.now().year))
+    if not students:
+        students = base_st_q.order_by(Student.class_id.asc(), Student.roll_number.asc()).all()
     return render_template(
         'phase8/fee_waivers.html',
         waivers=waivers,

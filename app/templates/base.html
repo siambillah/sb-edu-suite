@@ -62,8 +62,8 @@
                     {{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else 'SB EduSuite') }}
                 </div>
                 <div class="d-flex justify-content-center flex-wrap gap-1 mt-2">
-                    <span class="sb-badge-soft" style="font-size: 0.68rem;">
-                        {{ _('Session') }} {{ format_num(system_settings.active_session if system_settings and system_settings.active_session else '2026') }}
+                    <span class="{{ 'badge bg-warning text-dark rounded-pill' if is_viewing_other_session else 'sb-badge-soft' }}" style="font-size: 0.68rem;">
+                        <i class="fas fa-calendar-alt me-1"></i>{{ _('Session') }} {{ format_num(active_session_year) }}
                     </span>
                     {% if current_branch %}
                     <span class="sb-badge-neutral" style="font-size: 0.66rem;">
@@ -404,8 +404,8 @@
                             <span class="badge bg-primary bg-opacity-10 text-primary text-uppercase" style="font-size: 0.64rem;">{{ current_user.role }}</span>
                         </div>
                         <div class="d-flex flex-wrap gap-1 mb-2">
-                            <span class="sb-badge-soft" style="font-size: 0.68rem;">
-                                <i class="fas fa-calendar-alt me-1"></i>{{ _('Session') }} {{ format_num(system_settings.active_session if system_settings and system_settings.active_session else '2026') }}
+                            <span class="{{ 'badge bg-warning text-dark rounded-pill' if is_viewing_other_session else 'sb-badge-soft' }}" style="font-size: 0.68rem;">
+                                <i class="fas fa-calendar-alt me-1"></i>{{ _('Session') }} {{ format_num(active_session_year) }}
                             </span>
                             {% if current_branch %}
                             <span class="sb-badge-neutral" style="font-size: 0.66rem;">
@@ -416,6 +416,22 @@
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size: 0.64rem;">DEMO</span>
                             {% endif %}
                         </div>
+
+                        <form action="{{ url_for('main.switch_session') }}" method="POST" class="mb-2">
+                            <input type="hidden" name="next" value="{{ request.full_path }}">
+                            <input type="hidden" name="custom_session_year" value="">
+                            <label class="form-label mb-1 text-muted fw-semibold" style="font-size: 0.7rem;">
+                                <i class="fas fa-calendar-alt me-1 text-primary"></i>{{ 'অ্যাক্টিভ সেশন পরিবর্তন' if current_lang == 'bn' else 'Active Session' }}
+                            </label>
+                            <select name="session_year" class="form-select form-select-sm {{ 'border-warning bg-warning-subtle text-dark' if is_viewing_other_session else 'border-primary' }} fw-semibold" onchange="sbHandleSessionChange(this)" aria-label="Switch Session">
+                                {% for yr in available_sessions_global %}
+                                <option value="{{ yr }}" {% if active_session_year == yr %}selected{% endif %}>
+                                    {{ _('Session') }} {{ format_num(yr) }}{% if yr == school_default_session %} ★{% endif %}
+                                </option>
+                                {% endfor %}
+                                <option value="__custom__">+ {{ 'নতুন সেশন যোগ করুন...' if current_lang == 'bn' else 'Add Session Year...' }}</option>
+                            </select>
+                        </form>
 
                         {% if is_admin and available_branches and module_enabled('multi_branch') %}
                         <form action="{{ url_for('superadmin.switch_branch') }}" method="POST" class="mb-2">
@@ -664,10 +680,28 @@
                     </a>
                     {% endif %}
 
-                    <span class="sb-pill bg-primary bg-opacity-10 text-primary">
-                        <i class="fas fa-calendar-alt"></i>
-                        {{ _('Session') }} {{ format_num(system_settings.active_session if system_settings and system_settings.active_session else '2026') }}
-                    </span>
+                    <form action="{{ url_for('main.switch_session') }}" method="POST" class="d-inline-flex align-items-center gap-1" title="{{ ('স্কুলের ডিফল্ট সেশন: ' ~ school_default_session) if is_viewing_other_session else _('Switch Active Academic Session') }}">
+                        <input type="hidden" name="next" value="{{ request.full_path }}">
+                        <input type="hidden" name="custom_session_year" value="">
+                        <div class="input-group input-group-sm flex-nowrap" style="width: auto;">
+                            <span class="input-group-text rounded-start-pill {{ 'bg-warning text-dark border-warning' if is_viewing_other_session else 'bg-primary bg-opacity-10 text-primary border-primary-subtle' }} px-2 py-0" style="font-size: 0.78rem;">
+                                <i class="fas fa-calendar-alt"></i>
+                            </span>
+                            <select name="session_year" class="form-select form-select-sm rounded-end-pill fw-bold {{ 'border-warning bg-warning-subtle text-dark' if is_viewing_other_session else 'border-primary-subtle text-primary' }}" onchange="sbHandleSessionChange(this)" aria-label="Switch Active Session" style="font-size: 0.78rem; padding-right: 1.75rem;">
+                                {% for yr in available_sessions_global %}
+                                <option value="{{ yr }}" {% if active_session_year == yr %}selected{% endif %}>
+                                    {{ _('Session') }} {{ format_num(yr) }}{% if yr == school_default_session %} ★{% endif %}
+                                </option>
+                                {% endfor %}
+                                <option value="__custom__">+ {{ 'নতুন সেশন...' if current_lang == 'bn' else 'Add Year...' }}</option>
+                            </select>
+                        </div>
+                        {% if is_admin and is_viewing_other_session %}
+                        <button type="submit" name="set_as_default" value="1" class="btn btn-sm btn-outline-warning text-dark rounded-pill py-0 px-2 fw-semibold" style="font-size: 0.7rem;" title="{{ 'এই সেশনটিকে প্রতিষ্ঠানের ডিফল্ট সেশন করুন' if current_lang == 'bn' else 'Set as School Default Session' }}">
+                            <i class="fas fa-star me-1"></i>{{ 'ডিফল্ট' if current_lang == 'bn' else 'Default' }}
+                        </button>
+                        {% endif %}
+                    </form>
 
                     {% if is_admin %}
                     <form action="{{ url_for('main.toggle_results_publish') }}" method="POST" class="d-inline">
@@ -1089,6 +1123,21 @@
         }
 
         html2pdf().set(opt).from(clone).save().then(cleanup, cleanup);
+    }
+
+    // Global Topbar Session Switcher Helper (supports adding future years like 2028)
+    function sbHandleSessionChange(selectEl) {
+        if (!selectEl || !selectEl.form) return;
+        if (selectEl.value === '__custom__') {
+            var yr = prompt("নতুন সেশন বছর লিখুন (যেমন: 2028) / Enter 4-digit session year (e.g. 2028):", String(new Date().getFullYear() + 1));
+            if (!yr || !/^20\d{2}$/.test(yr.trim())) {
+                selectEl.value = "{{ active_session_year }}";
+                return;
+            }
+            var hiddenInput = selectEl.form.querySelector('input[name="custom_session_year"]');
+            if (hiddenInput) hiddenInput.value = yr.trim();
+        }
+        selectEl.form.submit();
     }
 
     // Dynamic Print Orientation Helper (Portrait / Landscape)
