@@ -31,6 +31,7 @@ from app.models import (
     Mark,
     NotificationLog,
     OnlineAdmission,
+    ParentDeviceToken,
     PasswordResetRequest,
     PasswordResetToken,
     PaymentTransaction,
@@ -46,6 +47,7 @@ from app.models import (
     SystemSetting,
     TeacherSubject,
     User,
+    VoiceAlertLog,
     Voucher,
     WebsiteGallery,
     WebsiteNotice,
@@ -150,6 +152,8 @@ def factory_reset_database(
     CommitteeGroup.query.delete(synchronize_session=False)
     QuestionPaper.query.delete(synchronize_session=False)
     NotificationLog.query.delete(synchronize_session=False)
+    VoiceAlertLog.query.delete(synchronize_session=False)
+    ParentDeviceToken.query.delete(synchronize_session=False)
     Homework.query.delete(synchronize_session=False)
     ExamRoutine.query.delete(synchronize_session=False)
     ClassRoutine.query.delete(synchronize_session=False)

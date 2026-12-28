@@ -129,6 +129,11 @@
                 <a href="{{ url_for('phase7.guardian_alerts') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.guardian_alerts' else '' }}">
                     <i class="fas fa-bell text-warning"></i> {{ _('Guardian Alerts') }}
                 </a>
+                {% if module_enabled('voice_push_alerts') %}
+                <a href="{{ url_for('voice_alerts.admin_voice_alerts') }}" class="sb-nav-link {{ 'active' if ep == 'voice_alerts.admin_voice_alerts' else '' }}">
+                    <i class="fas fa-phone-volume text-success"></i> {{ _('Voice & Push Alerts') }}
+                </a>
+                {% endif %}
                 <a href="{{ url_for('phase7.student_leaves') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.student_leaves' else '' }}">
                     <i class="fas fa-envelope-open-text text-info"></i> {{ _('Student Leaves') }}
                 </a>
@@ -507,6 +512,9 @@
                     <a href="{{ url_for('phase7.question_bank') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.question_bank' else '' }}"><i class="fas fa-database"></i> {{ _('Question Bank') }}</a>
                     <a href="{{ url_for('phase7.hifz_tracker') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.hifz_tracker' else '' }}"><i class="fas fa-book-quran"></i> {{ _('Hifz / Nazera Tracker') }}</a>
                     <a href="{{ url_for('phase7.guardian_alerts') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.guardian_alerts' else '' }}"><i class="fas fa-bell"></i> {{ _('Guardian Alerts') }}</a>
+                    {% if module_enabled('voice_push_alerts') %}
+                    <a href="{{ url_for('voice_alerts.admin_voice_alerts') }}" class="sb-nav-link {{ 'active' if ep == 'voice_alerts.admin_voice_alerts' else '' }}"><i class="fas fa-phone-volume text-success"></i> {{ _('Voice & Push Alerts') }}</a>
+                    {% endif %}
                     <a href="{{ url_for('phase7.student_leaves') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.student_leaves' else '' }}"><i class="fas fa-envelope-open-text"></i> {{ _('Student Leaves') }}</a>
                     <a href="{{ url_for('phase7.academic_analytics') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.academic_analytics' else '' }}"><i class="fas fa-chart-bar"></i> {{ _('Academic Analytics') }}</a>
                     <a href="{{ url_for('phase7.import_dry_run_validator') }}" class="sb-nav-link {{ 'active' if ep == 'phase7.import_dry_run_validator' else '' }}"><i class="fas fa-file-excel"></i> {{ _('Excel Validator') }}</a>

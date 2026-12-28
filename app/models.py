@@ -175,6 +175,12 @@ class PlatformSetting(db.Model):
     # Phase 6: Storage Quota & Offsite Backup Alert Thresholds
     storage_warn_pct = db.Column(db.Integer, default=80)
     backup_alert_days = db.Column(db.Integer, default=7)
+    # Zero-Cost Voice Call & Push Notification (Global VAPID + FCM + Companion APK)
+    vapid_public_key = db.Column(db.Text, nullable=True)
+    vapid_private_key_pem = db.Column(db.Text, nullable=True)
+    vapid_subject = db.Column(db.String(160), default='mailto:admin@sbedusuite.local')
+    fcm_project_id = db.Column(db.String(120), nullable=True)
+    android_apk_url = db.Column(db.String(300), nullable=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
@@ -430,6 +436,11 @@ class SystemSetting(db.Model):
     admission_banner_title_bn = db.Column(db.String(160), nullable=True)
     admission_banner_publish_at = db.Column(db.String(20), nullable=True)
     admission_banner_expires_at = db.Column(db.String(20), nullable=True)
+    # Zero-Cost Voice Call & Push Alerts
+    enable_voice_push = db.Column(db.Boolean, default=True)
+    auto_push_on_attendance_present = db.Column(db.Boolean, default=False)
+    auto_push_on_attendance_absent = db.Column(db.Boolean, default=True)
+    voice_push_sender_name_bn = db.Column(db.String(150), nullable=True)
 
 
 # ৯. User Table (অ্যাডমিন বা ইউজার লগইন এর জন্য)
@@ -1063,6 +1074,51 @@ class NotificationLog(db.Model):
     status = db.Column(db.String(20), default='logged')
     provider_response = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ParentDeviceToken(db.Model):
+    """অভিভাবকের ব্রাউজার (Web Push VAPID) অথবা Android Parent App (FCM) ডিভাইস টোকেন।"""
+    __tablename__ = 'parent_device_token'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=True, index=True)
+    guardian_phone = db.Column(db.String(30), nullable=True, index=True)
+    platform = db.Column(db.String(20), nullable=False, default='web_push')  # 'web_push' | 'android_fcm'
+    token_or_endpoint = db.Column(db.Text, nullable=False)
+    p256dh = db.Column(db.String(200), nullable=True)
+    auth_key = db.Column(db.String(100), nullable=True)
+    device_label = db.Column(db.String(120), nullable=True)
+    api_token_hash = db.Column(db.String(128), nullable=True, index=True)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    fail_count = db.Column(db.Integer, default=0, nullable=False)
+    last_seen_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
+
+
+class VoiceAlertLog(db.Model):
+    """জিরো-কস্ট ভয়েস কল ও পুশ অ্যালার্ট ডেলিভারি ও কল-রিসিভ লগ।"""
+    __tablename__ = 'voice_alert_log'
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('school_tenant.id'), nullable=True, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=True, index=True)
+    guardian_phone = db.Column(db.String(30), nullable=True)
+    event_type = db.Column(db.String(30), nullable=False, default='custom')
+    event_dedup_key = db.Column(db.String(120), nullable=True, index=True)
+    title_bn = db.Column(db.String(200), nullable=False)
+    voice_text_bn = db.Column(db.Text, nullable=False)
+    audio_clip_path = db.Column(db.String(255), nullable=True)
+    channel_summary = db.Column(db.String(80), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='queued')  # queued|sent|answered|missed|failed|no_device
+    provider_response = db.Column(db.Text, nullable=True)
+    answered_at = db.Column(db.DateTime, nullable=True)
+    sent_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student = db.relationship('Student', foreign_keys=[student_id])
 
 
 def get_student_attendance_summary(student_id, session_year=None):

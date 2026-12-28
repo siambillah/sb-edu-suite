@@ -22,6 +22,8 @@ CSRF_EXEMPT_ENDPOINTS = frozenset({
     'payments.sslc_fail',
     'payments.sslc_cancel',
     'payments.sslc_ipn',
+    'voice_alerts.register_android',
+    'voice_alerts.ack_alert',
 })
 
 # Per-endpoint rate limits: (max_requests, window_seconds)
@@ -33,6 +35,9 @@ RATE_LIMIT_RULES = {
     'website.admission': (10, 600),
     'main.public_home': (40, 60),
     'website.results': (40, 60),
+    'voice_alerts.register_android': (15, 300),
+    'voice_alerts.ack_alert': (60, 60),
+    'voice_alerts.subscribe_web_push': (20, 300),
 }
 
 _SAFE_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS', 'TRACE'})

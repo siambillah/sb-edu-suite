@@ -1929,6 +1929,12 @@ def settings():
         if 'payment_instructions' in request.form:
             setting.payment_instructions = (request.form.get('payment_instructions') or '').strip() or None
 
+        if 'voice_push_section_present' in request.form:
+            setting.enable_voice_push = bool(request.form.get('enable_voice_push'))
+            setting.auto_push_on_attendance_absent = bool(request.form.get('auto_push_on_attendance_absent'))
+            setting.auto_push_on_attendance_present = bool(request.form.get('auto_push_on_attendance_present'))
+            setting.voice_push_sender_name_bn = (request.form.get('voice_push_sender_name_bn') or '').strip()[:150] or None
+
         from app.services.governance_service import can_manage_integrations
         allow_integrations = can_manage_integrations(current_user, setting)
 

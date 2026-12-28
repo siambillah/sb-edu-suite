@@ -1,0 +1,508 @@
+{% extends "base.html" %}
+{% set is_bn = (current_lang == 'bn') %}
+{% block title %}{{ 'জিরো-কস্ট ভয়েস কল ও পুশ অ্যালার্ট' if is_bn else 'Zero-Cost Voice & Push Alerts' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">
+            <i class="fas fa-phone-volume text-success me-2"></i>{{ 'জিরো-কস্ট ভয়েস কল ও পুশ অ্যালার্ট (৳০)' if is_bn else 'Zero-Cost Voice Call & Push Alerts (৳0)' }}
+        </h3>
+        <p class="text-muted small mb-0">
+            {{ 'কোনো SMS বা সিম কল চার্জ ছাড়াই হাজিরা, বকেয়া, ছুটি, নোটিশ ও দাওয়াতের ইনস্ট্যান্ট পুশ ও বাংলা ভয়েস কল পাঠান।' if is_bn else 'Send instant push & Bangla voice call alerts for attendance, fee dues, holidays, notices, and invitations at ৳0 cost.' }}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="badge bg-success-subtle text-success border border-success-subtle py-2 px-3">
+            <i class="fas fa-check-circle me-1"></i>Web Push (VAPID) Ready
+        </span>
+        {% if fcm_ready %}
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-2 px-3">
+            <i class="fab fa-android me-1"></i>FCM Android Ready ({{ fcm_project_id }})
+        </span>
+        {% else %}
+        <span class="badge bg-light text-muted border py-2 px-3" title="Set FCM_SERVICE_ACCOUNT_PATH or instance/firebase_service_account.json for Android App FCM">
+            <i class="fab fa-android me-1"></i>FCM Android: Plug-in Ready
+        </span>
+        {% endif %}
+        <button type="button" id="btnAdminTestSub" class="btn btn-sm btn-outline-success fw-semibold" onclick="enableAdminBrowserTest()">
+            <i class="fas fa-bell me-1"></i>{{ 'আমার ব্রাউজারে টেস্ট চালু করুন' if is_bn else 'Enable Browser Test' }}
+        </button>
+        <a href="{{ url_for('phase7.guardian_alerts') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-sms me-1"></i>{{ _('Guardian Alerts') }}
+        </a>
+    </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ 'সক্রিয় ডিভাইস (মোট)' if is_bn else 'Active Devices' }}</div>
+                <div class="fs-3 fw-bold text-primary">{{ format_num(android_count + web_count) }}</div>
+                <div class="small text-muted">
+                    <i class="fab fa-android text-success"></i> {{ format_num(android_count) }} App &middot;
+                    <i class="fas fa-globe text-info"></i> {{ format_num(web_count) }} PWA
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ 'আজ পাঠানো হয়েছে' if is_bn else 'Sent Today' }}</div>
+                <div class="fs-3 fw-bold text-success">{{ format_num(sent_today) }}</div>
+                <div class="small text-muted">{{ 'খরচ: ৳০' if is_bn else 'Cost: ৳0' }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ 'রিসিভ / শোনা হয়েছে' if is_bn else 'Answered / Played' }}</div>
+                <div class="fs-3 fw-bold text-info">{{ format_num(answered_total) }}</div>
+                <div class="small text-muted">{{ 'অভিভাবক রিসিভ করেছেন' if is_bn else 'Confirmed by guardians' }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">{{ 'ব্যর্থ (Failed)' if is_bn else 'Failed' }}</div>
+                <div class="fs-3 fw-bold text-danger">{{ format_num(failed_total) }}</div>
+                <div class="small text-muted">{{ '১ ক্লিকে Retry করা যাবে' if is_bn else '1-click retry supported' }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Voice & Push Alert Composer -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-success text-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-bullhorn me-2"></i>{{ 'নতুন ভয়েস কল ও পুশ অ্যালার্ট পাঠান' if is_bn else 'Compose & Send Voice / Push Alert' }}</span>
+                <span class="badge bg-white text-success">Session {{ format_num(active_sess) }}</span>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('voice_alerts.send_voice_alerts') }}" enctype="multipart/form-data" id="voiceBlastForm">
+                    <input type="hidden" name="test_device_id" id="testDeviceIdInput" value="">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">{{ 'ইভেন্টের ধরন' if is_bn else 'Alert Event Type' }}</label>
+                            <select name="event_type" id="eventTypeSelect" class="form-select border-success fw-semibold" onchange="applyPresetScript()">
+                                <option value="notice">{{ 'জরুরি নোটিশ কল (Notice)' if is_bn else 'Urgent Notice Call' }}</option>
+                                <option value="invitation">{{ 'অভিভাবক সমাবেশের দাওয়াত কল (Invitation)' if is_bn else 'Parent Meeting Invitation' }}</option>
+                                <option value="due">{{ 'বকেয়া ফি রিমাইন্ডার কল (Fee Due)' if is_bn else 'Fee Due Reminder Call' }}</option>
+                                <option value="holiday">{{ 'ছুটির ঘোষণা কল (Holiday)' if is_bn else 'Holiday Announcement Call' }}</option>
+                                <option value="attendance_absent">{{ 'অনুপস্থিতির কল (Absent)' if is_bn else 'Absent Alert Call' }}</option>
+                                <option value="attendance_present">{{ 'উপস্থিতির কল (Present)' if is_bn else 'Present Confirmation Call' }}</option>
+                                <option value="custom">{{ 'কাস্টম বাংলা ভয়েস অ্যালার্ট' if is_bn else 'Custom Voice Alert' }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">{{ 'কাদের কাছে পাঠাবেন?' if is_bn else 'Target Audience' }}</label>
+                            <select name="target_scope" id="targetScopeSelect" class="form-select border-primary fw-semibold" onchange="toggleTargetInputs()">
+                                <option value="class">{{ 'নির্দিষ্ট শ্রেণি (Specific Class)' if is_bn else 'Specific Class' }}</option>
+                                <option value="all_active">{{ 'সকল সক্রিয় শিক্ষার্থী (All Active)' if is_bn else 'All Active Students (Current Session)' }}</option>
+                                <option value="absent_today">{{ 'আজকের অনুপস্থিত শিক্ষার্থী' if is_bn else "Today's Absent Students" }}</option>
+                                <option value="fee_due">{{ 'যাদের ফি বকেয়া আছে' if is_bn else 'Students With Fee Due' }}</option>
+                                <option value="single_student">{{ 'একজন নির্দিষ্ট শিক্ষার্থী (ID / Roll)' if is_bn else 'Single Student (ID / Roll)' }}</option>
+                                <option value="my_browser_test">{{ 'শুধু আমার ব্রাউজারে টেস্ট কল পাঠান' if is_bn else 'Send Test Push to My Browser Only' }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5" id="classBox">
+                            <label class="form-label fw-semibold small">{{ _('Class') }}</label>
+                            <select name="class_id" class="form-select form-select-sm">
+                                <option value="">{{ _('All Classes') }}</option>
+                                {% for c in classes %}
+                                <option value="{{ c.id }}">{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-none" id="studentQueryBox">
+                            <label class="form-label fw-semibold small">{{ _('Student ID or Roll') }}</label>
+                            <input type="text" name="student_query" class="form-control form-control-sm" placeholder="{{ active_sess }}1001 / 01">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">{{ 'তারিখ (প্রযোজ্য হলে)' if is_bn else 'Date (Optional)' }}</label>
+                            <input type="date" name="event_date" class="form-control form-control-sm" value="{{ today_str }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small">{{ 'কারণ / শিরোনাম' if is_bn else 'Reason / Title' }}</label>
+                            <input type="text" name="notice_title" id="noticeTitleInput" class="form-control form-control-sm" placeholder="{{ 'যেমন: অভিভাবক সমাবেশ' if is_bn else 'e.g. Parent Meeting' }}">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">{{ 'কল শিরোনাম (বাংলায়)' if is_bn else 'Alert Call Title (Bangla)' }}</label>
+                        <input type="text" name="title_bn" id="titleBnInput" class="form-control form-control-sm fw-bold" value="প্রতিষ্ঠানের জরুরি নোটিশ কল" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label fw-semibold small mb-0">{{ 'বাংলা ভয়েস স্ক্রিপ্ট (TTS মেসেজ)' if is_bn else 'Bangla Voice Script (TTS Text)' }}</label>
+                            <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 small" onclick="previewTts()">
+                                <i class="fas fa-volume-up me-1"></i>{{ 'শুনে দেখুন' if is_bn else 'Preview TTS' }}
+                            </button>
+                        </div>
+                        <textarea name="voice_text_bn" id="voiceTextInput" rows="3" class="form-control" required>আসসালামু আলাইকুম। {{ school_sender_bn }}-এর জরুরি ঘোষণা: {notice_title}। বিস্তারিত অভিভাবক পোর্টালে দেখুন।</textarea>
+                        <div class="form-text small">
+                            {{ 'ডাইনামিক ট্যাগ:' if is_bn else 'Dynamic placeholders:' }}
+                            <code>{school_name}</code>, <code>{student_name}</code>, <code>{amount}</code>, <code>{date}</code>, <code>{notice_title}</code>
+                        </div>
+                    </div>
+
+                    <!-- In-Browser Voice Recorder & Audio Clip Upload -->
+                    <div class="p-3 bg-light border rounded-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <label class="fw-bold small mb-0 text-dark">
+                                <i class="fas fa-microphone text-danger me-1"></i>
+                                {{ 'ঐচ্ছিক: নিজের কণ্ঠে বাংলা ভয়েস ক্লিপ রেকর্ড / আপলোড করুন (সব ফোনে ১০০% স্পষ্ট শোনাবে)' if is_bn else 'Optional: Record / Upload Human Voice Clip (100% clear on every phone)' }}
+                            </label>
+                            <div class="d-flex gap-2">
+                                <button type="button" id="btnStartRec" class="btn btn-sm btn-danger" onclick="startVoiceRecording()">
+                                    <i class="fas fa-circle me-1"></i>{{ 'রেকর্ড শুরু' if is_bn else 'Record Mic' }}
+                                </button>
+                                <button type="button" id="btnStopRec" class="btn btn-sm btn-dark d-none" onclick="stopVoiceRecording()">
+                                    <i class="fas fa-stop me-1"></i>{{ 'থামান' if is_bn else 'Stop' }} (<span id="recTimer">0s</span>)
+                                </button>
+                            </div>
+                        </div>
+                        <input type="file" name="voice_clip" id="voiceClipInput" class="form-control form-control-sm" accept=".mp3,.ogg,.wav,.m4a,.webm,audio/*">
+                        <audio id="recPreviewAudio" controls class="w-100 mt-2 d-none" style="height: 36px;"></audio>
+                        <div class="small text-muted mt-1">{{ 'সর্বোচ্চ সাইজ ২ এমবি (MP3 / OGG / WAV / WebM)। অডিও ক্লিপ দিলে TTS-এর পরিবর্তে সরাসরি এই ভয়েস শোনাবে।' if is_bn else 'Max 2 MB (MP3/OGG/WAV/WebM). If attached, plays your recorded voice directly instead of TTS.' }}</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow-sm">
+                        <i class="fas fa-paper-plane me-2"></i>{{ 'জিরো-কস্ট ভয়েস ও পুশ অ্যালার্ট পাঠান' if is_bn else 'Dispatch Zero-Cost Voice & Push Alert' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Registered Guardian Devices Panel -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-dark text-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-mobile-alt me-2"></i>{{ 'রেজিস্টার্ড অভিভাবক ডিভাইস' if is_bn else 'Registered Guardian Devices' }}</span>
+                <span class="badge bg-success">{{ format_num(active_devices|length) }}</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 430px;">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>{{ _('Student') }}</th>
+                                <th>{{ 'প্ল্যাটফর্ম' if is_bn else 'Platform' }}</th>
+                                <th>{{ _('Phone') }}</th>
+                                <th class="text-end"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in active_devices %}
+                            <tr>
+                                <td>
+                                    {% if d.student %}
+                                        <div class="fw-semibold">{{ d.student.name_bn or d.student.name_en }}</div>
+                                        <small class="text-muted font-monospace">{{ d.student.student_uid or d.student.roll_number }}</small>
+                                    {% else %}
+                                        <span class="badge bg-info text-dark">{{ d.device_label or 'Test Device' }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if d.platform == 'android_fcm' %}
+                                        <span class="badge bg-success"><i class="fab fa-android me-1"></i>Android App</span>
+                                    {% else %}
+                                        <span class="badge bg-primary"><i class="fas fa-globe me-1"></i>Web PWA</span>
+                                    {% endif %}
+                                </td>
+                                <td class="font-monospace">{{ d.guardian_phone or '-' }}</td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ url_for('voice_alerts.delete_device', dev_id=d.id) }}" class="d-inline" onsubmit="return confirm('ডিভাইসটি মুছতে চান?');">
+                                        <button type="submit" class="btn btn-xs btn-outline-danger py-0 px-1"><i class="fas fa-trash-alt"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">
+                                    <i class="fas fa-bell-slash fa-2x mb-2 d-block opacity-50"></i>
+                                    {{ 'এখনো কোনো অভিভাবক ডিভাইস যুক্ত হয়নি। অভিভাবকদের প্যারেন্ট পোর্টালে গিয়ে "ফ্রি ভয়েস অ্যালার্ট চালু করুন" বাটনে ক্লিক করতে বলুন।' if is_bn else 'No guardian devices registered yet. Ask guardians to open Parent Portal and tap "Enable Free Voice Alerts".' }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-light small text-muted">
+                <i class="fas fa-cog me-1"></i>
+                {{ 'হাজিরা সেভ করলে অটো-কল চালু/বন্ধ করতে' if is_bn else 'To toggle auto attendance calls, visit' }}
+                <a href="{{ url_for('main.settings') }}#voicePushSettingsCard" class="fw-semibold">{{ _('Settings') }}</a>.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delivery & Call-Answer History -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="fw-bold mb-0"><i class="fas fa-history text-primary me-2"></i>{{ 'ডেলিভারি ও কল-রিসিভ লগ (সর্বশেষ ১০০টি)' if is_bn else 'Delivery & Call-Answer History (Last 100)' }}</h6>
+        <form method="GET" action="{{ url_for('voice_alerts.admin_voice_alerts') }}" class="d-flex gap-2">
+            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">{{ 'সব স্ট্যাটাস' if is_bn else 'All Status' }}</option>
+                {% for st_opt in ('sent', 'answered', 'missed', 'no_device', 'failed') %}
+                <option value="{{ st_opt }}" {% if status_filter == st_opt %}selected{% endif %}>{{ st_opt|upper }}</option>
+                {% endfor %}
+            </select>
+            <select name="event_type" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">{{ 'সব ইভেন্ট' if is_bn else 'All Events' }}</option>
+                {% for ek, ev in event_titles.items() %}
+                <option value="{{ ek }}" {% if event_filter == ek %}selected{% endif %}>{{ ev }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ 'সময়' if is_bn else 'Time' }}</th>
+                    <th>{{ _('Student') }}</th>
+                    <th>{{ 'ইভেন্ট ও স্ক্রিপ্ট' if is_bn else 'Event & Voice Script' }}</th>
+                    <th>{{ 'চ্যানেল' if is_bn else 'Channel' }}</th>
+                    <th>{{ 'স্ট্যাটাস' if is_bn else 'Status' }}</th>
+                    <th class="text-end">{{ 'অ্যাকশন' if is_bn else 'Action' }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lg in logs %}
+                <tr>
+                    <td class="text-nowrap font-monospace text-muted">{{ lg.created_at.strftime('%Y-%m-%d %H:%M') if lg.created_at else '-' }}</td>
+                    <td>
+                        {% if lg.student %}
+                            <div class="fw-semibold">{{ lg.student.name_bn or lg.student.name_en }}</div>
+                            <small class="text-muted font-monospace">{{ lg.guardian_phone or lg.student.student_uid or '' }}</small>
+                        {% else %}
+                            <span class="text-muted">{{ lg.guardian_phone or 'Test / Broadcast' }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="max-width: 380px;">
+                        <div class="fw-semibold text-dark">{{ lg.title_bn }}</div>
+                        <div class="text-muted text-truncate" title="{{ lg.voice_text_bn }}">{{ lg.voice_text_bn }}</div>
+                        {% if lg.audio_clip_path %}
+                        <audio controls preload="none" src="{{ url_for('static', filename=lg.audio_clip_path) }}" class="mt-1" style="height:28px;max-width:240px;"></audio>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge bg-light text-dark border font-monospace">{{ lg.channel_summary or '-' }}</span></td>
+                    <td>
+                        {% if lg.status == 'answered' %}
+                            <span class="badge bg-success"><i class="fas fa-phone-alt me-1"></i>Answered</span>
+                        {% elif lg.status == 'sent' %}
+                            <span class="badge bg-primary">Sent</span>
+                        {% elif lg.status == 'missed' %}
+                            <span class="badge bg-warning text-dark">Missed</span>
+                        {% elif lg.status == 'no_device' %}
+                            <span class="badge bg-secondary">No Device</span>
+                        {% else %}
+                            <span class="badge bg-danger" title="{{ lg.provider_response or '' }}">Failed</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <form method="POST" action="{{ url_for('voice_alerts.retry_voice_alert', log_id=lg.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-xs btn-outline-primary py-0 px-2" title="Retry"><i class="fas fa-redo"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">{{ 'এখনো কোনো ভয়েস অ্যালার্ট লগ নেই।' if is_bn else 'No voice alerts dispatched yet.' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const SCHOOL_BN = {{ school_sender_bn | tojson }};
+const PRESETS = {
+    notice: {
+        title: 'প্রতিষ্ঠানের জরুরি নোটিশ কল',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + '-এর জরুরি ঘোষণা: {notice_title}। বিস্তারিত অভিভাবক পোর্টালের নোটিশ বোর্ডে দেখুন।'
+    },
+    invitation: {
+        title: 'অভিভাবক সমাবেশের দাওয়াত কল',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + '-এর পক্ষ থেকে আগামী {date} তারিখে {notice_title}-এ আপনার সদয় উপস্থিতি কামনা করছি।'
+    },
+    due: {
+        title: 'বকেয়া ফি রিমাইন্ডার কল',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + ' থেকে জানাচ্ছি, আপনার সন্তান {student_name}-এর বর্তমান বকেয়া ফি {amount} টাকা। অনুগ্রহ করে দ্রুত পরিশোধ করুন।'
+    },
+    holiday: {
+        title: 'ছুটির ঘোষণা কল',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + '-এর পক্ষ থেকে জানানো যাচ্ছে যে, {notice_title} উপলক্ষে আগামী {date} তারিখে প্রতিষ্ঠান বন্ধ থাকবে।'
+    },
+    attendance_absent: {
+        title: 'অনুপস্থিতির জরুরি কল',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + ' থেকে বলছি। আপনার সন্তান {student_name} আজ {date} তারিখে ক্লাসে অনুপস্থিত রয়েছে। অনুগ্রহ করে খোঁজ নিন।'
+    },
+    attendance_present: {
+        title: 'উপস্থিতির নিশ্চয়তা কল',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + ' থেকে বলছি। আপনার সন্তান {student_name} আজ নিরাপদে প্রতিষ্ঠানে উপস্থিত হয়েছে। ধন্যবাদ।'
+    },
+    custom: {
+        title: 'প্রতিষ্ঠানের ভয়েস অ্যালার্ট',
+        text: 'আসসালামু আলাইকুম। ' + SCHOOL_BN + ' থেকে বলছি। '
+    }
+};
+
+function applyPresetScript() {
+    const et = document.getElementById('eventTypeSelect').value;
+    const p = PRESETS[et] || PRESETS.custom;
+    document.getElementById('titleBnInput').value = p.title;
+    document.getElementById('voiceTextInput').value = p.text;
+}
+
+function toggleTargetInputs() {
+    const sc = document.getElementById('targetScopeSelect').value;
+    document.getElementById('classBox').classList.toggle('d-none', sc === 'all_active' || sc === 'my_browser_test');
+    document.getElementById('studentQueryBox').classList.toggle('d-none', sc !== 'single_student');
+}
+
+function previewTts() {
+    if (!('speechSynthesis' in window)) { alert('আপনার ব্রাউজার Text-to-Speech সাপোর্ট করে না।'); return; }
+    window.speechSynthesis.cancel();
+    const txt = (document.getElementById('voiceTextInput').value || '')
+        .replace('{school_name}', SCHOOL_BN)
+        .replace('{student_name}', 'আয়মান রহমান')
+        .replace('{amount}', '১৫০০')
+        .replace('{date}', 'আগামীকাল')
+        .replace('{notice_title}', document.getElementById('noticeTitleInput').value || 'অভিভাবক সমাবেশ');
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'bn-BD';
+    const voices = window.speechSynthesis.getVoices();
+    const bnVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith('bn'));
+    if (bnVoice) u.voice = bnVoice;
+    window.speechSynthesis.speak(u);
+}
+
+// In-Browser Microphone Voice Recorder (MediaRecorder)
+let _mediaRec = null;
+let _recChunks = [];
+let _recTick = null;
+let _recSecs = 0;
+
+async function startVoiceRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('এই ব্রাউজারে মাইক্রোফোন রেকর্ডিং সাপোর্ট নেই (HTTPS প্রয়োজন)।');
+        return;
+    }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        _recChunks = [];
+        _recSecs = 0;
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : (MediaRecorder.isTypeSupported('audio/ogg') ? 'audio/ogg' : '');
+        _mediaRec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        _mediaRec.ondataavailable = (e) => { if (e.data && e.data.size > 0) _recChunks.push(e.data); };
+        _mediaRec.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            clearInterval(_recTick);
+            const ext = (_mediaRec.mimeType || '').includes('ogg') ? 'ogg' : 'webm';
+            const blob = new Blob(_recChunks, { type: _mediaRec.mimeType || 'audio/webm' });
+            const file = new File([blob], 'recorded_voice.' + ext, { type: blob.type });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            document.getElementById('voiceClipInput').files = dt.files;
+            const aud = document.getElementById('recPreviewAudio');
+            aud.src = URL.createObjectURL(blob);
+            aud.classList.remove('d-none');
+            document.getElementById('btnStartRec').classList.remove('d-none');
+            document.getElementById('btnStopRec').classList.add('d-none');
+        };
+        _mediaRec.start();
+        document.getElementById('btnStartRec').classList.add('d-none');
+        document.getElementById('btnStopRec').classList.remove('d-none');
+        document.getElementById('recTimer').textContent = '0s';
+        _recTick = setInterval(() => {
+            _recSecs += 1;
+            document.getElementById('recTimer').textContent = _recSecs + 's';
+            if (_recSecs >= 60) stopVoiceRecording();
+        }, 1000);
+    } catch (err) {
+        alert('মাইক্রোফোন চালু করা যায়নি: ' + err.message);
+    }
+}
+
+function stopVoiceRecording() {
+    if (_mediaRec && _mediaRec.state !== 'inactive') _mediaRec.stop();
+}
+
+function _urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const out = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) out[i] = rawData.charCodeAt(i);
+    return out;
+}
+
+async function enableAdminBrowserTest() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        alert('এই ব্রাউজার Web Push সাপোর্ট করে না (Chrome/Edge/Firefox ও HTTPS প্রয়োজন)।');
+        return;
+    }
+    const btn = document.getElementById('btnAdminTestSub');
+    btn.disabled = true;
+    try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+            alert('ব্রাউজার নোটিফিকেশন পারমিশন দেওয়া হয়নি।');
+            return;
+        }
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.ready;
+        const keyRes = await fetch('/api/push/vapid-public-key');
+        const keyData = await keyRes.json();
+        if (!keyData.enabled || !keyData.public_key) {
+            alert('Web Push সেটিংস থেকে বন্ধ আছে।');
+            return;
+        }
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: _urlBase64ToUint8Array(keyData.public_key),
+            });
+        }
+        const saveRes = await fetch('/api/push/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subscription: sub.toJSON(), mode: 'admin_test' }),
+        });
+        const saveData = await saveRes.json();
+        if (saveData.ok) {
+            document.getElementById('testDeviceIdInput').value = saveData.device_id;
+            document.getElementById('targetScopeSelect').value = 'my_browser_test';
+            toggleTargetInputs();
+            btn.classList.remove('btn-outline-success');
+            btn.classList.add('btn-success');
+            btn.innerHTML = '<i class="fas fa-check me-1"></i>টেস্ট ব্রাউজার যুক্ত হয়েছে!';
+            alert('✅ আপনার ব্রাউজার যুক্ত হয়েছে! এখন "শুধু আমার ব্রাউজারে টেস্ট কল পাঠান" সিলেক্ট করে নিচের বাটনে ক্লিক করুন।');
+        } else {
+            alert('সাবস্ক্রিপশন সেভ ব্যর্থ: ' + (saveData.error || 'Unknown error'));
+        }
+    } catch (e) {
+        alert('Error: ' + e.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+</script>
+{% endblock %}

@@ -145,6 +145,41 @@
         </div>
     </div>
 
+    {% if voice_push_active %}
+    <!-- Zero-Cost Voice Call & Push Alert Opt-in Banner -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%); border-left: 4px solid #10b981 !important;">
+        <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success text-white shadow-sm flex-shrink-0" style="width:44px;height:44px;">
+                    <i class="fas fa-phone-volume fa-lg"></i>
+                </div>
+                <div>
+                    <div class="fw-bold text-dark d-flex align-items-center gap-2 flex-wrap">
+                        <span>{{ 'ফ্রি ভয়েস কল ও পুশ অ্যালার্ট (৳০)' if is_bn else 'Free Voice Call & Push Alerts (৳0)' }}</span>
+                        <span id="sbPushStatusBadge" class="badge bg-secondary" style="font-size:0.72rem;">{{ 'যাচাই হচ্ছে...' if is_bn else 'Checking...' }}</span>
+                    </div>
+                    <div class="text-muted small">
+                        {{ 'হাজিরা, বকেয়া, ছুটি ও জরুরি নোটিশের তাৎক্ষণিক বাংলা ভয়েস অ্যালার্ট সরাসরি আপনার ফোনে পান।' if is_bn else 'Receive instant Bangla voice & push alerts for attendance, fee dues, holidays, and urgent notices.' }}
+                    </div>
+                    <div id="sbIosHint" class="small text-primary mt-1 d-none">
+                        <i class="fab fa-apple me-1"></i>{{ 'iPhone-এ অ্যালার্ট পেতে Safari-র Share বাটন থেকে "Add to Home Screen" করে অ্যাপটি খুলুন।' if is_bn else 'On iPhone, tap Safari Share -> "Add to Home Screen" first to enable Push Alerts.' }}
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <button type="button" id="sbPushToggleBtn" class="btn btn-success btn-sm rounded-pill px-3 fw-bold shadow-sm" onclick="toggleGuardianWebPush()">
+                    <i class="fas fa-bell me-1"></i>{{ 'অ্যালার্ট চালু করুন' if is_bn else 'Enable Alerts' }}
+                </button>
+                {% if android_apk_url %}
+                <a href="{{ android_apk_url }}" target="_blank" class="btn btn-outline-dark btn-sm rounded-pill px-3 fw-semibold">
+                    <i class="fab fa-android text-success me-1"></i>{{ 'Android অ্যাপ (রিং কল)' if is_bn else 'Android App (Ring Call)' }}
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Summary Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-4">
@@ -579,6 +614,225 @@
     {% endif %}
 </div>
 
+<!-- Incoming Voice Call Style Modal (PWA Push Playback) -->
+<div class="modal fade" id="sbVoiceCallModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="p-4 text-center text-white" style="background: linear-gradient(160deg, #064e3b 0%, #0f172a 100%);">
+                <div class="mb-3">
+                    {% if setting and setting.school_logo %}
+                        <img src="{{ url_for('static', filename=setting.school_logo) }}" alt="Logo" class="rounded-circle bg-white p-1 shadow" style="width:74px;height:74px;object-fit:contain;">
+                    {% else %}
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success bg-opacity-25 border border-success text-white" style="width:74px;height:74px;">
+                            <i class="fas fa-phone-volume fa-2x"></i>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="small text-uppercase tracking-wide opacity-75 mb-1" id="vcSchoolName">{{ display_school_name or (setting.school_name if setting else 'SB EduSuite') }}</div>
+                <h5 class="fw-bold mb-1" id="vcTitleBn">{{ 'প্রতিষ্ঠানের জরুরি ভয়েস কল' if is_bn else 'Incoming Voice Alert' }}</h5>
+                <div class="badge bg-light text-dark mb-3" id="vcStudentName"></div>
+
+                <div class="p-3 rounded-3 text-start small mb-3" style="background: rgba(255,255,255,0.12); line-height: 1.65;" id="vcScriptBox">
+                    ...
+                </div>
+
+                <audio id="vcAudioEl" controls class="w-100 mb-3 d-none" style="height:38px;"></audio>
+                <div id="vcCallState" class="small text-warning fw-semibold mb-3">
+                    <i class="fas fa-volume-up me-1"></i>{{ 'মেসেজটি শুনতে সবুজ "Accept / শুনুন" বাটনে ট্যাপ করুন' if is_bn else 'Tap green "Accept / Listen" to play the Bangla voice alert' }}
+                </div>
+
+                <div class="d-flex justify-content-center gap-4">
+                    <button type="button" class="btn btn-danger rounded-pill px-4 py-2 fw-bold shadow" onclick="declineVoiceCall()">
+                        <i class="fas fa-phone-slash me-2"></i>{{ 'বন্ধ করুন' if is_bn else 'Dismiss' }}
+                    </button>
+                    <button type="button" id="vcAcceptBtn" class="btn btn-success rounded-pill px-4 py-2 fw-bold shadow" onclick="acceptVoiceCall()">
+                        <i class="fas fa-phone-alt me-2"></i>{{ 'শুনুন (Accept)' if is_bn else 'Accept & Listen' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script>
+(function() {
+    const IS_BN = {{ 'true' if is_bn else 'false' }};
+    const VOICE_ACTIVE = {{ 'true' if (voice_push_active and student) else 'false' }};
+    const OPEN_ALERT_ID = {{ (open_voice_alert_id or '') | tojson }};
+    let _activeSub = null;
+    let _currentAlert = null;
+    let _callModal = null;
+
+    function _b64ToUint8(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = window.atob(base64);
+        const arr = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; ++i) arr[i] = raw.charCodeAt(i);
+        return arr;
+    }
+
+    function _updatePushUi(subscribed) {
+        const badge = document.getElementById('sbPushStatusBadge');
+        const btn = document.getElementById('sbPushToggleBtn');
+        if (!badge || !btn) return;
+        if (subscribed) {
+            badge.className = 'badge bg-success';
+            badge.textContent = IS_BN ? 'চালু আছে' : 'Active';
+            btn.className = 'btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold';
+            btn.innerHTML = '<i class="fas fa-bell-slash me-1"></i>' + (IS_BN ? 'বন্ধ করুন' : 'Disable');
+        } else {
+            badge.className = 'badge bg-secondary';
+            badge.textContent = IS_BN ? 'চালু নেই' : 'Off';
+            btn.className = 'btn btn-success btn-sm rounded-pill px-3 fw-bold shadow-sm';
+            btn.innerHTML = '<i class="fas fa-bell me-1"></i>' + (IS_BN ? 'অ্যালার্ট চালু করুন' : 'Enable Alerts');
+        }
+    }
+
+    async function initPushStatus() {
+        if (!VOICE_ACTIVE) return;
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        if (isIos && !isStandalone) {
+            const hint = document.getElementById('sbIosHint');
+            if (hint) hint.classList.remove('d-none');
+        }
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            _updatePushUi(false);
+            return;
+        }
+        try {
+            const reg = await navigator.serviceWorker.register('/sw.js');
+            _activeSub = await reg.pushManager.getSubscription();
+            _updatePushUi(Boolean(_activeSub));
+        } catch (e) {
+            _updatePushUi(false);
+        }
+    }
+
+    window.toggleGuardianWebPush = async function() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            alert(IS_BN ? 'এই ব্রাউজারে Web Push সাপোর্ট নেই (Chrome/Edge এবং HTTPS প্রয়োজন)।' : 'Web Push is not supported in this browser (HTTPS required).');
+            return;
+        }
+        const btn = document.getElementById('sbPushToggleBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const reg = await navigator.serviceWorker.register('/sw.js');
+            await navigator.serviceWorker.ready;
+            if (_activeSub) {
+                const ep = _activeSub.endpoint;
+                await _activeSub.unsubscribe().catch(() => {});
+                await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endpoint: ep }),
+                });
+                _activeSub = null;
+                _updatePushUi(false);
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+                alert(IS_BN ? 'নোটিফিকেশন পারমিশন দেওয়া হয়নি। ব্রাউজার সেটিংস থেকে Allow করুন।' : 'Notification permission was denied.');
+                return;
+            }
+            const keyRes = await fetch('/api/push/vapid-public-key');
+            const keyData = await keyRes.json();
+            if (!keyData.enabled || !keyData.public_key) {
+                alert(IS_BN ? 'এই প্রতিষ্ঠানে ভয়েস অ্যালার্ট বর্তমানে বন্ধ আছে।' : 'Voice alerts are currently disabled.');
+                return;
+            }
+            const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: _b64ToUint8(keyData.public_key),
+            });
+            const saveRes = await fetch('/api/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subscription: sub.toJSON() }),
+            });
+            const saveData = await saveRes.json();
+            if (saveData.ok) {
+                _activeSub = sub;
+                _updatePushUi(true);
+            } else {
+                alert(saveData.error || 'Subscription failed');
+            }
+        } catch (err) {
+            alert('Error: ' + err.message);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
+
+    async function openVoiceAlertById(alertId) {
+        if (!alertId) return;
+        try {
+            const res = await fetch('/api/push/alert/' + encodeURIComponent(alertId));
+            const data = await res.json();
+            if (!data || !data.ok) return;
+            _currentAlert = data;
+            document.getElementById('vcSchoolName').textContent = data.school_name || '';
+            document.getElementById('vcTitleBn').textContent = data.title_bn || '';
+            document.getElementById('vcStudentName').textContent = data.student_name || '';
+            document.getElementById('vcScriptBox').textContent = data.voice_text_bn || '';
+            const aud = document.getElementById('vcAudioEl');
+            if (data.audio_url) {
+                aud.src = data.audio_url;
+                aud.classList.remove('d-none');
+            } else {
+                aud.removeAttribute('src');
+                aud.classList.add('d-none');
+            }
+            _callModal = new bootstrap.Modal(document.getElementById('sbVoiceCallModal'));
+            _callModal.show();
+        } catch (e) {}
+    }
+
+    window.acceptVoiceCall = function() {
+        if (!_currentAlert) return;
+        const stEl = document.getElementById('vcCallState');
+        if (stEl) stEl.innerHTML = '<i class="fas fa-volume-up me-1"></i>' + (IS_BN ? 'ভয়েস মেসেজ চলছে...' : 'Playing voice message...');
+        const aud = document.getElementById('vcAudioEl');
+        if (_currentAlert.audio_url && aud) {
+            aud.play().catch(() => {});
+        } else if ('speechSynthesis' in window && _currentAlert.voice_text_bn) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(_currentAlert.voice_text_bn);
+            u.lang = 'bn-BD';
+            const vs = window.speechSynthesis.getVoices();
+            const bn = vs.find(v => (v.lang || '').toLowerCase().startsWith('bn'));
+            if (bn) u.voice = bn;
+            window.speechSynthesis.speak(u);
+        }
+        fetch('/api/push/ack', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ alert_id: _currentAlert.alert_id, status: 'answered' }),
+        }).catch(() => {});
+    };
+
+    window.declineVoiceCall = function() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        const aud = document.getElementById('vcAudioEl');
+        if (aud) { try { aud.pause(); } catch (e) {} }
+        if (_currentAlert) {
+            fetch('/api/push/ack', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ alert_id: _currentAlert.alert_id, status: 'missed' }),
+            }).catch(() => {});
+        }
+        if (_callModal) _callModal.hide();
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        initPushStatus();
+        if (OPEN_ALERT_ID) openVoiceAlertById(OPEN_ALERT_ID);
+    });
+})();
+</script>
 </body>
 </html>

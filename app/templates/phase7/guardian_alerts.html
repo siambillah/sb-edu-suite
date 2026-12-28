@@ -7,16 +7,23 @@
         <h3 class="fw-bold mb-1"><i class="fas fa-bell text-warning me-2"></i>{{ _('Guardian Alerts Hub') }}</h3>
         <p class="text-muted small mb-0">{{ _('1-click Absent SMS/WhatsApp alerts, monthly fee due reminders, result blast, and delivery retry history.') }}</p>
     </div>
-    <form method="GET" action="{{ url_for('phase7.guardian_alerts') }}" class="d-flex flex-wrap gap-2 align-items-center">
-        <input type="date" name="date" value="{{ today_str }}" class="form-control form-control-sm" style="width: auto;">
-        <select name="class_id" class="form-select form-select-sm" style="width: auto;">
-            <option value="">{{ _('All Classes') }}</option>
-            {% for c in classes %}
-            <option value="{{ c.id }}" {{ 'selected' if selected_class_id == c.id else '' }}>{{ c.name }}</option>
-            {% endfor %}
-        </select>
-        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>{{ _('Filter') }}</button>
-    </form>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if module_enabled('voice_push_alerts') %}
+        <a href="{{ url_for('voice_alerts.admin_voice_alerts') }}" class="btn btn-sm btn-success fw-semibold shadow-sm">
+            <i class="fas fa-phone-volume me-1"></i>{{ 'জিরো-কস্ট ভয়েস ও পুশ অ্যালার্ট (৳০)' if current_lang == 'bn' else 'Zero-Cost Voice & Push (৳0)' }}
+        </a>
+        {% endif %}
+        <form method="GET" action="{{ url_for('phase7.guardian_alerts') }}" class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="date" name="date" value="{{ today_str }}" class="form-control form-control-sm" style="width: auto;">
+            <select name="class_id" class="form-select form-select-sm" style="width: auto;">
+                <option value="">{{ _('All Classes') }}</option>
+                {% for c in classes %}
+                <option value="{{ c.id }}" {{ 'selected' if selected_class_id == c.id else '' }}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>{{ _('Filter') }}</button>
+        </form>
+    </div>
 </div>
 
 <!-- 1-Click Bulk Dispatch Cards -->

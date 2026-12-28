@@ -385,6 +385,48 @@
                         {% endif %}
                     </div>
 
+                    {% if module_enabled('voice_push_alerts') %}
+                    <h6 class="text-success fw-bold border-bottom pb-2 mb-3" id="voicePushSettingsCard">
+                        <i class="fas fa-phone-volume me-1"></i> {{ 'জিরো-কস্ট ভয়েস কল ও পুশ অ্যালার্ট সেটিংস (৳০)' if current_lang == 'bn' else 'Zero-Cost Voice Call & Push Alerts Settings' }}
+                    </h6>
+                    <input type="hidden" name="voice_push_section_present" value="1">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="enableVoicePushSwitch" name="enable_voice_push" {% if setting.enable_voice_push is none or setting.enable_voice_push %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="enableVoicePushSwitch">
+                                    {{ 'ভয়েস ও পুশ অ্যালার্ট চালু রাখুন' if current_lang == 'bn' else 'Enable Voice & Push Alerts' }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="autoAbsentPushSwitch" name="auto_push_on_attendance_absent" {% if setting.auto_push_on_attendance_absent is none or setting.auto_push_on_attendance_absent %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="autoAbsentPushSwitch">
+                                    {{ 'অনুপস্থিত হলে অটো ভয়েস কল' if current_lang == 'bn' else 'Auto Call on Attendance Absent' }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="autoPresentPushSwitch" name="auto_push_on_attendance_present" {% if setting.auto_push_on_attendance_present %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="autoPresentPushSwitch">
+                                    {{ 'উপস্থিত হলে অটো ভয়েস কল' if current_lang == 'bn' else 'Auto Call on Attendance Present' }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold small">{{ 'ভয়েস কলে প্রতিষ্ঠানের বাংলা নাম (ঐচ্ছিক)' if current_lang == 'bn' else 'Institution Bangla Name in Voice Calls (Optional)' }}</label>
+                            <input type="text" class="form-control form-control-sm" name="voice_push_sender_name_bn" value="{{ setting.voice_push_sender_name_bn or '' }}" placeholder="{{ setting.school_name_bn or setting.school_name or '' }}">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <a href="{{ url_for('voice_alerts.admin_voice_alerts') }}" class="btn btn-sm btn-outline-success w-100 fw-semibold">
+                                <i class="fas fa-bullhorn me-1"></i>{{ 'ভয়েস অ্যালার্ট কন্ট্রোল প্যানেল' if current_lang == 'bn' else 'Open Voice Alerts Console' }}
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     {% if gov_caps and gov_caps.integrations %}
                     <h6 class="text-primary fw-bold border-bottom pb-2 mb-3" id="smtpSettingsCard">
                         <i class="fas fa-envelope-open-text me-1"></i> {{ _('Outbound SMTP Email Settings') }}

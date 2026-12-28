@@ -171,6 +171,24 @@ MODULES = OrderedDict([
         },
     ),
     (
+        'voice_push_alerts',
+        {
+            'key': 'voice_push_alerts',
+            'name_en': 'Zero-Cost Voice & Push Alerts',
+            'name_bn': 'জিরো-কস্ট ভয়েস ও পুশ অ্যালার্ট',
+            'description_en': (
+                'Zero-cost Web Push & FCM Bangla voice call alerts for attendance, '
+                'fee dues, holidays, notices, and parent invitations.'
+            ),
+            'description_bn': (
+                'কোনো SMS/কল চার্জ ছাড়াই হাজিরা, বকেয়া, ছুটি ও দাওয়াতের বাংলা ভয়েস কল ও পুশ অ্যালার্ট।'
+            ),
+            'default_rate_bdt': 400,
+            'icon': 'fas fa-phone-volume',
+            'always_on': False,
+        },
+    ),
+    (
         'multi_branch',
         {
             'key': 'multi_branch',
@@ -222,6 +240,7 @@ PLAN_PRESETS = OrderedDict([
             'modules': [
                 'core', 'results_cards', 'website_cms', 'fees_accounting',
                 'online_payment', 'hr_biometric', 'portals_pwa', 'sms_alerts',
+                'voice_push_alerts',
             ],
             'monthly_rate_bdt': 3500,
         },

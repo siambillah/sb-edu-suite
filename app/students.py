@@ -14,6 +14,7 @@ from app.models import (
     Attendance, FeePayment, OnlineAdmission, PaymentTransaction,
     HifzProgress, HostelAllocation, StudentLeaveRequest, LibraryIssue,
     StudentFeeWaiver, TransportAllocation, InventoryTransaction, GuardianFeedback,
+    ParentDeviceToken, VoiceAlertLog,
     format_roll_2digit, get_class_code_for_id, generate_student_uid, log_activity
 )
 from app.paths import get_uploads_dir
@@ -655,6 +656,12 @@ def _delete_students_fk_safe(students_list_objs):
     )
     GuardianFeedback.query.filter(GuardianFeedback.student_id.in_(ids)).update(
         {GuardianFeedback.student_id: None}, synchronize_session=False
+    )
+    ParentDeviceToken.query.filter(ParentDeviceToken.student_id.in_(ids)).update(
+        {ParentDeviceToken.student_id: None}, synchronize_session=False
+    )
+    VoiceAlertLog.query.filter(VoiceAlertLog.student_id.in_(ids)).update(
+        {VoiceAlertLog.student_id: None}, synchronize_session=False
     )
     fp_ids = [r[0] for r in db.session.query(FeePayment.id).filter(FeePayment.student_id.in_(ids)).all()]
     if fp_ids:

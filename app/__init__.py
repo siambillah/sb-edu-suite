@@ -140,6 +140,11 @@ def ensure_database_schema_for_engine(engine):
         "platform_setting": [
             ("storage_warn_pct", "INTEGER DEFAULT 80"),
             ("backup_alert_days", "INTEGER DEFAULT 7"),
+            ("vapid_public_key", "TEXT"),
+            ("vapid_private_key_pem", "TEXT"),
+            ("vapid_subject", "VARCHAR(160) DEFAULT 'mailto:admin@sbedusuite.local'"),
+            ("fcm_project_id", "VARCHAR(120)"),
+            ("android_apk_url", "VARCHAR(300)"),
         ],
         "system_setting": [
             ("active_session", "VARCHAR(10) DEFAULT '2026'"),
@@ -187,6 +192,10 @@ def ensure_database_schema_for_engine(engine):
             ("marksheet_template", "VARCHAR(30) DEFAULT 'classic'"),
             ("marksheet_accent_color", "VARCHAR(20) DEFAULT '#1e3a8a'"),
             ("marksheet_language", "VARCHAR(10) DEFAULT 'auto'"),
+            ("enable_voice_push", bool_true),
+            ("auto_push_on_attendance_present", bool_false),
+            ("auto_push_on_attendance_absent", bool_true),
+            ("voice_push_sender_name_bn", "VARCHAR(150)"),
             ("school_name_bn", "VARCHAR(180)"),
             ("school_address_bn", "VARCHAR(300)"),
             ("principal_photo", "VARCHAR(255)"),
@@ -370,6 +379,10 @@ def ensure_database_schema_for_engine(engine):
         ("idx_notice_review_status", "website_notice", ["review_status"]),
         ("idx_page_review_status", "website_page", ["review_status"]),
         ("idx_gallery_review_status", "website_gallery", ["review_status"]),
+        ("idx_pdt_tenant_student", "parent_device_token", ["tenant_id", "student_id", "is_active"]),
+        ("idx_pdt_tenant_phone", "parent_device_token", ["tenant_id", "guardian_phone", "is_active"]),
+        ("idx_val_tenant_dedup", "voice_alert_log", ["tenant_id", "event_dedup_key"]),
+        ("idx_val_tenant_created", "voice_alert_log", ["tenant_id", "created_at"]),
     ]
 
     with engine.begin() as conn:
@@ -748,6 +761,7 @@ def create_app():
         ('app.questions', 'questions_bp'),
         ('app.phase7', 'phase7_bp'),
         ('app.phase8', 'phase8_bp'),
+        ('app.voice_alerts', 'voice_alerts_bp'),
     ):
         try:
             mod = __import__(mod_path, fromlist=[bp_attr])

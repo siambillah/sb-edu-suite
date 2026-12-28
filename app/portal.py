@@ -440,6 +440,13 @@ def parent_dashboard():
         student_uid=(student.student_uid if student and student.student_uid else ''),
     )
 
+    from app.models import PlatformSetting
+    from app.services.voice_push_service import is_voice_push_active_for_tenant
+    voice_push_active, _ = is_voice_push_active_for_tenant(setting=setting, tenant_id=current_tid)
+    ps_row = PlatformSetting.query.order_by(PlatformSetting.id.asc()).first()
+    android_apk_url = (ps_row.android_apk_url if ps_row else None) or ''
+    open_voice_alert_id = (request.args.get('voice_alert') or '').strip()
+
     return render_template(
         'portal/parent_dashboard.html',
         student=student,
@@ -461,6 +468,9 @@ def parent_dashboard():
         notices=notices,
         pay_url=pay_url,
         safe_url=_safe_url,
+        voice_push_active=voice_push_active,
+        android_apk_url=android_apk_url,
+        open_voice_alert_id=open_voice_alert_id,
     )
 
 

@@ -144,6 +144,8 @@ def attendance_entry():
         present_cnt = 0
         absent_cnt = 0
         late_cnt = 0
+        present_student_ids = []
+        absent_student_ids = []
 
         parsed_st_ids = [sid for sid in (safe_int(x) for x in student_ids) if sid]
         allowed_st_ids = {
@@ -192,10 +194,13 @@ def attendance_entry():
             saved += 1
             if status == 'Present':
                 present_cnt += 1
+                present_student_ids.append(st_id)
             elif status == 'Absent':
                 absent_cnt += 1
+                absent_student_ids.append(st_id)
             else:
                 late_cnt += 1
+                present_student_ids.append(st_id)
 
         db.session.commit()
         cls_name = cls_obj.name if cls_obj else str(c_id)
@@ -205,7 +210,20 @@ def attendance_entry():
             f"{cls_name}:{att_date}",
             f"Saved attendance for {saved} students (Present={present_cnt}, Late={late_cnt}, Absent={absent_cnt})"
         )
-        flash(f"✅ {att_date} তারিখের হাজিরা সেভ হয়েছে! (মোট: {saved} | উপস্থিত: {present_cnt} | লেট: {late_cnt} | অনুপস্থিত: {absent_cnt})", "success")
+        vp_note = ''
+        try:
+            from app.services.voice_push_service import dispatch_attendance_voice_alerts
+            vp_res = dispatch_attendance_voice_alerts(
+                att_date=att_date,
+                present_student_ids=present_student_ids,
+                absent_student_ids=absent_student_ids,
+                base_url=request.host_url.rstrip('/'),
+            )
+            if vp_res and vp_res.get('sent', 0) > 0:
+                vp_note = f" | 📞 ফ্রি ভয়েস/পুশ অ্যালার্ট: {vp_res['sent']}"
+        except Exception:
+            pass
+        flash(f"✅ {att_date} তারিখের হাজিরা সেভ হয়েছে! (মোট: {saved} | উপস্থিত: {present_cnt} | লেট: {late_cnt} | অনুপস্থিত: {absent_cnt}){vp_note}", "success")
         return redirect(url_for(
             'operations.attendance_entry',
             class_id=c_id, section_id=s_id or '', session_year=session_year, att_date=att_date

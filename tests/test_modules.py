@@ -137,7 +137,7 @@ class TestModularSaaSFeatures(BaseTestCase):
             self.assertIsNone(t1.enabled_modules)
             eff = get_effective_modules(tenant=t1)
             self.assertEqual(eff, set(ALL_MODULE_KEYS))
-            self.assertEqual(len(eff), 9)
+            self.assertEqual(len(eff), len(MODULES))
             for key in MODULES:
                 self.assertTrue(is_module_enabled(key, tenant=t1))
 
