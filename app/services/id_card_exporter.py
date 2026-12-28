@@ -35,13 +35,35 @@ def _tint_rgb(rgb, factor=0.88):
 
 def _load_font(size: int, bold: bool = False, card_font: str = ''):
     candidates = []
+    fonts_custom_dir = os.path.join(get_bundle_root(), 'app', 'static', 'fonts', 'custom')
     cf = (card_font or '').strip()
     if cf.startswith('custom:'):
         fname = os.path.basename(cf.split(':', 1)[1].strip())
         if fname.lower().endswith(('.ttf', '.otf')):
-            custom_path = os.path.join(get_bundle_root(), 'app', 'static', 'fonts', 'custom', fname)
-            if os.path.isfile(custom_path):
-                candidates.append(custom_path)
+            base, ext = os.path.splitext(fname)
+            if bold:
+                for cand_name in (
+                    fname.replace('-Regular', '-Bold').replace('_Regular', '_Bold'),
+                    f"{base}-Bold{ext}",
+                    f"{base}_Bold{ext}",
+                    fname,
+                ):
+                    cp = os.path.join(fonts_custom_dir, cand_name)
+                    if os.path.isfile(cp) and cp not in candidates:
+                        candidates.append(cp)
+            else:
+                cp = os.path.join(fonts_custom_dir, fname)
+                if os.path.isfile(cp):
+                    candidates.append(cp)
+    # Default to Bornomala (Regular + Bold) everywhere
+    bornomala_pref = (
+        ['Bornomala-Bold.ttf', 'Bornomala-Regular.ttf']
+        if bold else ['Bornomala-Regular.ttf', 'Bornomala-Bold.ttf']
+    )
+    for bf in bornomala_pref:
+        bp = os.path.join(fonts_custom_dir, bf)
+        if os.path.isfile(bp) and bp not in candidates:
+            candidates.append(bp)
     if os.name == 'nt':
         win_fonts = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
         if bold:

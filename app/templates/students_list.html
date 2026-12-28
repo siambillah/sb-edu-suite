@@ -5,6 +5,14 @@
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="fas fa-user-graduate me-2"></i>{{ _('Students Directory') }} <span class="badge bg-secondary fs-6">{{ format_num(students|length) }}</span></h1>
     <div class="d-flex flex-wrap gap-2">
+        {% if current_user.role in ('admin', 'superadmin') %}
+        <button type="button" id="bulkDeleteSelectedBtn" class="btn btn-danger fw-bold d-none" onclick="submitSelectedBulkDelete()">
+            <i class="fas fa-trash-alt me-1"></i> Delete Selected (<span id="selectedCountBadge">0</span>)
+        </button>
+        <button type="button" class="btn btn-outline-danger fw-semibold" data-bs-toggle="modal" data-bs-target="#bulkDeleteClassModal">
+            <i class="fas fa-trash me-1"></i> Bulk Delete
+        </button>
+        {% endif %}
         <a href="{{ url_for('students.promote_students') }}" class="btn btn-warning fw-bold text-dark">
             <i class="fas fa-level-up-alt me-1"></i> {{ _('Promote Session') }}
         </a>
@@ -48,11 +56,18 @@
 
 <div class="card shadow-sm border-0">
     <div class="card-body p-0">
+        <form id="bulkDeleteSelectedForm" action="{{ url_for('students.bulk_delete_students') }}" method="POST">
+            <input type="hidden" name="delete_mode" value="selected">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0" id="studentTable">
                 <thead class="table-dark">
                     <tr>
-                        <th class="ps-3">Photo</th>
+                        {% if current_user.role in ('admin', 'superadmin') %}
+                        <th class="ps-3" style="width: 38px;">
+                            <input type="checkbox" class="form-check-input" id="selectAllStudents" title="Select all visible" onchange="toggleSelectAllVisible(this)">
+                        </th>
+                        {% endif %}
+                        <th class="ps-2">Photo</th>
                         <th>Student ID (Auto)</th>
                         <th>Class Roll</th>
                         <th>Name</th>
@@ -64,7 +79,12 @@
                 <tbody>
                     {% for student in students %}
                     <tr data-class-id="{{ student.class_id if student.class_id else '' }}" data-session="{{ student.session_year or '2026' }}">
+                        {% if current_user.role in ('admin', 'superadmin') %}
                         <td class="ps-3">
+                            <input type="checkbox" class="form-check-input student-select-chk" name="student_ids" value="{{ student.id }}" onchange="updateSelectedCount()">
+                        </td>
+                        {% endif %}
+                        <td class="ps-2">
                             <img src="{{ student_avatar_url(student) }}" 
                                  class="rounded-circle" style="width: 40px; height: 40px; object-fit: cover; border: 1px solid #cbd5e1; background: #f8fafc;">
                         </td>
@@ -72,7 +92,10 @@
                             <span class="badge bg-dark font-monospace fs-6 student-uid">{{ student.student_uid or 'N/A' }}</span>
                         </td>
                         <td class="fw-bold text-primary fs-5 student-roll">{{ student.roll_number }}</td>
-                        <td class="student-name fw-semibold">{{ student.name_en }}</td>
+                        <td class="student-name fw-semibold">
+                            {{ student.name_en }}
+                            {% if student.name_bn %}<br><small class="text-muted">{{ student.name_bn }}</small>{% endif %}
+                        </td>
                         <td>
                             {% if student.class_info %}
                                 <span class="fw-semibold">{{ student.class_info.name }}</span>
@@ -82,17 +105,73 @@
                             {% if student.section %}<br><small class="text-muted">Sec: {{ student.section.name }}</small>{% endif %}
                         </td>
                         <td><span class="badge bg-info text-dark">{{ student.session_year or '2026' }}</span></td>
-                        <td class="text-end pe-3">
+                        <td class="text-end pe-3 text-nowrap">
                             <a href="{{ url_for('students.view_student', id=student.id) }}" class="btn btn-sm btn-info text-white me-1"><i class="fas fa-eye"></i> {{ _('View') }}</a>
-                            <a href="{{ url_for('students.edit_student', id=student.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit"></i> {{ _('Edit') }}</a>
+                            <a href="{{ url_for('students.edit_student', id=student.id) }}" class="btn btn-sm btn-outline-primary me-1"><i class="fas fa-edit"></i> {{ _('Edit') }}</a>
+                            {% if current_user.role in ('admin', 'superadmin') %}
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="{{ _('Delete') }}"
+                                    data-student-id="{{ student.id }}" data-student-name="{{ student.name_en or '' }}"
+                                    onclick="deleteSingleStudent(this)">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        </form>
     </div>
 </div>
+
+{% if current_user.role in ('admin', 'superadmin') %}
+<form id="singleDeleteForm" method="POST" class="d-none"></form>
+
+<!-- Bulk Delete by Class & Session Modal -->
+<div class="modal fade" id="bulkDeleteClassModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ url_for('students.bulk_delete_students') }}" method="POST"
+                  onsubmit="return confirm('আপনি কি নিশ্চিত যে নির্বাচিত ক্লাস ও সেশনের সকল শিক্ষার্থী (এবং তাদের নম্বর/হাজিরা) স্থায়ীভাবে ডিলিট করতে চান?');">
+                <input type="hidden" name="delete_mode" value="by_class">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title"><i class="fas fa-trash-alt me-2"></i>Bulk Delete Students (ক্লাস অনুযায়ী ডিলিট)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning small py-2 mb-3">
+                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        ভুল ইমপোর্ট পরিষ্কার করতে নির্দিষ্ট <strong>ক্লাস</strong> ও <strong>সেশন</strong> নির্বাচন করুন। অন্য ক্লাস বা সেশনের শিক্ষার্থী অক্ষত থাকবে।
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Class *</label>
+                        <select name="delete_class_id" class="form-select" required>
+                            <option value="">Select Class to Clean...</option>
+                            {% for c in classes %}
+                                <option value="{{ c.id }}">{{ c.name }} (Code: {{ c.class_code or (c.id * 10) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-bold small">Session Year (সুপারিশকৃত — নির্দিষ্ট সেশন)</label>
+                        <select name="delete_session_year" class="form-select">
+                            <option value="2026" selected>2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2027">2027</option>
+                            <option value="">All Sessions (সব সেশন)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger fw-bold"><i class="fas fa-trash-alt me-1"></i> Delete Matching Students</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- Import Modal -->
 <div class="modal fade" id="importModal" tabindex="-1">
@@ -123,7 +202,7 @@
                     <ol class="small text-primary mb-3">
                         <li>Column A: Roll Number (e.g., 01, 02)</li>
                         <li>Column B: Student Name (English)</li>
-                        <li>Column C: Class ID (or Student ID in 2025 workbook)</li>
+                        <li>Column C: Class Name or ID (e.g., Play, Nursery, Class 1)</li>
                         <li>Column D: Phone Number</li>
                     </ol>
                     <input type="file" class="form-control mb-3" name="excel_file" accept=".xlsx" required>
@@ -158,14 +237,15 @@
                         একবারে একাধিক ছবি (<strong>JPG/PNG/WEBP</strong>) অথবা একটি <strong>.zip</strong> ফাইল আপলোড করুন। ফাইলগুলো অটোমেটিক রিসাইজ হয়ে শিক্ষার্থীর সাথে যুক্ত হবে:
                     </p>
                     <ul class="small text-dark mb-3">
-                        <li><strong>Student ID অনুযায়ী:</strong> <code>20251001.jpg</code> বা <code>20261001_Rahim.png</code> (ক্লাস সিলেক্ট না করলেও হবে)</li>
+                        <li><strong>ক্লাস ফোল্ডার ZIP (সবচেয়ে সহজ):</strong> <code>All_Photos_By_Class_Folders.zip</code> (ভিতরে <code>Play/01.jpg</code>, <code>Class 1/01.jpg</code>... — যেকোনো টেন্যান্টে ১ ক্লিকে ম্যাচ হবে)</li>
+                        <li><strong>Student ID অনুযায়ী:</strong> <code>20261001.jpg</code> বা <code>T4-20261001.jpg</code> (টেন্যান্ট প্রিফিক্স অটো-হ্যান্ডেল হবে)</li>
                         <li><strong>Roll অনুযায়ী:</strong> নিচে Class নির্বাচন করলে <code>01.jpg</code>, <code>02.jpg</code> দিয়েও ম্যাচ হবে</li>
                     </ul>
                     <div class="row g-2 mb-3">
                         <div class="col-6">
                             <label class="form-label fw-bold small">Class (Optional — for Roll match)</label>
                             <select name="class_id" class="form-select form-select-sm">
-                                <option value="">Match by Student ID only</option>
+                                <option value="">Auto-match by Class Folder or Student ID</option>
                                 {% for c in classes %}
                                     <option value="{{ c.id }}">{{ c.name }}</option>
                                 {% endfor %}
@@ -217,8 +297,51 @@ function filterTable() {
             row.style.display = "";
         } else {
             row.style.display = "none";
+            const chk = row.querySelector(".student-select-chk");
+            if (chk) chk.checked = false;
         }
     });
+    const masterChk = document.getElementById("selectAllStudents");
+    if (masterChk) masterChk.checked = false;
+    updateSelectedCount();
+}
+
+function toggleSelectAllVisible(master) {
+    document.querySelectorAll("#studentTable tbody tr").forEach(row => {
+        if (row.style.display !== "none") {
+            const chk = row.querySelector(".student-select-chk");
+            if (chk) chk.checked = master.checked;
+        }
+    });
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const checked = document.querySelectorAll(".student-select-chk:checked").length;
+    const btn = document.getElementById("bulkDeleteSelectedBtn");
+    const badge = document.getElementById("selectedCountBadge");
+    if (badge) badge.textContent = checked;
+    if (btn) {
+        if (checked > 0) btn.classList.remove("d-none");
+        else btn.classList.add("d-none");
+    }
+}
+
+function submitSelectedBulkDelete() {
+    const checked = document.querySelectorAll(".student-select-chk:checked").length;
+    if (checked <= 0) return;
+    if (!confirm("আপনি কি নিশ্চিত যে নির্বাচিত " + checked + " জন শিক্ষার্থী ডিলিট করতে চান?")) return;
+    document.getElementById("bulkDeleteSelectedForm").submit();
+}
+
+function deleteSingleStudent(btn) {
+    const studentId = btn.getAttribute("data-student-id");
+    const studentName = btn.getAttribute("data-student-name") || "";
+    if (!confirm('শিক্ষার্থী "' + studentName + '"-কে স্থায়ীভাবে ডিলিট করতে চান?')) return;
+    const f = document.getElementById("singleDeleteForm");
+    const tpl = "{{ url_for('students.delete_student', id=0) }}";
+    f.action = tpl.replace(/0$/, String(studentId));
+    f.submit();
 }
 document.addEventListener("DOMContentLoaded", function () {
     if (document.getElementById("searchInput").value.trim() !== "") {

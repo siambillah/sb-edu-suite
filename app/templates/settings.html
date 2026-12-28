@@ -97,25 +97,35 @@
                         </div>
                     </div>
 
-                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-stamp me-1"></i> School Logo &amp; Headmaster Signature</h6>
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-stamp me-1"></i> School Logo &amp; Official Signatures</h6>
                     <div class="row g-3 mb-4 align-items-center">
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">School Logo (PNG / JPG)</label>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">School Logo (PNG / JPG — Watermark)</label>
                             <input type="file" class="form-control form-control-sm" name="school_logo" accept=".png,.jpg,.jpeg,.webp,.svg">
                             {% if setting.school_logo %}
                                 <div class="mt-2 p-2 border rounded bg-light d-inline-block">
-                                    <img src="{{ url_for('static', filename=setting.school_logo) }}" alt="Logo" style="height: 50px; object-fit: contain;">
-                                    <span class="badge bg-success ms-2">Active Logo</span>
+                                    <img src="{{ url_for('static', filename=setting.school_logo) }}" alt="Logo" style="height: 46px; object-fit: contain;">
+                                    <span class="badge bg-success ms-1">Active</span>
                                 </div>
                             {% endif %}
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Headmaster Signature (Transparent PNG recommended)</label>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Class Teacher / জিম্মাদারের স্বাক্ষর (PNG)</label>
+                            <input type="file" class="form-control form-control-sm" name="class_teacher_signature" accept=".png,.jpg,.jpeg,.webp,.svg">
+                            {% if setting.class_teacher_signature %}
+                                <div class="mt-2 p-2 border rounded bg-light d-inline-block">
+                                    <img src="{{ url_for('static', filename=setting.class_teacher_signature) }}" alt="Teacher Signature" style="height: 38px; object-fit: contain;">
+                                    <span class="badge bg-success ms-1">Active</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Headmaster / মুহতামীমের স্বাক্ষর (PNG)</label>
                             <input type="file" class="form-control form-control-sm" name="principal_signature" accept=".png,.jpg,.jpeg,.webp,.svg">
                             {% if setting.principal_signature %}
                                 <div class="mt-2 p-2 border rounded bg-light d-inline-block">
-                                    <img src="{{ url_for('static', filename=setting.principal_signature) }}" alt="Signature" style="height: 42px; object-fit: contain;">
-                                    <span class="badge bg-success ms-2">Active Signature</span>
+                                    <img src="{{ url_for('static', filename=setting.principal_signature) }}" alt="Signature" style="height: 38px; object-fit: contain;">
+                                    <span class="badge bg-success ms-1">Active</span>
                                 </div>
                             {% endif %}
                         </div>
@@ -200,12 +210,12 @@
                         <div class="col-md-4">
                             <label class="form-label fw-semibold small">বাংলা ফন্ট নির্বাচন (Bangla Font)</label>
                             <select name="bangla_font_choice" class="form-select form-select-sm">
-                                <option value="hind_siliguri" {% if (setting.bangla_font_choice or 'hind_siliguri') == 'hind_siliguri' %}selected{% endif %}>Hind Siliguri — আধুনিক ও পরিচ্ছন্ন (ডিফল্ট)</option>
+                                {% for cf in available_custom_fonts %}
+                                <option value="custom:{{ cf.filename }}" {% if (setting.bangla_font_choice or 'custom:Bornomala-Regular.ttf') == 'custom:' ~ cf.filename %}selected{% endif %}>{{ '★ ' if 'bornomala' in cf.filename|lower else '' }}কাস্টম ফন্ট: {{ cf.label }} ({{ cf.filename }}){{ ' — ডিফল্ট' if cf.filename == 'Bornomala-Regular.ttf' else '' }}</option>
+                                {% endfor %}
+                                <option value="hind_siliguri" {% if setting.bangla_font_choice == 'hind_siliguri' %}selected{% endif %}>Hind Siliguri — আধুনিক ও পরিচ্ছন্ন</option>
                                 <option value="tiro_bangla" {% if setting.bangla_font_choice == 'tiro_bangla' %}selected{% endif %}>Tiro Bangla — ঐতিহ্যবাহী ছাপাখানার ফন্ট</option>
                                 <option value="noto_sans_bengali" {% if setting.bangla_font_choice == 'noto_sans_bengali' %}selected{% endif %}>Noto Sans Bengali — গুগল স্যান্স বাংলা</option>
-                                {% for cf in available_custom_fonts %}
-                                <option value="custom:{{ cf.filename }}" {% if setting.bangla_font_choice == 'custom:' ~ cf.filename %}selected{% endif %}>কাস্টম ফন্ট: {{ cf.label }} ({{ cf.filename }})</option>
-                                {% endfor %}
                             </select>
                             <small class="text-muted">লিপিঘর বা অন্য ব্যক্তিগত ফন্ট ব্যবহার করতে `.ttf`/`.woff2` ফাইল <code>app/static/fonts/custom/</code> ফোল্ডারে রাখলেই এখানে দেখাবে।</small>
                         </div>
@@ -217,7 +227,7 @@
                             <div class="mb-2">
                                 <label class="form-label fw-semibold small">লেটারহেড বা প্যাডের ছবি আপলোড (PNG / JPG — A4 প্রিন্ট কোয়ালিটি)</label>
                                 <input type="file" name="letterhead_image" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp">
-                                <small class="text-muted">নোটিশ, প্রশংসাপত্র, ছাড়পত্র ও প্রশ্নপত্র প্রিন্ট করার সময় এই লেটারহেড স্বয়ংক্রিয়ভাবে যুক্ত হবে।</small>
+                                <small class="text-muted">মার্কশিট, নোটিশ, প্রশংসাপত্র, ছাড়পত্র ও প্রশ্নপত্র প্রিন্ট করার সময় এই লেটারহেড স্বয়ংক্রিয়ভাবে যুক্ত হবে।</small>
                             </div>
                             <div class="row g-2 mt-1">
                                 <div class="col-sm-7">
@@ -230,6 +240,14 @@
                                 <div class="col-sm-5">
                                     <label class="form-label fw-semibold small">উপরের মার্জিন (mm)</label>
                                     <input type="number" name="letterhead_top_margin_mm" min="10" max="120" class="form-control form-control-sm" value="{{ setting.letterhead_top_margin_mm or 38 }}">
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-semibold small">মার্কশিট বিভাগ (Department)</label>
+                                    <input type="text" name="marksheet_department" class="form-control form-control-sm" value="{{ setting.marksheet_department or '' }}" placeholder="যেমন: নূরানী কিন্ডারগার্ডেন">
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-semibold small">ফলাফল প্রকাশের তারিখ (Publish Date)</label>
+                                    <input type="text" name="marksheet_publish_date" class="form-control form-control-sm" value="{{ setting.marksheet_publish_date or '' }}" placeholder="যেমন: ১০/০৯/২০২৬ ইং">
                                 </div>
                             </div>
                             {% if setting.letterhead_image %}

@@ -21,6 +21,7 @@ env/
 tenants/
 instance/
 .secret_key
+DSMM/
 
 # Secrets & Credentials (NEVER COMMIT)
 .env

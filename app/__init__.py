@@ -177,10 +177,13 @@ def ensure_database_schema_for_engine(engine):
             ("sms_api_key", "VARCHAR(150)"),
             ("institution_type", "VARCHAR(30) DEFAULT 'school'"),
             ("ui_theme_preset", "VARCHAR(30) DEFAULT 'slate_blue'"),
-            ("bangla_font_choice", "VARCHAR(120) DEFAULT 'hind_siliguri'"),
+            ("bangla_font_choice", "VARCHAR(120) DEFAULT 'custom:Bornomala-Regular.ttf'"),
             ("letterhead_image", "VARCHAR(255)"),
             ("letterhead_mode", "VARCHAR(20) DEFAULT 'header_only'"),
             ("letterhead_top_margin_mm", "INTEGER DEFAULT 38"),
+            ("class_teacher_signature", "VARCHAR(255)"),
+            ("marksheet_department", "VARCHAR(120)"),
+            ("marksheet_publish_date", "VARCHAR(40)"),
             ("school_name_bn", "VARCHAR(180)"),
             ("school_address_bn", "VARCHAR(300)"),
             ("principal_photo", "VARCHAR(255)"),
@@ -560,6 +563,39 @@ def create_app():
                     items.append({'filename': fname, 'label': label, 'format': fmt})
         return items
 
+    def _resolve_custom_font_pair(custom_fonts, target_fname):
+        reg_item = None
+        bold_item = None
+        by_lower = {cf['filename'].lower(): cf for cf in custom_fonts}
+        reg_item = by_lower.get((target_fname or '').lower())
+        if not reg_item:
+            return None, None
+        base, ext = os.path.splitext(reg_item['filename'])
+        low_base = base.lower()
+        # Pair Regular <-> Bold sibling automatically (e.g., Bornomala-Regular.ttf <-> Bornomala-Bold.ttf)
+        if low_base.endswith('-regular') or low_base.endswith('_regular') or low_base.endswith(' regular'):
+            prefix = base[:-8]
+            for sep in ('-', '_', ' '):
+                cand = by_lower.get(f"{prefix}{sep}bold{ext}".lower())
+                if cand:
+                    bold_item = cand
+                    break
+        elif low_base.endswith('-bold') or low_base.endswith('_bold') or low_base.endswith(' bold'):
+            bold_item = reg_item
+            prefix = base[:-5]
+            for sep in ('-', '_', ' '):
+                cand = by_lower.get(f"{prefix}{sep}regular{ext}".lower())
+                if cand:
+                    reg_item = cand
+                    break
+        else:
+            for sep in ('-', '_', ' '):
+                cand = by_lower.get(f"{base}{sep}bold{ext}".lower())
+                if cand:
+                    bold_item = cand
+                    break
+        return reg_item, bold_item
+
     @app.context_processor
     def _inject_ui_theme_and_fonts():
         from app.services.tenant_service import get_tenant_setting
@@ -571,6 +607,12 @@ def create_app():
         accent = (getattr(st, 'ui_theme_preset', None) or 'slate_blue').strip()
         if accent not in ('slate_blue', 'madrasa_emerald', 'warm_indigo', 'minimal_charcoal'):
             accent = 'slate_blue'
+        custom_fonts = _list_custom_fonts()
+        default_font_choice = (
+            'custom:Bornomala-Regular.ttf'
+            if any(cf['filename'] == 'Bornomala-Regular.ttf' for cf in custom_fonts)
+            else 'hind_siliguri'
+        )
         font_choice = (getattr(st, 'bangla_font_choice', None) or '').strip()
         # Global fallback: if this tenant/page has no custom font selected, inherit from main/any configured custom font
         if not font_choice or font_choice == 'hind_siliguri':
@@ -587,16 +629,13 @@ def create_app():
                     font_choice = global_st.bangla_font_choice.strip()
             except Exception:
                 pass
-        if not font_choice:
-            font_choice = 'hind_siliguri'
-        custom_fonts = _list_custom_fonts()
+        if not font_choice or (font_choice == 'hind_siliguri' and default_font_choice.startswith('custom:')):
+            font_choice = default_font_choice
         custom_font_item = None
+        custom_font_bold_item = None
         if font_choice.startswith('custom:'):
             target_fname = font_choice.split(':', 1)[1]
-            for cf in custom_fonts:
-                if cf['filename'] == target_fname:
-                    custom_font_item = cf
-                    break
+            custom_font_item, custom_font_bold_item = _resolve_custom_font_pair(custom_fonts, target_fname)
         import hashlib
         from app.services.i18n import get_current_lang
         _lang = get_current_lang()
@@ -614,6 +653,7 @@ def create_app():
             'active_ui_accent': accent,
             'active_bangla_font': font_choice,
             'active_custom_font_item': custom_font_item,
+            'active_custom_font_bold_item': custom_font_bold_item,
             'display_school_name': _disp_name,
             'display_school_address': (_a_bn if (_lang == 'bn' and _a_bn) else (_a_en or _a_bn)),
             'pwa_ver': _pwa_ver,
@@ -629,12 +669,14 @@ def create_app():
     app.context_processor(inject_module_context)
     app.context_processor(inject_i18n_context)
     app.context_processor(inject_governance_context)
+    from app.services.result_engine import format_ordinal_bn
     app.jinja_env.globals.update(
         _=translate,
         t=translate,
         to_bn_digits=to_bn_digits,
         format_num=format_num,
         format_currency=format_currency,
+        format_ordinal_bn=format_ordinal_bn,
     )
 
     # --- Static Caching & Built-in Pure-Python Gzip Compression ---

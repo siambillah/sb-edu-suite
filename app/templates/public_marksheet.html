@@ -1,18 +1,21 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang or 'en' }}">
+<html lang="{{ current_lang or 'en' }}" data-accent="{{ active_ui_accent or 'slate_blue' }}" data-font="{{ 'custom' if (active_bangla_font or '').startswith('custom:') else 'standard' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ _('Marksheet') }} - {{ student_data.info.name_en }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm2">
+    {% include '_font_head.html' %}
     <script src="{{ url_for('static', filename='vendor/html2pdf/html2pdf.bundle.min.js') }}"></script>
 </head>
-<body class="bg-light pt-4">
+{% set _fc = active_bangla_font or 'custom:Bornomala-Regular.ttf' %}
+{% set _font_cls = 'font-bn-custom' if _fc.startswith('custom:') else ('font-bn-tiro' if _fc == 'tiro_bangla' else ('font-bn-noto' if _fc == 'noto_sans_bengali' else 'font-bn-hind')) %}
+<body class="bg-light pt-4 {{ _font_cls }}">
 
 <div class="container">
-    <div class="d-flex justify-content-between align-items-center mb-4 d-print-none">
+    <div class="d-flex justify-content-between align-items-center mb-4 d-print-none mx-auto" style="max-width: 210mm;">
         <a href="/" class="btn btn-secondary fw-bold"><i class="fas fa-arrow-left me-2"></i> {{ _('Back to Search') }}</a>
         <div class="d-flex align-items-center gap-2">
             {% if student_data.is_verified %}
@@ -24,110 +27,44 @@
     </div>
 
     <!-- MARKSHEET CONTAINER -->
-    <div class="sb-print-frame p-4 mx-auto mb-5 shadow-lg" style="max-width: 900px;">
-        {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
-            <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" alt="">
-        {% endif %}
-        <!-- HEADER WITH LOGO & QR CODE -->
-        <div class="row align-items-center border-bottom border-2 border-dark pb-3 mb-4">
-            <div class="col-2 text-start">
-                {% if system_settings and system_settings.school_logo %}
-                    <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="School Logo" style="max-height: 75px; max-width: 75px; object-fit: contain;">
-                {% else %}
-                    <i class="fas fa-graduation-cap fa-3x text-dark"></i>
-                {% endif %}
-            </div>
-            <div class="col-8 text-center">
-                <h2 class="text-uppercase fw-bolder mb-1">{{ system_settings.school_name if system_settings and system_settings.school_name else 'School Name' }}</h2>
-                <p class="mb-1 fw-bold">{{ system_settings.school_address if system_settings and system_settings.school_address else 'School Address' }}</p>
-                <h4 class="mt-2 text-decoration-underline font-monospace fw-bold mb-0">{{ student_data.exam_name }}</h4>
-            </div>
-            <div class="col-2 text-end">
-                {% if student_data.info.student_uid %}
-                <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=student_data.info.student_uid, _external=True)) }}"
-                     alt="QR Verify" class="border border-dark p-1 bg-white" style="width: 72px; height: 72px;">
-                <div class="small text-muted" style="font-size: 0.65rem;">{{ _('Verified QR') }}</div>
-                {% endif %}
-            </div>
-        </div>
-        
-        <!-- STUDENT INFO -->
-        <div class="row mb-4">
-            <div class="col-8">
-                <table class="table table-sm table-borderless mb-0 fw-bold">
-                    <tr><td width="35%" class="text-muted">{{ _('Student Name') }}</td><td>: <span class="fs-5 text-dark">{{ student_data.info.name_en }}</span></td></tr>
-                    <tr><td class="text-muted">{{ _('Unique Student ID') }}</td><td>: <span class="font-monospace text-success">{{ student_data.info.student_uid or 'N/A' }}</span></td></tr>
-                    <tr><td class="text-muted">{{ _('Class') }}</td><td>: {{ student_data.class_name }} ({{ _('Session') }}: {{ format_num(student_data.info.session_year or '2025') }})</td></tr>
-                    <tr><td class="text-muted">{{ _('Class Roll') }}</td><td>: <span class="text-primary">{{ format_num(student_data.info.roll_number) }}</span></td></tr>
-                    <tr><td class="text-muted">{{ _('Merit Position') }}</td><td>: <span class="badge bg-dark">{{ student_data.position }}</span></td></tr>
-                    {% if student_data.attendance and student_data.attendance.total_days > 0 %}
-                    <tr><td class="text-muted">{{ _('Attendance') }}</td><td>: <span class="text-success">{{ format_num(student_data.attendance.effective_present) }}/{{ format_num(student_data.attendance.total_days) }} {{ _('Days') }} ({{ format_num(student_data.attendance.percentage) }}%)</span></td></tr>
-                    {% endif %}
-                </table>
-            </div>
-            <div class="col-4 text-end">
-                <img src="{{ student_avatar_url(student_data.info) }}" 
-                     class="img-thumbnail border-2 border-dark" style="width: 100px; height: 120px; object-fit: cover;">
-            </div>
-        </div>
-        
-        <!-- MARKS TABLE -->
-        <table class="table table-bordered border-dark text-center align-middle mb-4" style="border-width: 2px;">
-            <thead class="table-light border-dark">
-                <tr>
-                    <th width="30%" class="text-start ps-3">{{ _('Subject Name') }}</th>
-                    <th>{{ _('Full Marks') }}</th>
-                    <th>{{ _('Monthly') }}</th>
-                    <th>{{ _('Semester') }}</th>
-                    <th>{{ _('Total') }}</th>
-                    <th>{{ _('Grade') }}</th>
-                    <th>{{ _('GPA') }}</th>
-                </tr>
-            </thead>
-            <tbody class="border-dark fw-semibold">
-                {% for row in student_data.results %}
-                <tr>
-                    <td class="text-start ps-3">{{ row.subject_name }}</td>
-                    <td>{{ format_num(row.full_marks) }}</td>
-                    <td>{{ format_num(row.monthly_mark) }}</td>
-                    <td>{{ format_num(row.semester_mark) }}</td>
-                    <td class="fw-bolder">{{ format_num(row.total) }}</td>
-                    <td class="fw-bold {% if row.is_fail %}text-danger{% endif %}">{{ row.grade }}</td>
-                    <td class="fw-bold {% if row.is_fail %}text-danger{% endif %}">{{ format_num(row.gpa) }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot class="table-light border-dark fw-bold">
-                <tr>
-                    <td class="text-end pe-3">{{ _('Full Marks') }} :</td>
-                    <td>{{ format_num(student_data.full_marks_total) }}</td>
-                    <td colspan="2" class="text-end pe-3 fs-6">{{ _('Total Obtained') }} ({{ format_num(student_data.average_pct) }}%) :</td>
-                    <td class="fs-5">{{ format_num(student_data.total_obtained) }}</td>
-                    <td class="fs-5 {% if student_data.failed_subjects > 0 and student_data.final_gpa == 0.0 %}text-danger{% endif %}">{{ student_data.final_grade }}</td>
-                    <td class="fs-5 {% if student_data.failed_subjects > 0 and student_data.final_gpa == 0.0 %}text-danger{% endif %}">{{ format_num("%.2f"|format(student_data.final_gpa)) }}</td>
-                </tr>
-            </tfoot>
-        </table>
-        
-        <div class="row mt-5 pt-4 text-center text-dark align-items-end">
-            <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto mb-1"><span class="fw-bold">{{ _('Class Teacher') }}</span></div>
-            <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto mb-1"><span class="fw-bold">{{ _('Guardian') }}</span></div>
-            <div class="col-4">
-                {% if system_settings and system_settings.principal_signature %}
-                    <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" style="max-height: 45px; object-fit: contain;" class="d-block mx-auto mb-1">
-                {% endif %}
-                <hr class="border-dark border-2 w-75 mx-auto mb-1">
-                <span class="fw-bold">{{ _('Headmaster') }}</span>
-            </div>
-        </div>
-    </div>
+    {% set ms_student = student_data.info %}
+    {% set ms_class_name = student_data.class_name %}
+    {% set ms_section_name = student_data.section_name or 'N/A' %}
+    {% set ms_exam_name = student_data.exam_name %}
+    {% set ms_exam_year = student_data.exam_year or student_data.info.session_year %}
+    {% set _rows_ns = namespace(items=[]) %}
+    {% for r in student_data.results %}
+        {% set _ = _rows_ns.items.append({
+            'subject_name': r.subject_name,
+            'full_marks': r.full_marks,
+            'monthly': r.monthly_mark,
+            'semester': r.semester_mark,
+            'total': r.total,
+            'grade': r.grade,
+            'gpa': r.gpa,
+            'is_fail': r.is_fail
+        }) %}
+    {% endfor %}
+    {% set ms_results = _rows_ns.items %}
+    {% set ms_full_marks = student_data.full_marks_total %}
+    {% set ms_total_obtained = student_data.total_obtained %}
+    {% set ms_average_pct = student_data.average_pct %}
+    {% set ms_final_gpa = student_data.final_gpa %}
+    {% set ms_final_grade = student_data.final_grade %}
+    {% set ms_failed_subjects = student_data.failed_subjects %}
+    {% set ms_rank = student_data.rank %}
+    {% set ms_position = student_data.position %}
+    {% set ms_total_students = student_data.total_students %}
+    {% set ms_has_monthly = student_data.has_monthly_any %}
+    {% set ms_attendance = student_data.attendance %}
+    {% include '_marksheet_card.html' %}
 </div>
 
 <style>
     @media print {
-        body { background: white; }
+        body { background: white; padding-top: 0 !important; }
+        .container { max-width: 100% !important; padding: 0 !important; }
         .d-print-none { display: none !important; }
-        .table-light th, .table-light td { background-color: #f8f9fa !important; -webkit-print-color-adjust: exact; }
     }
 </style>
 <script>

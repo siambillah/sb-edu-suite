@@ -329,6 +329,9 @@ class SystemSetting(db.Model):
     enable_google_sync = db.Column(db.Boolean, default=False)
     school_logo = db.Column(db.String(255), nullable=True)
     principal_signature = db.Column(db.String(255), nullable=True)
+    class_teacher_signature = db.Column(db.String(255), nullable=True)
+    marksheet_department = db.Column(db.String(120), nullable=True)
+    marksheet_publish_date = db.Column(db.String(40), nullable=True)
     # Phase 1 & Phase 3 Settings
     active_session = db.Column(db.String(10), default='2026')
     id_card_color = db.Column(db.String(20), default='#0d3b66')
@@ -366,7 +369,7 @@ class SystemSetting(db.Model):
     # Minimalist UI Theme, Typography & Custom Letterhead/Pad Settings
     institution_type = db.Column(db.String(30), default='school')             # school, qawmi, alia
     ui_theme_preset = db.Column(db.String(30), default='slate_blue')          # slate_blue, madrasa_emerald, warm_indigo, minimal_charcoal
-    bangla_font_choice = db.Column(db.String(120), default='hind_siliguri')   # hind_siliguri, tiro_bangla, noto_sans_bengali, custom:<filename>
+    bangla_font_choice = db.Column(db.String(120), default='custom:Bornomala-Regular.ttf')   # custom:Bornomala-Regular.ttf, hind_siliguri, tiro_bangla, noto_sans_bengali, custom:<filename>
     letterhead_image = db.Column(db.String(255), nullable=True)
     letterhead_mode = db.Column(db.String(20), default='header_only')         # header_only, full_page_bg
     letterhead_top_margin_mm = db.Column(db.Integer, default=38)

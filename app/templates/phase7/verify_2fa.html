@@ -7,7 +7,8 @@
     <title>{{ _('2FA Verification') }} - {{ display_school_name or 'SB EduSuite' }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm2">
+    {% include '_font_head.html' %}
     <style>
         body {
             background-color: var(--sb-bg);

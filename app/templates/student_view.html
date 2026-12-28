@@ -18,6 +18,13 @@
             <i class="fas fa-certificate me-1"></i>{{ _('TC / Testimonial') }}
         </a>
         <a href="{{ url_for('students.edit_student', id=student.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit me-1"></i>{{ _('Edit') }}</a>
+        {% if current_user.role in ('admin', 'superadmin') %}
+        <form action="{{ url_for('students.delete_student', id=student.id) }}" method="POST" class="d-inline"
+              data-student-name="{{ student.name_en or '' }}"
+              onsubmit="return confirm('শিক্ষার্থী &quot;' + (this.dataset.studentName || '') + '&quot;-কে স্থায়ীভাবে ডিলিট করতে চান?');">
+            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt me-1"></i>{{ _('Delete') }}</button>
+        </form>
+        {% endif %}
         <a href="{{ url_for('students.students_list') }}" class="btn btn-sm btn-secondary"><i class="fas fa-arrow-left me-1"></i>{{ _('Back') }}</a>
     </div>
 </div>

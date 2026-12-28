@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import zipfile
 from PIL import Image
 from werkzeug.utils import secure_filename
@@ -10,7 +11,9 @@ from sqlalchemy.orm import joinedload
 from app import db
 from app.models import (
     ClassLevel, Section, Subject, Exam, Student, Mark, SystemSetting,
-    FeePayment, OnlineAdmission, PaymentTransaction,
+    Attendance, FeePayment, OnlineAdmission, PaymentTransaction,
+    HifzProgress, HostelAllocation, StudentLeaveRequest, LibraryIssue,
+    StudentFeeWaiver, TransportAllocation, InventoryTransaction, GuardianFeedback,
     format_roll_2digit, get_class_code_for_id, generate_student_uid, log_activity
 )
 from app.paths import get_uploads_dir
@@ -497,30 +500,188 @@ def edit_student(id):
     return render_template('student_form.html', student=student, classes=classes, sections=sections)
 
 
+_CLASS_SYNONYM_GROUPS = [
+    ('Pre-Play', '05', {'pre play', 'preplay', 'প্রি প্লে', 'প্রিপ্লে', 'প্রি প্লে শ্রেণি'}),
+    ('Play', '10', {'play', 'play group', 'playgroup', 'class play', 'প্লে', 'প্লে গ্রুপ', 'প্লে শ্রেণি'}),
+    ('Nursery', '20', {'nursery', 'class nursery', 'নার্সারী', 'নার্সারী শ্রেণি'}),
+    ('KG', '25', {'kg', 'k.g', 'k.g.', 'kg 1', 'কেজি', 'কেজি শ্রেণি'}),
+    ('Class 1', '30', {'class 1', 'class 01', 'class one', 'one', '1st', 'class 1st', 'প্রথম', 'প্রথম শ্রেণি', '১ম', '১ম শ্রেণি'}),
+    ('Class 2', '40', {'class 2', 'class 02', 'class two', 'two', '2nd', 'class 2nd', 'দ্বিতীয়', 'দ্বিতীয় শ্রেণি', '২য়', '২য় শ্রেণি'}),
+    ('Class 3', '50', {'class 3', 'class 03', 'class three', 'three', '3rd', 'class 3rd', 'তৃতীয়', 'তৃতীয় শ্রেণি', '৩য়', '৩য় শ্রেণি'}),
+    ('Class 4', '60', {'class 4', 'class 04', 'class four', 'four', '4th', 'class 4th', 'চতুর্থ', 'চতুর্থ শ্রেণি', '৪র্থ', '৪র্থ শ্রেণি'}),
+    ('Class 5', '70', {'class 5', 'class 05', 'class five', 'five', '5th', 'class 5th', 'পঞ্চম', 'পঞ্চম শ্রেণি', '৫ম', '৫ম শ্রেণি'}),
+    ('Class 6', '80', {'class 6', 'class 06', 'class six', 'six', '6th', 'ষষ্ঠ', 'ষষ্ঠ শ্রেণি', '৬ষ্ঠ', '৬ষ্ঠ শ্রেণি'}),
+    ('Class 7', '90', {'class 7', 'class 07', 'class seven', 'seven', '7th', 'সপ্তম', 'সপ্তম শ্রেণি', '৭ম', '৭ম শ্রেণি'}),
+    ('Class 8', '95', {'class 8', 'class 08', 'class eight', 'eight', '8th', 'অষ্টম', 'অষ্টম শ্রেণি', '৮ম', '৮ম শ্রেণি'}),
+]
+
+_DEFAULT_CODE_TO_CLASS_NAME = {
+    '05': 'Pre-Play', '10': 'Play', '20': 'Nursery',
+    '30': 'Class 1', '40': 'Class 2', '50': 'Class 3',
+    '60': 'Class 4', '70': 'Class 5', '80': 'Class 6', '90': 'Class 7',
+}
+
+
+def _normalize_class_label(raw_val):
+    s = str(raw_val or '').strip()
+    # Strip folder ordering prefix like "01_Play" or "03_Class_1"
+    s = re.sub(r'^\d{1,2}[_\-\s]+(?=[A-Za-z\u0980-\u09FF])', '', s)
+    # Normalize common Bengali orthographic variants
+    s = (
+        s.replace('য়', 'য়')
+        .replace('ড়', 'ড়')
+        .replace('ঢ়', 'ঢ়')
+        .replace('শ্রেণী', 'শ্রেণি')
+        .replace('নার্সারি', 'নার্সারী')
+        .replace('দ্বিতীয়', 'দ্বিতীয়')
+        .replace('তৃতীয়', 'তৃতীয়')
+    )
+    s = s.replace('_', ' ').replace('-', ' ')
+    return re.sub(r'\s+', ' ', s).strip().lower()
+
+
+def _class_group_info(norm_name):
+    for canon_name, canon_code, aliases in _CLASS_SYNONYM_GROUPS:
+        if norm_name in aliases:
+            return canon_name, canon_code, aliases
+    return None, None, None
+
+
+def _match_existing_class(raw_val, scoped_classes, allow_id=True):
+    """Match an existing ClassLevel by explicit numeric ID (legacy) or exact/synonym class name.
+    NEVER matches an unrelated class solely by class_code (prevents Pre-Play/Play code-shift collisions)."""
+    if raw_val is None:
+        return None
+    raw_s = str(raw_val).strip()
+    if not raw_s:
+        return None
+    scoped_ids = {c.id for c in scoped_classes}
+    if allow_id and raw_s.isdigit():
+        as_int = safe_int(raw_s)
+        if as_int in scoped_ids:
+            return as_int
+    norm = _normalize_class_label(raw_s)
+    if not norm:
+        return None
+    # Pass 1: exact normalized name match
+    for c in scoped_classes:
+        if _normalize_class_label(c.name) == norm:
+            return c.id
+    # Pass 2: synonym group match (e.g. "Class 1" <-> "One" <-> "প্রথম", never "Play" <-> "Pre-Play")
+    _canon, _code, aliases = _class_group_info(norm)
+    if aliases:
+        for c in scoped_classes:
+            cn = _normalize_class_label(c.name)
+            if cn in aliases:
+                return c.id
+    return None
+
+
+def _next_unique_class_code(scoped_classes, preferred_code=None):
+    used = {str(c.class_code or '').strip() for c in scoped_classes if c.class_code}
+    if preferred_code and str(preferred_code) not in used:
+        return str(preferred_code)
+    max_c = 0
+    for code in used:
+        v = safe_int(code)
+        if v and v > max_c:
+            max_c = v
+    cand = max_c + 10 if max_c >= 10 else 10
+    while f"{cand:02d}" in used:
+        cand += 5
+    return f"{cand:02d}"
+
+
+def _delete_students_fk_safe(students_list_objs):
+    """Deletes one or more Student rows safely under PRAGMA foreign_keys=ON."""
+    ids = [s.id for s in students_list_objs if s is not None]
+    if not ids:
+        return 0
+    OnlineAdmission.query.filter(OnlineAdmission.student_id.in_(ids)).update(
+        {OnlineAdmission.student_id: None}, synchronize_session=False
+    )
+    LibraryIssue.query.filter(LibraryIssue.student_id.in_(ids)).update(
+        {LibraryIssue.student_id: None}, synchronize_session=False
+    )
+    InventoryTransaction.query.filter(InventoryTransaction.student_id.in_(ids)).update(
+        {InventoryTransaction.student_id: None}, synchronize_session=False
+    )
+    GuardianFeedback.query.filter(GuardianFeedback.student_id.in_(ids)).update(
+        {GuardianFeedback.student_id: None}, synchronize_session=False
+    )
+    fp_ids = [r[0] for r in db.session.query(FeePayment.id).filter(FeePayment.student_id.in_(ids)).all()]
+    if fp_ids:
+        PaymentTransaction.query.filter(PaymentTransaction.fee_payment_id.in_(fp_ids)).update(
+            {PaymentTransaction.fee_payment_id: None}, synchronize_session=False
+        )
+    PaymentTransaction.query.filter(PaymentTransaction.student_id.in_(ids)).update(
+        {PaymentTransaction.student_id: None}, synchronize_session=False
+    )
+    # Delete mandatory child records cleanly before removing Student rows
+    for child_model in (
+        Mark, Attendance, FeePayment, HifzProgress, HostelAllocation,
+        StudentLeaveRequest, StudentFeeWaiver, TransportAllocation,
+    ):
+        child_model.query.filter(child_model.student_id.in_(ids)).delete(synchronize_session=False)
+
+    for st in students_list_objs:
+        db.session.delete(st)
+    return len(ids)
+
+
 @students_bp.route('/student/delete/<int:id>', methods=['POST'])
 @login_required
 @admin_required
 def delete_student(id):
     student = get_scoped_or_404(Student, id)
     name = student.name_en
-
-    # FK-safe cleanup (PRAGMA foreign_keys=ON compliance)
-    OnlineAdmission.query.filter_by(student_id=student.id).update(
-        {OnlineAdmission.student_id: None}, synchronize_session=False
-    )
-    fp_ids = [r[0] for r in db.session.query(FeePayment.id).filter_by(student_id=student.id).all()]
-    if fp_ids:
-        PaymentTransaction.query.filter(PaymentTransaction.fee_payment_id.in_(fp_ids)).update(
-            {PaymentTransaction.fee_payment_id: None}, synchronize_session=False
-        )
-    PaymentTransaction.query.filter_by(student_id=student.id).update(
-        {PaymentTransaction.student_id: None}, synchronize_session=False
-    )
-
-    db.session.delete(student)
+    _delete_students_fk_safe([student])
     db.session.commit()
     log_activity("STUDENT_DELETED", "Student", id, f"Deleted student {name}")
     flash(f'🗑️ Student "{name}" deleted successfully.', 'info')
+    return redirect(url_for('students.students_list'))
+
+
+@students_bp.route('/students/bulk-delete', methods=['POST'])
+@login_required
+@admin_required
+def bulk_delete_students():
+    """নির্বাচিত একাধিক শিক্ষার্থী অথবা নির্দিষ্ট ক্লাস ও সেশনের সকল শিক্ষার্থী এক ক্লিকে নিরাপদে ডিলিট করে।"""
+    mode = (request.form.get('delete_mode') or 'selected').strip().lower()
+    st_q = scope_model_query(Student.query, Student)
+
+    if mode == 'by_class':
+        del_cid = safe_int(request.form.get('delete_class_id'))
+        del_sess = (request.form.get('delete_session_year') or '').strip()
+        if not del_cid:
+            flash('⚠️ ডিলিট করার জন্য অনুগ্রহ করে একটি ক্লাস নির্বাচন করুন।', 'warning')
+            return redirect(url_for('students.students_list'))
+        cls_obj = get_scoped_or_404(ClassLevel, del_cid)
+        q = st_q.filter_by(class_id=del_cid)
+        if del_sess:
+            q = q.filter_by(session_year=del_sess)
+        targets = q.all()
+        if not targets:
+            flash('ℹ️ নির্বাচিত ক্লাস/সেশনে কোনো শিক্ষার্থী পাওয়া যায়নি।', 'info')
+            return redirect(url_for('students.students_list'))
+        count = _delete_students_fk_safe(targets)
+        db.session.commit()
+        sess_lbl = f" ({del_sess})" if del_sess else " (All Sessions)"
+        log_activity("STUDENTS_BULK_DELETED", "ClassLevel", del_cid, f"Bulk deleted {count} students from {cls_obj.name}{sess_lbl}")
+        flash(f'🗑️ {cls_obj.name}{sess_lbl} থেকে মোট {count} জন শিক্ষার্থী সফলভাবে ডিলিট করা হয়েছে!', 'success')
+        return redirect(url_for('students.students_list'))
+
+    raw_ids = request.form.getlist('student_ids')
+    clean_ids = [safe_int(x) for x in raw_ids if safe_int(x)]
+    if not clean_ids:
+        flash('⚠️ ডিলিট করার জন্য অন্তত একজন শিক্ষার্থী টিক (✓) দিয়ে নির্বাচন করুন।', 'warning')
+        return redirect(url_for('students.students_list'))
+
+    targets = st_q.filter(Student.id.in_(clean_ids)).all()
+    count = _delete_students_fk_safe(targets)
+    db.session.commit()
+    log_activity("STUDENTS_BULK_DELETED", "Student", str(count), f"Bulk deleted {count} selected students")
+    flash(f'🗑️ নির্বাচিত {count} জন শিক্ষার্থী সফলভাবে ডিলিট করা হয়েছে!', 'success')
     return redirect(url_for('students.students_list'))
 
 
@@ -552,22 +713,70 @@ def import_students():
         )
 
         students_added = 0
+        students_updated = 0
         marks_imported = 0
+        class_counts = {}
 
         scoped_classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
         scoped_class_ids = {c.id for c in scoped_classes}
         fallback_class_id = scoped_classes[0].id if scoped_classes else None
 
+        def _resolve_or_create_class(raw_val):
+            if raw_val is None:
+                return None
+            raw_s = str(raw_val).strip()
+            if not raw_s:
+                return None
+            matched_id = _match_existing_class(raw_s, scoped_classes, allow_id=True)
+            if matched_id:
+                return matched_id
+            # Create missing class cleanly using canonical name and non-colliding class_code
+            norm = _normalize_class_label(raw_s)
+            canon_name, pref_code, _aliases = _class_group_info(norm)
+            final_name = canon_name or raw_s
+            final_code = _next_unique_class_code(scoped_classes, preferred_code=pref_code)
+            tid_c = getattr(g, 'current_tenant_id', None)
+            bid_c = _resolve_write_branch_id()
+            new_cls = ClassLevel(
+                tenant_id=tid_c,
+                branch_id=bid_c,
+                name=final_name,
+                class_code=final_code,
+            )
+            db.session.add(new_cls)
+            db.session.flush()
+            scoped_classes.append(new_cls)
+            scoped_class_ids.add(new_cls.id)
+            return new_cls.id
+
+        def _parse_mark_cell(val):
+            if val is None:
+                return (False, False, 0.0)  # (has_value, is_absent, float_val)
+            s = str(val).strip()
+            if not s or s in ('-', '--', '---', 'None'):
+                return (False, False, 0.0)
+            if s.lower() in ('abs', 'absent', 'a', 'অনুপস্থিত'):
+                return (True, True, 0.0)
+            try:
+                return (True, False, float(s))
+            except ValueError:
+                return (False, False, 0.0)
+
         if is_2025_style:
             class_id = default_class_id if default_class_id in scoped_class_ids else None
             if not class_id:
-                i2_val = str(first_rows.get(2, {}).get('I', '')).strip().lower()
-                sheet_l = first_sheet_name.lower()
-                for c in scoped_classes:
-                    cn = (c.name or '').strip().lower()
-                    if cn and (cn in i2_val or cn in sheet_l):
-                        class_id = c.id
-                        break
+                i2_val = str(first_rows.get(2, {}).get('I', '')).strip()
+                if i2_val:
+                    class_id = _resolve_or_create_class(i2_val)
+                if not class_id:
+                    class_id = _match_existing_class(first_sheet_name, scoped_classes, allow_id=False)
+                if not class_id:
+                    sheet_norm = _normalize_class_label(first_sheet_name)
+                    for c in sorted(scoped_classes, key=lambda x: -len(x.name or '')):
+                        cn = _normalize_class_label(c.name)
+                        if cn and cn in sheet_norm:
+                            class_id = c.id
+                            break
             if not class_id:
                 class_id = fallback_class_id
             if not class_id:
@@ -583,6 +792,13 @@ def import_students():
                     continue
                 roll_2d = format_roll_2digit(row.get('A', '01'))
                 sess = str(row.get('N', default_session) or default_session).strip().split('.')[0]
+                name_bn_val = str(row.get('F', '') or '').strip() or None
+                gender_val = str(row.get('G', '') or '').strip() or None
+                father_val = str(row.get('D', '') or '').strip() or None
+                mother_val = str(row.get('E', '') or '').strip() or None
+                phone_raw = row.get('J')
+                phone_val = str(phone_raw).strip() if phone_raw not in [None, '', 'None'] else None
+                blood_val = str(row.get('L', '') or '').strip() or None
 
                 st = scope_model_query(Student.query, Student).filter_by(
                     class_id=class_id, roll_number=roll_2d, session_year=str(sess)
@@ -598,15 +814,32 @@ def import_students():
                         session_year=str(sess),
                         roll_number=roll_2d,
                         name_en=name_en,
+                        name_bn=name_bn_val,
                         class_id=class_id,
-                        father_name=row.get('D') or None,
-                        mother_name=row.get('E') or None,
-                        phone=row.get('J') if row.get('J') not in [None, '', 'None'] else None,
-                        blood_group=row.get('L') or None
+                        gender=gender_val,
+                        father_name=father_val,
+                        mother_name=mother_val,
+                        phone=phone_val,
+                        blood_group=blood_val,
                     )
                     db.session.add(st)
                     db.session.flush()
                     students_added += 1
+                else:
+                    if name_en:
+                        st.name_en = name_en
+                    if name_bn_val:
+                        st.name_bn = name_bn_val
+                    if father_val:
+                        st.father_name = father_val
+                    if mother_val:
+                        st.mother_name = mother_val
+                    if gender_val:
+                        st.gender = gender_val
+                    if phone_val:
+                        st.phone = phone_val
+                    if blood_val:
+                        st.blood_group = blood_val
                 row_to_student[r_idx] = st
 
             subject_name_map = {
@@ -625,6 +858,17 @@ def import_students():
 
             exams_q = scope_model_query(Exam.query, Exam)
             exams = exams_q.filter_by(year=str(default_session)).order_by(Exam.id.asc()).all()
+            if len(exams) < 2:
+                tid_e = getattr(g, 'current_tenant_id', None)
+                bid_e = _resolve_write_branch_id(class_id)
+                for ex_name, wt in [('1st Semester', 25), ('2nd Semester', 25), ('3rd Semester', 50)]:
+                    if not exams_q.filter_by(name=ex_name, year=str(default_session)).first():
+                        db.session.add(Exam(
+                            tenant_id=tid_e, branch_id=bid_e,
+                            name=ex_name, year=str(default_session), term_weight=wt,
+                        ))
+                db.session.flush()
+                exams = exams_q.filter_by(year=str(default_session)).order_by(Exam.id.asc()).all()
             if not exams:
                 exams = exams_q.order_by(Exam.id.asc()).all()
             e1_id = exams[0].id if len(exams) > 0 else None
@@ -632,71 +876,139 @@ def import_students():
             e3_id = exams[2].id if len(exams) > 2 else None
 
             for sname, srows in sheets[1:]:
-                std_sname = subject_name_map.get(sname.strip().lower())
-                if not std_sname:
+                clean_sname = sname.strip()
+                if not clean_sname or clean_sname.lower() in ('summary', 'result', 'final', 'attendance'):
                     continue
+                std_sname = subject_name_map.get(clean_sname.lower(), clean_sname)
+                sr3 = srows.get(3, {})
+                hdr_c = str(sr3.get('C', '') or '').strip().lower()
+                hdr_d = str(sr3.get('D', '') or '').strip().lower()
+                sheet_has_monthly = ('monthly' in hdr_c or 'মাসিক' in hdr_c) and ('sem' in hdr_d or 'সাম' in hdr_d)
+
                 sub_obj = Subject.query.filter_by(class_id=class_id, name=std_sname).first()
                 if not sub_obj:
-                    continue
+                    # Only auto-create when sheet looks like a subject sheet (Row 3 Col A starts with Roll)
+                    if str(sr3.get('A', '') or '').strip().lower().startswith('roll'):
+                        sub_obj = Subject(
+                            name=std_sname,
+                            class_id=class_id,
+                            has_monthly_exam=sheet_has_monthly,
+                            monthly_full_marks=30 if sheet_has_monthly else 0,
+                            full_marks=100,
+                        )
+                        db.session.add(sub_obj)
+                        db.session.flush()
+                    else:
+                        continue
+                use_monthly_cols = sheet_has_monthly or (sub_obj.has_monthly_exam and ('monthly' in hdr_c or sr3.get('F') is not None))
                 for r_idx, st in row_to_student.items():
                     srow = srows.get(r_idx, {})
-                    if sub_obj.has_monthly_exam:
-                        pairs = [
-                            (e1_id, safe_float(srow.get('C')), safe_float(srow.get('D'))),
-                            (e2_id, safe_float(srow.get('E')), safe_float(srow.get('F'))),
-                            (e3_id, safe_float(srow.get('G')), safe_float(srow.get('H'))),
+                    if not srow:
+                        continue
+                    if use_monthly_cols:
+                        triples = [
+                            (e1_id, _parse_mark_cell(srow.get('C')), _parse_mark_cell(srow.get('D'))),
+                            (e2_id, _parse_mark_cell(srow.get('E')), _parse_mark_cell(srow.get('F'))),
+                            (e3_id, _parse_mark_cell(srow.get('G')), _parse_mark_cell(srow.get('H'))),
                         ]
+                        for ex_id, (hm, ma, mv), (hs, sa, sv) in triples:
+                            if not ex_id or (not hm and not hs):
+                                continue
+                            mk = Mark.query.filter_by(student_id=st.id, subject_id=sub_obj.id, exam_id=ex_id).first()
+                            if not mk:
+                                mk = Mark(student_id=st.id, subject_id=sub_obj.id, exam_id=ex_id)
+                                db.session.add(mk)
+                            mk.monthly_mark = 0.0 if (ma or sa) else mv
+                            mk.semester_mark = 0.0 if (ma or sa) else sv
+                            mk.is_absent = bool(ma or sa)
+                            marks_imported += 1
                     else:
-                        pairs = [
-                            (e1_id, 0.0, safe_float(srow.get('C'))),
-                            (e2_id, 0.0, safe_float(srow.get('D'))),
-                            (e3_id, 0.0, safe_float(srow.get('E'))),
+                        singles = [
+                            (e1_id, _parse_mark_cell(srow.get('C'))),
+                            (e2_id, _parse_mark_cell(srow.get('D'))),
+                            (e3_id, _parse_mark_cell(srow.get('E'))),
                         ]
-                    for ex_id, m_val, sem_val in pairs:
-                        if not ex_id:
-                            continue
-                        mk = Mark.query.filter_by(student_id=st.id, subject_id=sub_obj.id, exam_id=ex_id).first()
-                        if not mk:
-                            mk = Mark(student_id=st.id, subject_id=sub_obj.id, exam_id=ex_id)
-                            db.session.add(mk)
-                        mk.monthly_mark = m_val
-                        mk.semester_mark = sem_val
-                        mk.is_absent = False
-                        marks_imported += 1
+                        for ex_id, (has_v, is_abs, val_f) in singles:
+                            if not ex_id or not has_v:
+                                continue
+                            mk = Mark.query.filter_by(student_id=st.id, subject_id=sub_obj.id, exam_id=ex_id).first()
+                            if not mk:
+                                mk = Mark(student_id=st.id, subject_id=sub_obj.id, exam_id=ex_id)
+                                db.session.add(mk)
+                            mk.monthly_mark = 0.0
+                            mk.semester_mark = 0.0 if is_abs else val_f
+                            mk.is_absent = bool(is_abs)
+                            marks_imported += 1
 
             db.session.commit()
             flash(f'✅ 2025/2026 Full Workbook Imported! {students_added} new students & {marks_imported} mark entries updated.', 'success')
         else:
+            r1_vals = [str(first_rows.get(1, {}).get(chr(ord('A') + i), '') or '').strip().lower() for i in range(12)]
+            has_header = r1_vals[0] in ('roll', 'roll_number', 'roll no', 'রোল') or r1_vals[1].startswith('name')
             for r_idx, row_dict in sorted(first_rows.items()):
-                if r_idx == 1 and str(row_dict.get('A', '')).lower() in ['roll', 'roll_number', 'name_en']:
+                if r_idx == 1 and has_header:
                     continue
-                row = col_dict_to_list(row_dict, 6)
+                row = col_dict_to_list(row_dict, 12)
                 if row[0] and row[1]:
                     roll_2d = format_roll_2digit(row[0])
                     name_en = str(row[1]).strip()
-                    raw_cid = safe_int(row[2])
-                    c_id = raw_cid if raw_cid in scoped_class_ids else (default_class_id if default_class_id in scoped_class_ids else fallback_class_id)
+                    c_id = _resolve_or_create_class(row[2]) if row[2] else None
+                    if not c_id:
+                        c_id = default_class_id if default_class_id in scoped_class_ids else fallback_class_id
                     if not c_id:
                         continue
-                    phone = str(row[3]).strip() if row[3] else None
+                    phone = str(row[3]).strip() if row[3] not in (None, '', 'None') else None
+                    name_bn_val = str(row[4]).strip() if row[4] not in (None, '', 'None') else None
+                    father_val = str(row[5]).strip() if row[5] not in (None, '', 'None') else None
+                    mother_val = str(row[6]).strip() if row[6] not in (None, '', 'None') else None
+                    gender_val = str(row[7]).strip() if row[7] not in (None, '', 'None') else None
+                    sess_val = (str(row[8]).strip().split('.')[0] if row[8] not in (None, '', 'None') else '') or str(default_session)
+
+                    existing_st = scope_model_query(Student.query, Student).filter_by(
+                        class_id=c_id, roll_number=roll_2d, session_year=sess_val
+                    ).first()
+                    cls_label = next((c.name for c in scoped_classes if c.id == c_id), str(c_id))
+                    class_counts[cls_label] = class_counts.get(cls_label, 0) + 1
+                    if existing_st:
+                        existing_st.name_en = name_en
+                        if name_bn_val:
+                            existing_st.name_bn = name_bn_val
+                        if father_val:
+                            existing_st.father_name = father_val
+                        if mother_val:
+                            existing_st.mother_name = mother_val
+                        if gender_val:
+                            existing_st.gender = gender_val
+                        if phone:
+                            existing_st.phone = phone
+                        students_updated += 1
+                        continue
+
                     tid = getattr(g, 'current_tenant_id', None)
                     bid = _resolve_write_branch_id(c_id)
-                    uid = generate_student_uid(default_session, c_id, roll_2d, tenant_id=tid)
+                    uid = generate_student_uid(sess_val, c_id, roll_2d, tenant_id=tid)
                     new_student = Student(
                         tenant_id=tid,
                         branch_id=bid,
                         student_uid=uid,
-                        session_year=str(default_session),
+                        session_year=sess_val,
                         roll_number=roll_2d,
                         name_en=name_en,
+                        name_bn=name_bn_val,
+                        father_name=father_val,
+                        mother_name=mother_val,
+                        gender=gender_val,
                         class_id=c_id,
-                        phone=phone
+                        phone=phone,
                     )
                     db.session.add(new_student)
                     db.session.flush()
                     students_added += 1
             db.session.commit()
-            flash(f'✅ {students_added} students imported with Auto-Generated Unique IDs!', 'success')
+            breakdown = ', '.join(f"{k}: {v}" for k, v in class_counts.items())
+            upd_txt = f", {students_updated} updated" if students_updated else ""
+            brk_txt = f" ({breakdown})" if breakdown else ""
+            flash(f'✅ {students_added} students imported{upd_txt} with Auto-Generated Unique IDs!{brk_txt}', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'Error importing file: {str(e)}', 'danger')
@@ -721,33 +1033,107 @@ def _save_optimized_student_photo(raw_bytes, dest_path):
         return False
 
 
-def _find_student_for_photo_stem(stem, class_id=None, session_year=None):
-    """ফাইলের নাম থেকে শিক্ষার্থী খুঁজে বের করে (যেমন: 20261001.jpg, T2-20261001_Rahim.jpg বা ক্লাস সিলেক্ট থাকলে 01.jpg)।"""
+def _find_student_for_photo_stem(stem, class_id=None, session_year=None, folder_hint=None, scoped_classes=None):
+    """ফাইলের নাম বা ফোল্ডার থেকে শিক্ষার্থী খুঁজে বের করে:
+    - যেকোনো টেন্যান্ট প্রিফিক্স (যেমন: 20261001.jpg -> T4-20261001)
+    - ZIP ফোল্ডার অনুযায়ী (যেমন: Play/01.jpg, Class 1/01.jpg, 01_Play/01.jpg)
+    - ক্লাস সিলেক্ট থাকলে রোল অনুযায়ী (01.jpg, 02.jpg)
+    - স্ট্যান্ডার্ড ৮-ডিজিট আইডি (YYYYCCRR) থেকে ক্লাস-নাম ও রোল অটো-ডিকোড (ক্লাস কোড ভিন্ন হলেও ম্যাচ হবে!)
+    """
     key = str(stem or '').strip()
     if not key:
         return None
     st_q = scope_model_query(Student.query, Student)
-    st = st_q.filter_by(student_uid=key).first()
-    if st:
-        return st
+    tid = getattr(g, 'current_tenant_id', None)
     underscore_tok = key.split('_')[0].strip()
-    if underscore_tok and underscore_tok != key:
-        st = st_q.filter_by(student_uid=underscore_tok).first()
-        if st:
-            return st
     first_tok = underscore_tok.split('-')[0].strip() if underscore_tok else ''
-    if first_tok and first_tok not in (key, underscore_tok):
-        st = st_q.filter_by(student_uid=first_tok).first()
+
+    def _find_by_class_and_roll(cid, roll_raw, sess_pref=None):
+        if not cid:
+            return None
+        roll_2d = format_roll_2digit(roll_raw)
+        q = st_q.filter_by(class_id=cid).filter(
+            db.or_(Student.roll_number == roll_2d, Student.roll_number == str(roll_raw).strip())
+        )
+        if sess_pref:
+            st_exact = q.filter_by(session_year=str(sess_pref)).first()
+            if st_exact:
+                return st_exact
+        return q.order_by(Student.session_year.desc(), Student.id.desc()).first()
+
+    # 1. If ZIP subfolder (e.g. "Play/01.jpg", "Class 1/05.jpg", "02_Nursery/03.jpg") names a class, use it FIRST!
+    if folder_hint and scoped_classes and not class_id:
+        folder_cid = _match_existing_class(folder_hint, scoped_classes, allow_id=False)
+        if folder_cid:
+            st = _find_by_class_and_roll(folder_cid, first_tok or key, sess_pref=session_year)
+            if st:
+                return st
+
+    # 2. If Class dropdown is explicitly selected and filename looks like a roll (e.g. 01.jpg or 01_Name.jpg)
+    if class_id and (first_tok or key).isdigit() and len(first_tok or key) <= 3:
+        st = _find_by_class_and_roll(class_id, first_tok or key, sess_pref=session_year)
         if st:
             return st
-    if class_id:
-        roll_2d = format_roll_2digit(first_tok or key)
-        q = st_q.filter_by(class_id=class_id).filter(
-            db.or_(Student.roll_number == roll_2d, Student.roll_number == first_tok)
-        )
+
+    # 3. Direct & tenant-prefixed UID match (supports 20261001.jpg matching T4-20261001!)
+    uid_candidates = [key]
+    if underscore_tok and underscore_tok not in uid_candidates:
+        uid_candidates.append(underscore_tok)
+    if tid and tid > 1:
+        for base_k in list(uid_candidates):
+            if not base_k.upper().startswith(f"T{tid}-"):
+                uid_candidates.append(f"T{tid}-{base_k}")
+
+    for cand in uid_candidates:
+        q = st_q.filter_by(student_uid=cand)
+        if class_id:
+            q = q.filter_by(class_id=class_id)
         if session_year:
             q = q.filter_by(session_year=str(session_year))
         st = q.first()
+        if st:
+            return st
+
+    # Suffix match for any tenant prefix (e.g. T4-20261001 when file is 20261001.jpg)
+    for base_k in (key, underscore_tok):
+        if base_k and base_k.isdigit() and len(base_k) >= 6:
+            q = st_q.filter(Student.student_uid.like(f"%-{base_k}"))
+            if class_id:
+                q = q.filter_by(class_id=class_id)
+            if session_year:
+                q = q.filter_by(session_year=str(session_year))
+            st = q.first()
+            if st:
+                return st
+
+    # 4. Smart fallback for 8-digit standard UID (YYYYCCRR, e.g. 20261001) when tenant shifted class codes
+    # (e.g. Pre-Play took code 10 and Play has code 20 -> decode '10' as 'Play' by name!)
+    code_tok = underscore_tok if (underscore_tok and underscore_tok.isdigit() and len(underscore_tok) == 8) else (
+        key if (key.isdigit() and len(key) == 8) else None
+    )
+    if code_tok and scoped_classes:
+        yr_part, cc_part, rr_part = code_tok[:4], code_tok[4:6], code_tok[6:8]
+        std_cls_name = _DEFAULT_CODE_TO_CLASS_NAME.get(cc_part)
+        if std_cls_name:
+            resolved_cid = _match_existing_class(std_cls_name, scoped_classes, allow_id=False)
+            if resolved_cid:
+                st = _find_by_class_and_roll(resolved_cid, rr_part, sess_pref=session_year or yr_part)
+                if st:
+                    return st
+
+    # 5. Filename prefix match (e.g. "Play_01.jpg", "Class 1_05.jpg")
+    if '_' in key and scoped_classes:
+        parts = key.rsplit('_', 1)
+        if len(parts) == 2 and parts[1].strip().isdigit():
+            pref_cid = _match_existing_class(parts[0], scoped_classes, allow_id=False)
+            if pref_cid:
+                st = _find_by_class_and_roll(pref_cid, parts[1].strip(), sess_pref=session_year)
+                if st:
+                    return st
+
+    # 6. General roll match if class_id selected
+    if class_id:
+        st = _find_by_class_and_roll(class_id, first_tok or key, sess_pref=session_year)
         if st:
             return st
     return None
@@ -757,7 +1143,7 @@ def _find_student_for_photo_stem(stem, class_id=None, session_year=None):
 @login_required
 @admin_required
 def bulk_upload_photos():
-    """একবারে একাধিক ছবি অথবা ZIP আর্কাইভ আপলোড করে Student ID / Roll অনুযায়ী অটো-ম্যাচ করে।"""
+    """একবারে একাধিক ছবি অথবা ZIP আর্কাইভ আপলোড করে Student ID / ফোল্ডার / Roll অনুযায়ী অটো-ম্যাচ করে।"""
     class_id = safe_int(request.form.get('class_id'))
     session_year = (request.form.get('session_year') or '').strip()
     uploaded_files = request.files.getlist('photo_files')
@@ -768,21 +1154,38 @@ def bulk_upload_photos():
 
     upload_dir = get_uploads_dir()
     os.makedirs(upload_dir, exist_ok=True)
+    scoped_classes = scope_model_query(ClassLevel.query, ClassLevel).order_by(ClassLevel.id.asc()).all()
     allowed_exts = {'.jpg', '.jpeg', '.png', '.webp'}
     matched = 0
     unmatched = []
 
     def process_image_entry(filename, raw_bytes):
         nonlocal matched
-        base = os.path.basename(filename)
+        norm_path = str(filename or '').replace('\\', '/').strip('/')
+        if not norm_path or '__MACOSX' in norm_path:
+            return
+        parts = [p for p in norm_path.split('/') if p]
+        if not parts:
+            return
+        base = parts[-1]
         if not base or base.startswith('.') or base.startswith('__'):
             return
+        folder_hint = parts[-2] if len(parts) >= 2 else None
+        parent_session_hint = None
+        if len(parts) >= 3 and re.fullmatch(r'20\d{2}', parts[-3].strip()):
+            parent_session_hint = parts[-3].strip()
         stem, ext = os.path.splitext(base)
         if ext.lower() not in allowed_exts:
             return
-        st = _find_student_for_photo_stem(stem, class_id=class_id, session_year=session_year)
+        st = _find_student_for_photo_stem(
+            stem,
+            class_id=class_id,
+            session_year=session_year or parent_session_hint,
+            folder_hint=folder_hint,
+            scoped_classes=scoped_classes,
+        )
         if not st:
-            unmatched.append(base)
+            unmatched.append(norm_path)
             return
         safe_uid = secure_filename(st.student_uid or str(st.id))
         dest_name = f"{safe_uid}_photo.jpg"
@@ -791,7 +1194,7 @@ def bulk_upload_photos():
             st.photo = dest_name
             matched += 1
         else:
-            unmatched.append(base)
+            unmatched.append(norm_path)
 
     max_zip_files = 500
     max_zip_uncompressed = 150 * 1024 * 1024

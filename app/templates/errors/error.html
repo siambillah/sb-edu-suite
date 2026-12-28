@@ -6,6 +6,7 @@
     <title>{{ error_code }} - {{ error_title }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    {% include '_font_head.html' %}
     <style>
         body {
             min-height: 100vh;
@@ -14,7 +15,7 @@
             justify-content: center;
             background: #f8fafc;
             color: #0f172a;
-            font-family: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+            font-family: 'SBCustomBangla', 'Bornomala', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
             padding: 1.5rem;
         }
         .sb-err-card {

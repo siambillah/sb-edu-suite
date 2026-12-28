@@ -15,6 +15,29 @@ def format_ordinal(n):
     return f"{n}{suffix}"
 
 
+def format_ordinal_bn(n):
+    """র‍্যাঙ্ক বা মেধাস্থানকে বাংলায় রূপান্তর করে (যেমন: ১ম (প্রথম), ২য় (দ্বিতীয়), ৬ষ্ঠ, ১১তম)।"""
+    if not n or n <= 0:
+        return "-"
+    n = int(n)
+    bn_digits = str(n).translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"))
+    words = {
+        1: "১ম (প্রথম)",
+        2: "২য় (দ্বিতীয়)",
+        3: "৩য় (তৃতীয়)",
+        4: "৪র্থ (চতুর্থ)",
+        5: "৫ম (পঞ্চম)",
+        6: "৬ষ্ঠ (ষষ্ঠ)",
+        7: "৭ম (সপ্তম)",
+        8: "৮ম (অষ্টম)",
+        9: "৯ম (নবম)",
+        10: "১০ম (দশম)",
+    }
+    if n in words:
+        return words[n]
+    return f"{bn_digits}তম"
+
+
 def grade_from_gpa(gpa):
     """GPA পয়েন্ট থেকে লেটার গ্রেড বের করার ফাংশন।"""
     if gpa >= 5.0:

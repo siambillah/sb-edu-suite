@@ -731,7 +731,9 @@ def _build_public_student_data(student, exam_raw='annual'):
         return {
             'info': student,
             'class_name': class_level.name if class_level else '',
+            'section_name': student.section.name if student.section else 'N/A',
             'exam_name': f'Final / Annual Examination {sess_yr} (25% + 25% + 50%)',
+            'exam_year': sess_yr,
             'results': results,
             'full_marks_total': full_marks_total,
             'total_obtained': st_sum['total_obtained'] if st_sum else 0.0,
@@ -739,7 +741,10 @@ def _build_public_student_data(student, exam_raw='annual'):
             'final_gpa': st_sum['overall_gpa'] if st_sum else 0.0,
             'final_grade': st_sum['overall_grade'] if st_sum else 'F',
             'failed_subjects': st_sum['failed_subjects'] if st_sum else 0,
+            'rank': st_sum.get('rank') if st_sum else None,
             'position': st_sum['position'] if st_sum else '-',
+            'total_students': len(annual_list),
+            'has_monthly_any': True,
             'attendance': get_student_attendance_summary(student.id, session_year=sess_yr),
             'is_verified': True
         }
@@ -752,6 +757,7 @@ def _build_public_student_data(student, exam_raw='annual'):
     st_sum = next((r for r in term_list if r['id'] == student.id), None)
 
     results = []
+    has_monthly_any = any(bool(sub.has_monthly_exam) for sub in subjects)
     for subject in subjects:
         sm = st_sum['subject_marks'].get(subject.name, {}) if st_sum else {}
         results.append({
@@ -768,7 +774,9 @@ def _build_public_student_data(student, exam_raw='annual'):
     return {
         'info': student,
         'class_name': class_level.name if class_level else '',
-        'exam_name': f"{exam.name} ({exam.year})" if exam else '',
+        'section_name': student.section.name if student.section else 'N/A',
+        'exam_name': f"{exam.name}" if exam else '',
+        'exam_year': exam.year if exam else sess_yr,
         'results': results,
         'full_marks_total': full_marks_total,
         'total_obtained': st_sum['total_obtained'] if st_sum else 0.0,
@@ -776,7 +784,10 @@ def _build_public_student_data(student, exam_raw='annual'):
         'final_gpa': st_sum['final_gpa'] if st_sum else 0.0,
         'final_grade': st_sum['final_grade'] if st_sum else 'F',
         'failed_subjects': st_sum['failed_subjects'] if st_sum else 0,
+        'rank': st_sum.get('rank') if st_sum else None,
         'position': st_sum['position'] if st_sum else '-',
+        'total_students': len(term_list),
+        'has_monthly_any': has_monthly_any,
         'attendance': get_student_attendance_summary(student.id, session_year=sess_yr),
         'is_verified': True
     }
@@ -1893,6 +1904,21 @@ def settings():
                 sig_filename = f"{tid_tag}principal_signature{ext}"
                 save_compressed_image(sig_file, os.path.join(upload_dir, sig_filename), max_size=(800, 800))
                 setting.principal_signature = f"uploads/{sig_filename}"
+
+        # জিম্মাদার / শ্রেণি শিক্ষকের স্বাক্ষর আপলোড
+        ct_sig_file = request.files.get('class_teacher_signature')
+        if ct_sig_file and ct_sig_file.filename:
+            ext = os.path.splitext(secure_filename(ct_sig_file.filename))[1].lower()
+            if ext in ['.png', '.jpg', '.jpeg', '.webp']:
+                tid_tag = f"t{setting.tenant_id}_" if setting.tenant_id and setting.tenant_id > 1 else ""
+                ct_sig_filename = f"{tid_tag}class_teacher_signature{ext}"
+                save_compressed_image(ct_sig_file, os.path.join(upload_dir, ct_sig_filename), max_size=(800, 800))
+                setting.class_teacher_signature = f"uploads/{ct_sig_filename}"
+
+        if 'marksheet_department' in request.form:
+            setting.marksheet_department = (request.form.get('marksheet_department') or '').strip()[:120] or None
+        if 'marksheet_publish_date' in request.form:
+            setting.marksheet_publish_date = (request.form.get('marksheet_publish_date') or '').strip()[:40] or None
 
         # Minimalist UI Theme, Institution Type, Bangla Font & Custom Letterhead / Pad Settings
         if 'institution_type' in request.form:

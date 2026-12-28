@@ -32,18 +32,8 @@
     <link rel="manifest" href="{{ safe_url_for('main.pwa_manifest', fallback='/manifest.json') }}?v={{ pwa_ver or '3' }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm1">
-    {% if active_custom_font_item %}
-    <style>
-        @font-face {
-            font-family: 'SBCustomBangla';
-            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
-            font-weight: 400;
-            font-style: normal;
-            font-display: swap;
-        }
-    </style>
-    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm2">
+    {% include '_font_head.html' %}
     <style>
         .sb-pub-topbar {
             background: #f8fafc;

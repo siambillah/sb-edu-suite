@@ -347,6 +347,21 @@
     font-style: normal;
     font-display: swap;
 }
+{% set _id_bold_ns = namespace(cf=None) %}
+{% for cf in available_custom_fonts %}
+    {% if cf.filename|lower == (_id_custom_font.filename|lower)|replace('-regular', '-bold')|replace('_regular', '_bold') and cf.filename != _id_custom_font.filename %}
+        {% set _id_bold_ns.cf = cf %}
+    {% endif %}
+{% endfor %}
+{% if _id_bold_ns.cf %}
+@font-face {
+    font-family: 'SBIdCardCustomFont';
+    src: url("{{ url_for('static', filename='fonts/custom/' + _id_bold_ns.cf.filename) }}") format('{{ _id_bold_ns.cf.format }}');
+    font-weight: 600 800;
+    font-style: normal;
+    font-display: swap;
+}
+{% endif %}
 {% endif %}
 .id-cards-sheet {
     display: flex;
@@ -372,7 +387,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    font-family: {% if _id_custom_font %}'SBIdCardCustomFont', 'Hind Siliguri', sans-serif{% elif card_font == 'tiro_bangla' %}'Tiro Bangla', serif{% elif card_font == 'noto_sans_bengali' %}'Noto Sans Bengali', sans-serif{% elif card_font == 'hind_siliguri' %}'Hind Siliguri', sans-serif{% else %}'Inter', 'Segoe UI', 'Nirmala UI', Arial, sans-serif{% endif %};
+    font-family: {% if _id_custom_font %}'SBIdCardCustomFont', 'Bornomala', 'Hind Siliguri', sans-serif{% elif card_font == 'tiro_bangla' %}'Tiro Bangla', 'Bornomala', serif{% elif card_font == 'noto_sans_bengali' %}'Noto Sans Bengali', 'Bornomala', sans-serif{% elif card_font == 'hind_siliguri' %}'Hind Siliguri', 'Bornomala', sans-serif{% else %}'Bornomala', 'Inter', 'Segoe UI', 'Nirmala UI', Arial, sans-serif{% endif %};
     color: #0f172a;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

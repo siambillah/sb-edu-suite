@@ -95,13 +95,21 @@
 
 <!-- MARKSHEET DISPLAY -->
 {% if student_data %}
-<div class="marksheet-container sb-print-frame p-3 mx-auto mb-4 shadow-sm" style="max-width: 900px;">
+{% set _lh_img = system_settings.letterhead_image if (system_settings and system_settings.letterhead_image) else '' %}
+{% set _lh_mode = (system_settings.letterhead_mode or 'header_only') if _lh_img else 'default' %}
+{% set _lh_top = system_settings.letterhead_top_margin_mm if (system_settings and system_settings.letterhead_top_margin_mm) else 57 %}
+<div class="marksheet-container sb-ms-sheet ms-lh-{{ _lh_mode }} sb-print-frame mx-auto mb-4 shadow-sm"
+     style="{% if _lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=_lh_img) }}'); --lh-top-mm: {{ _lh_top }}mm;{% endif %}">
     {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
-        <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-print-watermark" alt="">
+        <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-ms-watermark" alt="">
     {% endif %}
     {% if license_info and license_info.is_trial %}
         <div class="sb-trial-watermark">{{ _('TRIAL / DEMO VERSION') }}</div>
     {% endif %}
+    <div class="sb-ms-content">
+    {% if _lh_mode == 'header_only' %}
+        <img src="{{ url_for('static', filename=_lh_img) }}" alt="Letterhead Banner" class="sb-ms-banner-img">
+    {% elif _lh_mode == 'default' %}
     <!-- HEADER WITH LOGO & QR CODE -->
     <div class="row align-items-center border-bottom border-2 border-dark pb-2 mb-2">
         <div class="col-2 text-start">
@@ -112,8 +120,8 @@
             {% endif %}
         </div>
         <div class="col-8 text-center">
-            <h3 class="text-uppercase fw-bolder mb-0 text-dark">{{ system_settings.school_name if system_settings and system_settings.school_name else _('Your School Name') }}</h3>
-            <small class="d-block text-dark fw-bold">{{ system_settings.school_address if system_settings and system_settings.school_address else _('School Address') }}</small>
+            <h3 class="text-uppercase fw-bolder mb-0 text-dark">{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else _('Your School Name')) }}</h3>
+            <small class="d-block text-dark fw-bold">{{ display_school_address or (system_settings.school_address if system_settings and system_settings.school_address else _('School Address')) }}</small>
             <h5 class="mt-1 text-decoration-underline font-monospace text-dark fw-bold mb-0">{{ _('ANNUAL ACADEMIC TRANSCRIPT') }} ({{ format_num(student_data.info.session_year or '2025') }})</h5>
         </div>
         <div class="col-2 text-end">
@@ -124,6 +132,11 @@
             {% endif %}
         </div>
     </div>
+    {% else %}
+    <div class="text-center mb-2">
+        <div class="sb-ms-exam-title mb-1" style="font-size: 1.3rem;">{{ _('ANNUAL ACADEMIC TRANSCRIPT') }} ({{ format_num(student_data.info.session_year or '2026') }})</div>
+    </div>
+    {% endif %}
     
     <!-- STUDENT INFO -->
     <div class="row mb-2 align-items-center">
@@ -215,7 +228,12 @@
     </table>
     
     <div class="row mt-4 pt-2 text-center text-dark align-items-end small">
-        <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Class Teacher') }}</span></div>
+        <div class="col-4">
+            {% if system_settings and system_settings.class_teacher_signature %}
+                <img src="{{ url_for('static', filename=system_settings.class_teacher_signature) }}" alt="Signature" style="max-height: 36px; object-fit: contain;" class="d-block mx-auto mb-1">
+            {% endif %}
+            <hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Class Teacher') }}</span>
+        </div>
         <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Guardian') }}</span></div>
         <div class="col-4">
             {% if system_settings and system_settings.principal_signature %}
@@ -224,6 +242,7 @@
             <hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1">
             <span class="fw-bold">{{ _('Headmaster') }}</span>
         </div>
+    </div>
     </div>
 </div>
 {% endif %}
@@ -245,7 +264,7 @@
     @media print {
         .navbar, .sidebar, .d-print-none { display: none !important; }
         body { background: white; padding: 0; margin: 0; }
-        .marksheet-container { border: none !important; margin: 0 !important; max-width: 100% !important; box-shadow: none !important;}
+        .marksheet-container:not(.sb-ms-sheet) { border: none !important; margin: 0 !important; max-width: 100% !important; box-shadow: none !important;}
         .table-light th, .table-light td { background-color: #f8f9fa !important; -webkit-print-color-adjust: exact; }
         .bg-secondary { background-color: #6c757d !important; color: white !important; -webkit-print-color-adjust: exact;}
         .text-danger { color: #dc3545 !important; -webkit-print-color-adjust: exact; }

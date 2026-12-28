@@ -465,7 +465,10 @@ def individual_marksheet():
                 'final_gpa': st_summary['final_gpa'] if st_summary else 0.0,
                 'final_grade': st_summary['final_grade'] if st_summary else 'F',
                 'failed_subjects': st_summary['failed_subjects'] if st_summary else 0,
+                'rank': st_summary.get('rank') if st_summary else None,
                 'position': st_summary['position'] if st_summary else '-',
+                'total_students': len(class_results),
+                'has_monthly_any': any(bool(s.has_monthly_exam) for s in subjects),
                 'attendance': get_student_attendance_summary(student.id, session_year=student.session_year),
                 'sms_text': sms_text,
                 'whatsapp_url': build_whatsapp_url(wa_phone, sms_text),
@@ -563,7 +566,9 @@ def annual_marksheet():
                 'final_gpa': st_summary['final_gpa'] if st_summary else 0.0,
                 'final_grade': st_summary['final_grade'] if st_summary else 'F',
                 'failed_subjects': st_summary['failed_subjects'] if st_summary else 0,
+                'rank': st_summary.get('rank') if st_summary else None,
                 'position': st_summary['position'] if st_summary else '-',
+                'total_students': len(annual_results),
                 'attendance': get_student_attendance_summary(student.id, session_year=student.session_year),
                 'sms_text': sms_text,
                 'whatsapp_url': build_whatsapp_url(wa_phone, sms_text),
@@ -778,6 +783,8 @@ def bulk_marksheets():
         marksheets=marksheets, subjects=subjects_list,
         full_marks_total=full_marks_total,
         class_obj=class_obj, exam_obj=exam_obj,
+        total_students=len(marksheets),
+        has_monthly_any=any(bool(s.has_monthly_exam) for s in subjects_list),
         selected_class=c_id or '',
         selected_section=s_id or '',
         selected_session=session_year or '',
@@ -1032,7 +1039,7 @@ def id_cards():
     default_ori = (setting.id_card_orientation if setting and setting.id_card_orientation in ('portrait', 'landscape') else 'portrait')
     default_lang = (setting.id_card_language if setting and setting.id_card_language in ('en', 'bn') else 'en')
     default_tpl = (setting.id_card_template if setting and setting.id_card_template in ('classic', 'wave', 'royal', 'minimal') else 'classic')
-    default_font = (getattr(setting, 'id_card_font_choice', None) or getattr(setting, 'bangla_font_choice', None) or 'standard').strip()
+    default_font = (getattr(setting, 'id_card_font_choice', None) or getattr(setting, 'bangla_font_choice', None) or 'custom:Bornomala-Regular.ttf').strip()
 
     card_color = (request.args.get('card_color') or default_color).strip()
     if not card_color.startswith('#') or len(card_color) not in (4, 7):

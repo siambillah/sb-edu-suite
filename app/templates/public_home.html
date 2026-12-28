@@ -10,18 +10,8 @@
     <link rel="manifest" href="{{ url_for('main.pwa_manifest') }}?v={{ pwa_ver or '3' }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}">
-    {% if active_custom_font_item %}
-    <style>
-        @font-face {
-            font-family: 'SBCustomBangla';
-            src: url("{{ url_for('static', filename='fonts/custom/' + active_custom_font_item.filename) }}") format('{{ active_custom_font_item.format }}');
-            font-weight: 400;
-            font-style: normal;
-            font-display: swap;
-        }
-    </style>
-    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm2">
+    {% include '_font_head.html' %}
     <style>
         body { background-color: var(--sb-bg); }
         .search-box { max-width: 500px; margin: 50px auto; background: #fff; padding: 30px; border-radius: 14px; border: 1px solid var(--sb-border); box-shadow: var(--sb-shadow-hover); border-top: 4px solid var(--sb-accent); }
