@@ -1,11 +1,17 @@
-{# Reusable Institutional Academic Marksheet Card (Darus Sunnah / Bangladesh Standard)
+{# Dynamic Multi-Template Bilingual Academic Marksheet Card
+   Templates:
+     - 'classic'     : Classic Academic (Clean Standard A4 — Default)
+     - 'modern'      : Modern Executive (Brand Accent Header + KPI Cards)
+     - 'royal'       : Royal Certificate (Double Border + Muted Gold Frame)
+     - 'madrasa_pad' : Traditional Madrasa / DSMM Pad Format
+
    Expected variables:
      ms_student         : Student model instance
      ms_class_name      : str
      ms_section_name    : str ('N/A' or section name)
      ms_exam_name       : str
      ms_exam_year       : str
-     ms_results         : list of dicts {subject_name, full_marks, monthly, semester, total, grade, gpa, is_fail}
+     ms_results         : list of dicts {subject_name, full_marks, monthly, semester, total, highest_mark, grade, gpa, is_fail, [raw1, term1_25, raw2, term2_25, raw3, final_50]}
      ms_full_marks      : int/float
      ms_total_obtained  : int/float
      ms_average_pct     : float
@@ -16,16 +22,28 @@
      ms_position        : str
      ms_total_students  : int
      ms_has_monthly     : bool
-     ms_attendance      : dict {total_days, effective_present, absent, ...} or None
-     ms_lang            : 'bn' or 'en' (optional; defaults to 'bn' when current_lang=='bn' or madrasa or name_bn exists)
+     ms_attendance      : dict or None
+     ms_is_annual       : bool (optional; True for Annual 25%+25%+50% transcript)
+     ms_annual_summary  : dict (optional; {term1_total, term1_25, term2_total, term2_25, term3_total, term3_50})
+     ms_template        : 'classic' | 'modern' | 'royal' | 'madrasa_pad' (optional)
+     ms_color           : '#hex' (optional)
+     ms_lang            : 'auto' | 'en' | 'bn' (optional)
 #}
 
 {% set _inst_type = (system_settings.institution_type if system_settings and system_settings.institution_type else 'school') %}
-{% set _ms_is_bn = (ms_lang == 'bn') if ms_lang is defined and ms_lang else (current_lang == 'bn' or _inst_type in ('qawmi', 'alia') or (ms_student and ms_student.name_bn)) %}
+{% set _raw_tpl = (ms_template if (ms_template is defined and ms_template) else (system_settings.marksheet_template if system_settings and system_settings.marksheet_template else 'classic'))|lower|trim %}
+{% set _tpl = _raw_tpl if _raw_tpl in ('classic', 'modern', 'royal', 'madrasa_pad') else 'classic' %}
+{% set _accent = (ms_color if (ms_color is defined and ms_color) else (system_settings.marksheet_accent_color if system_settings and system_settings.marksheet_accent_color else '#1e3a8a'))|trim %}
+{% set _raw_lang = (ms_lang if (ms_lang is defined and ms_lang) else (system_settings.marksheet_language if system_settings and system_settings.marksheet_language else 'auto'))|lower|trim %}
+{% set _eff_lang = _raw_lang if _raw_lang in ('en', 'bn') else (current_lang or 'en') %}
+{% set _ms_is_bn = (_eff_lang == 'bn') %}
+{% set _is_annual = (ms_is_annual is defined and ms_is_annual) %}
 
 {% macro ms_num(val) -%}
-    {%- if val is none or val == '' -%}
-        ---
+    {%- if val is none or val == '' or val == '-' -%}
+        -
+    {%- elif val|string == 'Abs' -%}
+        {{- 'অনুপস্থিত' if _ms_is_bn else 'Abs' -}}
     {%- elif val is number -%}
         {%- set _s = (val|int|string) if (val == (val|int)) else ('%.2f'|format(val)|replace('.00', '')) -%}
         {{- to_bn_digits(_s) if _ms_is_bn else _s -}}
@@ -39,7 +57,9 @@
 {%- endmacro %}
 
 {% macro ms_gpa_fmt(val) -%}
-    {%- if val is number -%}
+    {%- if val is none or val == '' or val == '-' -%}
+        -
+    {%- elif val is number -%}
         {%- set _g = '%.2f'|format(val) -%}
         {{- to_bn_digits(_g) if _ms_is_bn else _g -}}
     {%- else -%}
@@ -47,259 +67,569 @@
     {%- endif -%}
 {%- endmacro %}
 
+{% macro ms_grade_disp(val) -%}
+    {%- set _gv = (val or '-')|string|trim -%}
+    {%- if _ms_is_bn -%}
+        {%- if _gv|lower == 'absent' -%}
+            অনুপস্থিত
+        {%- elif _gv.startswith('Fail') -%}
+            {{- _gv|replace('Fail', 'অকৃতকার্য')|replace('0','০')|replace('1','১')|replace('2','২')|replace('3','৩')|replace('4','৪')|replace('5','৫')|replace('6','৬')|replace('7','৭')|replace('8','৮')|replace('9','৯') -}}
+        {%- else -%}
+            {{- _gv -}}
+        {%- endif -%}
+    {%- else -%}
+        {{- _gv -}}
+    {%- endif -%}
+{%- endmacro %}
+
 {% set _lh_img = system_settings.letterhead_image if (system_settings and system_settings.letterhead_image) else '' %}
 {% set _lh_mode = (system_settings.letterhead_mode or 'header_only') if _lh_img else 'default' %}
-{% set _lh_top = system_settings.letterhead_top_margin_mm if (system_settings and system_settings.letterhead_top_margin_mm) else 57 %}
-{% set _dept = (system_settings.marksheet_department if system_settings and system_settings.marksheet_department else ('নূরানী কিন্ডারগার্ডেন' if (_ms_is_bn and _inst_type in ('qawmi', 'alia')) else '----')) %}
+{% set _lh_top = system_settings.letterhead_top_margin_mm if (system_settings and system_settings.letterhead_top_margin_mm) else 52 %}
+{% set _dept = (system_settings.marksheet_department if system_settings and system_settings.marksheet_department else '') %}
 {% set _pub_date = (system_settings.marksheet_publish_date if system_settings and system_settings.marksheet_publish_date else '') %}
+{% set _eiin = (system_settings.eiin_number if system_settings and system_settings.eiin_number else '') %}
+{% set _est = (system_settings.established_year if system_settings and system_settings.established_year else '') %}
 
 {% set _cls_bn_map = {
-    'play': 'প্লে', 'nursery': 'নার্সারী',
+    'pre-play': 'প্রি-প্লে', 'pre play': 'প্রি-প্লে',
+    'play': 'প্লে', 'nursery': 'নার্সারী', 'kg': 'কেজি',
     'class 1': 'প্রথম', 'one': 'প্রথম', 'class one': 'প্রথম',
     'class 2': 'দ্বিতীয়', 'two': 'দ্বিতীয়', 'class two': 'দ্বিতীয়',
     'class 3': 'তৃতীয়', 'three': 'তৃতীয়', 'class three': 'তৃতীয়',
     'class 4': 'চতুর্থ', 'four': 'চতুর্থ', 'class four': 'চতুর্থ',
-    'class 5': 'পঞ্চম', 'five': 'পঞ্চম', 'class five': 'পঞ্চম'
+    'class 5': 'পঞ্চম', 'five': 'পঞ্চম', 'class five': 'পঞ্চম',
+    'class 6': 'ষষ্ঠ', 'six': 'ষষ্ঠ',
+    'class 7': 'সপ্তম', 'seven': 'সপ্তম',
+    'class 8': 'অষ্টম', 'eight': 'অষ্টম'
 } %}
 {% set _exam_bn_map = {
-    '1st semester': 'প্রথম সাময়িক পরীক্ষা',
-    '1st term': 'প্রথম সাময়িক পরীক্ষা',
-    '2nd semester': 'দ্বিতীয় সাময়িক পরীক্ষা',
-    '2nd term': 'দ্বিতীয় সাময়িক পরীক্ষা',
+    '1st semester': '১ম সাময়িক পরীক্ষা',
+    '1st term': '১ম সাময়িক পরীক্ষা',
+    '2nd semester': '২য় সাময়িক পরীক্ষা',
+    '2nd term': '২য় সাময়িক পরীক্ষা',
     '3rd semester': 'বার্ষিক পরীক্ষা',
     '3rd term': 'বার্ষিক পরীক্ষা',
-    'annual': 'বার্ষিক পরীক্ষা'
+    'annual': 'বার্ষিক পরীক্ষা',
+    'annual examination': 'বার্ষিক পরীক্ষা'
 } %}
 {% set _cls_disp = _cls_bn_map.get((ms_class_name or '')|lower|trim, ms_class_name) if _ms_is_bn else ms_class_name %}
-{% set _exam_disp = _exam_bn_map.get((ms_exam_name or '')|lower|trim, ms_exam_name) if _ms_is_bn else ms_exam_name %}
+{% set _exam_base = _exam_bn_map.get((ms_exam_name or '')|lower|trim, ms_exam_name) if _ms_is_bn else (ms_exam_name or ('Annual Examination' if _is_annual else 'Term Examination')) %}
+{% set _yr_raw = (ms_exam_year or (ms_student.session_year if ms_student else '') or '')|string|trim %}
+{% set _yr_disp = ms_num(_yr_raw) if _yr_raw else '' %}
+{% if _yr_raw and (_yr_raw not in (_exam_base or '')) and (_yr_disp not in (_exam_base or '')) %}
+    {% set _exam_full_title = (_exam_base ~ ' - ' ~ _yr_disp) if _exam_base else _yr_disp %}
+{% else %}
+    {% set _exam_full_title = _exam_base %}
+{% endif %}
+
 {% set _st_name_disp = (ms_student.name_bn if (_ms_is_bn and ms_student and ms_student.name_bn) else (ms_student.name_en if ms_student else '')) %}
 {% set _school_disp = (system_settings.school_name_bn if (_ms_is_bn and system_settings and system_settings.school_name_bn) else (system_settings.school_name if system_settings and system_settings.school_name else 'Your Institution Name')) %}
 {% set _addr_disp = (system_settings.school_address_bn if (_ms_is_bn and system_settings and system_settings.school_address_bn) else (system_settings.school_address if system_settings and system_settings.school_address else '')) %}
 
 {% set _left_sig_label = ('জিম্মাদারের স্বাক্ষর' if _inst_type == 'qawmi' else 'শ্রেণি শিক্ষকের স্বাক্ষর') if _ms_is_bn else ('Jimmadar Signature' if _inst_type == 'qawmi' else 'Class Teacher') %}
-{% set _right_sig_label = ('মুহতামীমের স্বাক্ষর' if _inst_type == 'qawmi' else ('অধ্যক্ষের স্বাক্ষর' if _inst_type == 'alia' else 'প্রধান শিক্ষকের স্বাক্ষর')) if _ms_is_bn else ('Muhtamim Signature' if _inst_type == 'qawmi' else 'Headmaster') %}
+{% set _mid_sig_label = ('ফলাফল প্রকাশের তারিখ' if (_tpl == 'madrasa_pad' or _pub_date) else 'অভিভাবকের স্বাক্ষর') if _ms_is_bn else ('Date of Publication' if (_tpl == 'madrasa_pad' or _pub_date) else 'Guardian Signature') %}
+{% set _right_sig_label = ('মুহতামীমের স্বাক্ষর' if _inst_type == 'qawmi' else ('অধ্যক্ষের স্বাক্ষর' if _inst_type == 'alia' else 'প্রধান শিক্ষকের স্বাক্ষর')) if _ms_is_bn else ('Muhtamim Signature' if _inst_type == 'qawmi' else ('Principal Signature' if _inst_type == 'alia' else 'Headmaster Signature')) %}
 
-<div class="sb-ms-sheet ms-lh-{{ _lh_mode }} sb-print-frame shadow-sm mb-4"
-     style="{% if _lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=_lh_img) }}'); --lh-top-mm: {{ _lh_top }}mm;{% endif %}">
+{% set _att_total = ms_attendance.total_days if (ms_attendance and ms_attendance.total_days) else 0 %}
+{% set _merit_disp = format_ordinal_bn(ms_rank) if (_ms_is_bn and ms_rank) else (ms_position or '-') %}
+{% set _has_any_marks = (ms_total_obtained is number and ms_total_obtained > 0) %}
+{% set _is_fail_overall = (ms_failed_subjects > 0) %}
+{% set _doc_subtitle = ('বার্ষিক ফলাফল বিবরণী (২৫% + ২৫% + ৫০%)' if _is_annual else 'ফলাফল বিবরণী') if _ms_is_bn else ('ANNUAL ACADEMIC TRANSCRIPT (25% + 25% + 50%)' if _is_annual else 'ACADEMIC TRANSCRIPT') %}
+{% set _qr_url = url_for('main.verify_marksheet', student_uid=ms_student.student_uid, exam=('annual' if _is_annual else ''), _external=True) if (ms_student and ms_student.student_uid) else '' %}
 
-    {# Centered School Logo Watermark — ALWAYS visible in the middle when enabled #}
+<div class="sb-ms-sheet ms-tpl-{{ _tpl }} ms-lh-{{ _lh_mode }} {{ 'ms-lang-bn' if _ms_is_bn else 'ms-lang-en' }} sb-print-frame shadow-sm mb-4"
+     style="--ms-accent: {{ _accent }}; {% if _lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=_lh_img) }}'); --lh-top-mm: {{ _lh_top }}mm;{% endif %}">
+
+    {% if _tpl == 'royal' and _lh_mode != 'full_page_bg' %}
+        <div class="sb-ms-royal-inner-border" aria-hidden="true"></div>
+    {% endif %}
+
+    {# Centered School Logo Watermark — always subtle & centered when enabled #}
     {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
         <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-ms-watermark" alt="">
     {% endif %}
     {% if license_info and license_info.is_trial %}
-        <div class="sb-trial-watermark">TRIAL / DEMO VERSION</div>
+        <div class="sb-trial-watermark">TRIAL / DEMO</div>
     {% endif %}
 
     <div class="sb-ms-content">
-        {# TOP LETTERHEAD HEADER #}
+        {# ==================== HEADER SECTION ==================== #}
         {% if _lh_mode == 'header_only' %}
             <img src="{{ url_for('static', filename=_lh_img) }}" alt="Letterhead Banner" class="sb-ms-banner-img">
         {% elif _lh_mode == 'default' %}
-            <div class="sb-ms-default-banner">
-                <div class="d-flex align-items-center justify-content-center gap-3 mb-1">
-                    {% if system_settings and system_settings.school_logo %}
-                        <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="Logo" style="height: 54px; width: 54px; object-fit: contain;">
-                    {% endif %}
-                    <div>
-                        <div style="font-size: 1.65rem; font-weight: 700; line-height: 1.15;">{{ _school_disp }}</div>
-                        {% if _addr_disp %}
-                        <div style="font-size: 0.92rem; opacity: 0.95;">{{ _addr_disp }}</div>
+            {% if _tpl == 'madrasa_pad' %}
+                <div class="sb-ms-pad-banner">
+                    <div class="d-flex align-items-center justify-content-center gap-3">
+                        {% if system_settings and system_settings.school_logo %}
+                            <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="Logo" style="height: 52px; width: 52px; object-fit: contain;">
                         {% endif %}
+                        <div>
+                            <div class="sb-ms-school-name">{{ _school_disp }}</div>
+                            {% if _addr_disp %}<div class="sb-ms-school-addr">{{ _addr_disp }}</div>{% endif %}
+                        </div>
                     </div>
+                </div>
+            {% elif _tpl == 'modern' %}
+                <div class="sb-ms-modern-header">
+                    <div class="d-flex align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            {% if system_settings and system_settings.school_logo %}
+                                <div class="sb-ms-modern-logo-ring">
+                                    <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="Logo">
+                                </div>
+                            {% endif %}
+                            <div class="text-start">
+                                <div class="sb-ms-school-name">{{ _school_disp }}</div>
+                                {% if _addr_disp %}<div class="sb-ms-school-addr">{{ _addr_disp }}</div>{% endif %}
+                                {% if _eiin or _est %}
+                                <div class="sb-ms-school-meta">
+                                    {% if _eiin %}EIIN: {{ ms_num(_eiin) }}{% endif %}
+                                    {% if _eiin and _est %} &middot; {% endif %}
+                                    {% if _est %}{{ 'স্থাপিত' if _ms_is_bn else 'Est.' }}: {{ ms_num(_est) }}{% endif %}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="text-end flex-shrink-0">
+                            <span class="sb-ms-modern-badge">{{ _doc_subtitle }}</span>
+                            <div class="sb-ms-modern-exam">{{ _exam_full_title }}</div>
+                        </div>
+                    </div>
+                </div>
+            {% elif _tpl == 'royal' %}
+                <div class="sb-ms-royal-header">
+                    <div class="sb-ms-header-flex">
+                        <div class="sb-ms-header-side">
+                            {% if system_settings and system_settings.school_logo %}
+                                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="Logo" class="sb-ms-header-logo">
+                            {% endif %}
+                        </div>
+                        <div class="sb-ms-header-center">
+                            <div class="sb-ms-school-name">{{ _school_disp }}</div>
+                            {% if _addr_disp %}<div class="sb-ms-school-addr">{{ _addr_disp }}</div>{% endif %}
+                            {% if _eiin or _est %}
+                            <div class="sb-ms-school-meta">
+                                {% if _eiin %}EIIN: {{ ms_num(_eiin) }}{% endif %}
+                                {% if _eiin and _est %} &middot; {% endif %}
+                                {% if _est %}{{ 'স্থাপিত' if _ms_is_bn else 'Est.' }}: {{ ms_num(_est) }}{% endif %}
+                            </div>
+                            {% endif %}
+                            <div class="sb-ms-royal-ribbon">{{ _doc_subtitle }}</div>
+                            <div class="sb-ms-exam-sub">{{ _exam_full_title }}</div>
+                        </div>
+                        <div class="sb-ms-header-side text-end">
+                            {% if _qr_url %}
+                                <img src="{{ url_for('main.qr_code_svg', data=_qr_url) }}" alt="QR" class="sb-ms-header-qr">
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                {# CLASSIC ACADEMIC HEADER #}
+                <div class="sb-ms-classic-header">
+                    <div class="sb-ms-header-flex">
+                        <div class="sb-ms-header-side">
+                            {% if system_settings and system_settings.school_logo %}
+                                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="Logo" class="sb-ms-header-logo">
+                            {% endif %}
+                        </div>
+                        <div class="sb-ms-header-center">
+                            <div class="sb-ms-school-name">{{ _school_disp }}</div>
+                            {% if _addr_disp %}<div class="sb-ms-school-addr">{{ _addr_disp }}</div>{% endif %}
+                            {% if _eiin or _est %}
+                            <div class="sb-ms-school-meta">
+                                {% if _eiin %}EIIN: {{ ms_num(_eiin) }}{% endif %}
+                                {% if _eiin and _est %} &middot; {% endif %}
+                                {% if _est %}{{ 'স্থাপিত' if _ms_is_bn else 'Est.' }}: {{ ms_num(_est) }}{% endif %}
+                            </div>
+                            {% endif %}
+                            <div class="sb-ms-classic-exam">{{ _exam_full_title }}</div>
+                            <div class="sb-ms-classic-pill">{{ _doc_subtitle }}</div>
+                        </div>
+                        <div class="sb-ms-header-side text-end">
+                            {% if _qr_url %}
+                                <img src="{{ url_for('main.qr_code_svg', data=_qr_url) }}" alt="QR" class="sb-ms-header-qr">
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        {% endif %}
+
+        {# ==================== TOP STRIP / STUDENT PROFILE & GRADING SCALE ==================== #}
+        {% if _tpl == 'madrasa_pad' %}
+            {# DSMM / Traditional Pad Top Strip: Photo left, Exam Title center, Grade Scale right #}
+            <div class="sb-ms-top-strip">
+                <img src="{{ student_avatar_url(ms_student) }}" alt="Student Photo" class="sb-ms-photo">
+                <div class="sb-ms-title-center">
+                    <div class="sb-ms-exam-title">{{ _exam_full_title }}</div>
+                    <div class="sb-ms-transcript-pill">{{ _doc_subtitle }}</div>
+                </div>
+                <table class="sb-ms-grade-tbl">
+                    <thead>
+                        <tr>
+                            <th>{{ 'গ্রেড' if _ms_is_bn else 'Grade' }}</th>
+                            <th>{{ 'নম্বর' if _ms_is_bn else 'Marks' }}</th>
+                            <th>{{ 'জি.পি.এ' if _ms_is_bn else 'GP' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>A+</td><td>{{ ms_num('80-100') }}</td><td>{{ ms_num('5.0') }}</td></tr>
+                        <tr><td>A</td><td>{{ ms_num('70-79') }}</td><td>{{ ms_num('4.0') }}</td></tr>
+                        <tr><td>A-</td><td>{{ ms_num('60-69') }}</td><td>{{ ms_num('3.5') }}</td></tr>
+                        <tr><td>B</td><td>{{ ms_num('50-59') }}</td><td>{{ ms_num('3.0') }}</td></tr>
+                        <tr><td>C</td><td>{{ ms_num('40-49') }}</td><td>{{ ms_num('2.0') }}</td></tr>
+                        <tr><td>D</td><td>{{ ms_num('33-39') }}</td><td>{{ ms_num('1.0') }}</td></tr>
+                        <tr><td>F</td><td>{{ ms_num('0-32') }}</td><td>{{ ms_num('0.0') }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="sb-ms-info-grid">
+                <div class="sb-ms-info-col">
+                    <table class="sb-ms-info-table">
+                        <tr><td class="sb-ms-info-label">{{ 'শিক্ষাবর্ষ/সেশন' if _ms_is_bn else 'Session' }}</td><td class="sb-ms-info-colon">:</td><td>{{ ms_num(ms_student.session_year or ms_exam_year or '2026') }}</td></tr>
+                        <tr><td class="sb-ms-info-label">{{ 'স্টুডেন্ট আইডি' if _ms_is_bn else 'Student ID' }}</td><td class="sb-ms-info-colon">:</td><td>{{ ms_num(ms_student.student_uid or 'N/A') }}</td></tr>
+                        <tr><td class="sb-ms-info-label">{{ 'শিক্ষার্থীর নাম' if _ms_is_bn else 'Student Name' }}</td><td class="sb-ms-info-colon">:</td><td style="font-weight: 700;">{{ _st_name_disp }}</td></tr>
+                        <tr><td class="sb-ms-info-label">{{ 'পিতার নাম' if _ms_is_bn else "Father's Name" }}</td><td class="sb-ms-info-colon">:</td><td>{{ ms_student.father_name or '--------' }}</td></tr>
+                        <tr><td class="sb-ms-info-label">{{ 'মাতার নাম' if _ms_is_bn else "Mother's Name" }}</td><td class="sb-ms-info-colon">:</td><td>{{ ms_student.mother_name or '--------' }}</td></tr>
+                    </table>
+                </div>
+                <div class="sb-ms-info-col-right">
+                    <table class="sb-ms-info-table">
+                        <tr><td class="sb-ms-info-label">{{ 'শ্রেণি' if _ms_is_bn else 'Class' }}</td><td class="sb-ms-info-colon">:</td><td>{{ _cls_disp }}</td></tr>
+                        {% if _dept %}
+                        <tr><td class="sb-ms-info-label">{{ 'বিভাগ' if _ms_is_bn else 'Department' }}</td><td class="sb-ms-info-colon">:</td><td>{{ _dept }}</td></tr>
+                        {% endif %}
+                        <tr><td class="sb-ms-info-label">{{ 'শাখা' if _ms_is_bn else 'Section' }}</td><td class="sb-ms-info-colon">:</td><td>{{ ms_section_name if (ms_section_name and ms_section_name != 'N/A') else '----' }}</td></tr>
+                        <tr><td class="sb-ms-info-label">{{ 'রোল' if _ms_is_bn else 'Roll' }}</td><td class="sb-ms-info-colon">:</td><td style="font-weight: 700;">{{ ms_num(ms_student.roll_number) }}</td></tr>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            {# CLASSIC / MODERN / ROYAL: When using custom letterhead pad, still show Exam Title cleanly #}
+            {% if _lh_mode != 'default' %}
+            <div class="text-center mb-2">
+                <div class="sb-ms-classic-exam">{{ _exam_full_title }}</div>
+                <div class="sb-ms-classic-pill">{{ _doc_subtitle }}</div>
+            </div>
+            {% endif %}
+
+            <div class="sb-ms-profile-band">
+                <div class="sb-ms-profile-card">
+                    <div class="sb-ms-profile-main">
+                        <img src="{{ student_avatar_url(ms_student) }}" alt="Student Photo" class="sb-ms-photo-sm">
+                        <div class="sb-ms-profile-fields">
+                            <table class="sb-ms-info-table">
+                                <tr>
+                                    <td class="sb-ms-info-label">{{ 'শিক্ষার্থীর নাম' if _ms_is_bn else 'Student Name' }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td class="sb-ms-val-bold" colspan="4">{{ _st_name_disp }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="sb-ms-info-label">{{ 'পিতার নাম' if _ms_is_bn else "Father's Name" }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td colspan="4">{{ ms_student.father_name or '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="sb-ms-info-label">{{ 'মাতার নাম' if _ms_is_bn else "Mother's Name" }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td colspan="4">{{ ms_student.mother_name or '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="sb-ms-info-label">{{ 'স্টুডেন্ট আইডি' if _ms_is_bn else 'Student ID' }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td class="sb-ms-val-mono">{{ ms_num(ms_student.student_uid or 'N/A') }}</td>
+                                    <td class="sb-ms-info-label ps-2">{{ 'সেশন' if _ms_is_bn else 'Session' }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td>{{ ms_num(ms_student.session_year or ms_exam_year or '2026') }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="sb-ms-info-label">{{ 'শ্রেণি' if _ms_is_bn else 'Class' }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td class="sb-ms-val-bold">{{ _cls_disp }}{% if ms_section_name and ms_section_name != 'N/A' %} ({{ ms_section_name }}){% endif %}</td>
+                                    <td class="sb-ms-info-label ps-2">{{ 'রোল নং' if _ms_is_bn else 'Roll No' }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td class="sb-ms-val-bold">{{ ms_num(ms_student.roll_number) }}</td>
+                                </tr>
+                                {% if _dept %}
+                                <tr>
+                                    <td class="sb-ms-info-label">{{ 'বিভাগ' if _ms_is_bn else 'Department' }}</td>
+                                    <td class="sb-ms-info-colon">:</td>
+                                    <td colspan="4">{{ _dept }}</td>
+                                </tr>
+                                {% endif %}
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="sb-ms-grade-wrap">
+                    <table class="sb-ms-grade-tbl">
+                        <thead>
+                            <tr>
+                                <th>{{ 'গ্রেড' if _ms_is_bn else 'Grade' }}</th>
+                                <th>{{ 'নম্বর' if _ms_is_bn else 'Interval' }}</th>
+                                <th>{{ 'পয়েন্ট' if _ms_is_bn else 'GP' }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>A+</td><td>{{ ms_num('80-100') }}</td><td>{{ ms_num('5.00') }}</td></tr>
+                            <tr><td>A</td><td>{{ ms_num('70-79') }}</td><td>{{ ms_num('4.00') }}</td></tr>
+                            <tr><td>A-</td><td>{{ ms_num('60-69') }}</td><td>{{ ms_num('3.50') }}</td></tr>
+                            <tr><td>B</td><td>{{ ms_num('50-59') }}</td><td>{{ ms_num('3.00') }}</td></tr>
+                            <tr><td>C</td><td>{{ ms_num('40-49') }}</td><td>{{ ms_num('2.00') }}</td></tr>
+                            <tr><td>D</td><td>{{ ms_num('33-39') }}</td><td>{{ ms_num('1.00') }}</td></tr>
+                            <tr><td>F</td><td>{{ ms_num('0-32') }}</td><td>{{ ms_num('0.00') }}</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         {% endif %}
 
-        {# TOP STRIP: PHOTO + EXAM TITLE + GRADING SCALE TABLE #}
-        <div class="sb-ms-top-strip">
-            <img src="{{ student_avatar_url(ms_student) }}" alt="Student Photo" class="sb-ms-photo">
-
-            <div class="sb-ms-title-center">
-                <div class="sb-ms-exam-title">{{ _exam_disp }}{% if not _ms_is_bn and ms_exam_year %} ({{ ms_exam_year }}){% endif %}</div>
-                <div class="sb-ms-transcript-pill">
-                    {{ 'ফলাফল বিবরণী' if _ms_is_bn else 'ACADEMIC MARKSHEET' }}
-                </div>
-            </div>
-
-            <table class="sb-ms-grade-tbl">
-                <thead>
-                    <tr>
-                        <th>Letter Grade</th>
-                        <th>Marks Interval</th>
-                        <th>Grade Point</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr><td>A+</td><td>80-100</td><td>5</td></tr>
-                    <tr><td>A</td><td>70-79</td><td>4</td></tr>
-                    <tr><td>A-</td><td>60-69</td><td>3.5</td></tr>
-                    <tr><td>B</td><td>50-59</td><td>3</td></tr>
-                    <tr><td>C</td><td>40-49</td><td>2</td></tr>
-                    <tr><td>D</td><td>33-39</td><td>1</td></tr>
-                    <tr><td>F</td><td>0-32</td><td>0</td></tr>
-                </tbody>
-            </table>
-        </div>
-
-        {# STUDENT INFORMATION (2 COLUMNS) #}
-        <div class="sb-ms-info-grid">
-            <div class="sb-ms-info-col">
-                <table class="sb-ms-info-table">
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'শিক্ষাবর্ষ/সেশন' if _ms_is_bn else 'Session' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ ms_num(ms_student.session_year or ms_exam_year or '2026') }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'স্টুডেন্ট আইডি' if _ms_is_bn else 'Student ID' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ ms_num(ms_student.student_uid or 'N/A') }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'শিক্ষার্থীর নাম' if _ms_is_bn else 'Student Name' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td style="font-weight: 700;">{{ _st_name_disp }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'পিতার নাম' if _ms_is_bn else "Father's Name" }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ ms_student.father_name or '--------' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'মাতার নাম' if _ms_is_bn else "Mother's Name" }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ ms_student.mother_name or '--------' }}</td>
-                    </tr>
-                </table>
-            </div>
-            <div class="sb-ms-info-col-right">
-                <table class="sb-ms-info-table">
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'শ্রেণি' if _ms_is_bn else 'Class' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ _cls_disp }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'বিভাগ' if _ms_is_bn else 'Department' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ _dept }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'শাখা' if _ms_is_bn else 'Section' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td>{{ ms_section_name if (ms_section_name and ms_section_name != 'N/A') else '----' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="sb-ms-info-label">{{ 'রোল' if _ms_is_bn else 'Roll' }}</td>
-                        <td class="sb-ms-info-colon">:</td>
-                        <td style="font-weight: 700;">{{ ms_num(ms_student.roll_number) }}</td>
-                    </tr>
-                </table>
-            </div>
-        </div>
-
-        {# SUBJECT MARKS TABLE (8 COLUMNS — TRANSPARENT OVER WATERMARK) #}
-        <table class="sb-ms-marks-tbl">
+        {# ==================== ANNUAL 25%+25%+50% SUMMARY STRIP (ONLY WHEN ANNUAL) ==================== #}
+        {% if _is_annual and ms_annual_summary is defined and ms_annual_summary %}
+        <table class="sb-ms-annual-strip">
             <thead>
                 <tr>
-                    <th style="width: 26%;">{{ 'বিষয়ের নাম' if _ms_is_bn else 'Subject Name' }}</th>
-                    <th style="width: 10%;">{{ 'পূর্ণমান' if _ms_is_bn else 'Full Marks' }}</th>
-                    {% if ms_has_monthly %}
-                        <th style="width: 11%;">{{ 'মাসিক' if _ms_is_bn else 'Monthly' }}</th>
-                        <th style="width: 11%;">{{ 'সামষ্টিক' if _ms_is_bn else 'Semester' }}</th>
-                    {% else %}
-                        <th style="width: 13%;">{{ 'সৃজনশীল সামষ্টিক' if _ms_is_bn else 'Summative' }}</th>
-                        <th style="width: 10%;">{{ '১০০% নম্বর' if _ms_is_bn else '100% Marks' }}</th>
-                    {% endif %}
-                    <th style="width: 10%;">{{ 'মোট নম্বর' if _ms_is_bn else 'Total' }}</th>
-                    <th style="width: 10%;">{{ 'গড় নম্বর' if _ms_is_bn else 'Average' }}</th>
-                    <th style="width: 11%;">{{ 'প্রাপ্ত জি.পি.এ' if _ms_is_bn else 'GPA' }}</th>
-                    <th style="width: 11%;">{{ 'লেটার গ্রেড' if _ms_is_bn else 'Letter Grade' }}</th>
+                    <th>{{ 'মোট পূর্ণমান' if _ms_is_bn else 'Full Marks' }}</th>
+                    <th>{{ '১ম সাময়িক (২৫%)' if _ms_is_bn else '1st Term (25%)' }}</th>
+                    <th>{{ '২য় সাময়িক (২৫%)' if _ms_is_bn else '2nd Term (25%)' }}</th>
+                    <th>{{ 'বার্ষিক (৫০%)' if _ms_is_bn else 'Final (50%)' }}</th>
+                    <th>{{ 'সর্বমোট প্রাপ্ত' if _ms_is_bn else 'Grand Total' }}</th>
+                    <th>{{ 'শতকরা গড়' if _ms_is_bn else 'Average' }}</th>
                 </tr>
             </thead>
             <tbody>
-                {% for row in ms_results %}
                 <tr>
+                    <td>{{ ms_num(ms_full_marks) }}</td>
+                    <td>{{ ms_num(ms_annual_summary.term1_total) }} &rarr; <strong>{{ ms_num(ms_annual_summary.term1_25) }}</strong></td>
+                    <td>{{ ms_num(ms_annual_summary.term2_total) }} &rarr; <strong>{{ ms_num(ms_annual_summary.term2_25) }}</strong></td>
+                    <td>{{ ms_num(ms_annual_summary.term3_total) }} &rarr; <strong>{{ ms_num(ms_annual_summary.term3_50) }}</strong></td>
+                    <td><strong>{{ ms_num(ms_total_obtained) }}</strong></td>
+                    <td><strong>{{ ms_num(ms_average_pct) }}%</strong></td>
+                </tr>
+            </tbody>
+        </table>
+        {% endif %}
+
+        {# ==================== SUBJECT MARKS TABLE ==================== #}
+        <table class="sb-ms-marks-tbl">
+            <thead>
+                {% if _is_annual %}
+                <tr>
+                    <th style="width: 6%;">{{ 'নং' if _ms_is_bn else 'SL' }}</th>
+                    <th class="ms-subj-th" style="width: 26%;">{{ 'বিষয়ের নাম' if _ms_is_bn else 'Subject Name' }}</th>
+                    <th style="width: 8%;">{{ 'পূর্ণমান' if _ms_is_bn else 'Full' }}</th>
+                    <th style="width: 11%;">{{ '১ম (২৫%)' if _ms_is_bn else '1st (25%)' }}</th>
+                    <th style="width: 11%;">{{ '২য় (২৫%)' if _ms_is_bn else '2nd (25%)' }}</th>
+                    <th style="width: 11%;">{{ '৩য় (৫০%)' if _ms_is_bn else '3rd (50%)' }}</th>
+                    <th style="width: 9%;">{{ 'মোট' if _ms_is_bn else 'Total' }}</th>
+                    <th style="width: 8%;">{{ 'সর্বোচ্চ' if _ms_is_bn else 'Highest' }}</th>
+                    <th style="width: 5%;">{{ 'জি.পি.এ' if _ms_is_bn else 'GP' }}</th>
+                    <th style="width: 5%;">{{ 'গ্রেড' if _ms_is_bn else 'LG' }}</th>
+                </tr>
+                {% else %}
+                <tr>
+                    <th style="width: 6%;">{{ 'নং' if _ms_is_bn else 'SL' }}</th>
+                    <th class="ms-subj-th" style="width: {{ '28%' if ms_has_monthly else '40%' }};">{{ 'বিষয়ের নাম' if _ms_is_bn else 'Subject Name' }}</th>
+                    <th style="width: 11%;">{{ 'পূর্ণমান' if _ms_is_bn else 'Full Marks' }}</th>
+                    {% if ms_has_monthly %}
+                        <th style="width: 10%;">{{ 'মাসিক' if _ms_is_bn else 'Monthly' }}</th>
+                        <th style="width: 10%;">{{ 'সামষ্টিক' if _ms_is_bn else 'Semester' }}</th>
+                        <th style="width: 10%;">{{ 'মোট নম্বর' if _ms_is_bn else 'Total' }}</th>
+                    {% else %}
+                        <th style="width: 13%;">{{ 'প্রাপ্ত নম্বর' if _ms_is_bn else 'Obtained' }}</th>
+                    {% endif %}
+                    <th style="width: 11%;">{{ 'সর্বোচ্চ নম্বর' if _ms_is_bn else 'Highest' }}</th>
+                    <th style="width: 9%;">{{ 'জি.পি.এ' if _ms_is_bn else 'GPA' }}</th>
+                    <th style="width: 10%;">{{ 'গ্রেড' if _ms_is_bn else 'Grade' }}</th>
+                </tr>
+                {% endif %}
+            </thead>
+            <tbody>
+                {% for row in ms_results %}
+                {% set _row_unentered = (row.total in ('-', '', None)) and (not _is_annual) %}
+                {% set _row_fail = row.is_fail and (not _row_unentered) %}
+                <tr>
+                    <td>{{ ms_num('%02d'|format(loop.index)) }}</td>
                     <td class="ms-subj-col">{{ row.subject_name }}</td>
                     <td>{{ ms_num(row.full_marks) }}</td>
-                    {% if ms_has_monthly %}
-                        <td>{{ ms_num(row.monthly) }}</td>
-                        <td>{{ ms_num(row.semester) }}</td>
+                    {% if _is_annual %}
+                        <td>{{ ms_num(row.term1_25) }}</td>
+                        <td>{{ ms_num(row.term2_25) }}</td>
+                        <td>{{ ms_num(row.final_50) }}</td>
+                        <td class="fw-bold">{{ ms_num(row.total) }}</td>
                     {% else %}
-                        <td>{{ ms_num(row.semester) }}</td>
-                        <td>{{ ms_num(row.total) }}</td>
+                        {% if ms_has_monthly %}
+                            <td>{{ ms_num(row.monthly) }}</td>
+                            <td>{{ ms_num(row.semester) }}</td>
+                            <td class="fw-bold">{{ ms_num(row.total) }}</td>
+                        {% else %}
+                            <td class="fw-bold">{{ ms_num(row.total) }}</td>
+                        {% endif %}
                     {% endif %}
-                    <td style="font-weight: 700;">{{ ms_num(row.total) }}</td>
-                    <td>{{ ms_num(ms_average_pct) }}</td>
-                    <td class="{{ 'text-danger' if row.is_fail else '' }}">{{ ms_gpa_fmt(row.gpa) }}</td>
-                    <td class="{{ 'text-danger' if row.is_fail else '' }}" style="font-weight: 700;">{{ row.grade }}</td>
+                    <td class="ms-highest-col">{{ ms_num(row.highest_mark) if row.highest_mark is not none else '-' }}</td>
+                    <td class="{{ 'text-danger fw-bold' if _row_fail else ('text-muted' if _row_unentered else '') }}">
+                        {{ '-' if _row_unentered else ms_gpa_fmt(row.gpa) }}
+                    </td>
+                    <td class="{{ 'text-danger fw-bold' if _row_fail else ('text-muted' if _row_unentered else 'fw-bold') }}">
+                        {% if _tpl == 'modern' and not _row_unentered %}
+                            <span class="sb-ms-grade-chip {{ 'chip-fail' if _row_fail else ('chip-top' if row.grade in ('A+', 'A') else 'chip-mid') }}">{{ row.grade }}</span>
+                        {% else %}
+                            {{ '-' if _row_unentered else row.grade }}
+                        {% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
+            <tfoot>
+                <tr class="sb-ms-tfoot-row">
+                    <td colspan="2" class="text-end pe-2 fw-bold">{{ 'সর্বমোট ফলাফল' if _ms_is_bn else 'Grand Total & Result' }} :</td>
+                    <td class="fw-bold">{{ ms_num(ms_full_marks) }}</td>
+                    {% if _is_annual %}
+                        <td colspan="3" class="text-end pe-2">{{ 'প্রাপ্ত নম্বর' if _ms_is_bn else 'Obtained' }} ({{ ms_num(ms_average_pct) }}%)</td>
+                        <td class="fw-bold">{{ ms_num(ms_total_obtained) }}</td>
+                    {% elif ms_has_monthly %}
+                        <td colspan="2" class="text-end pe-2">{{ 'গড়' if _ms_is_bn else 'Avg' }}: {{ ms_num(ms_average_pct) }}%</td>
+                        <td class="fw-bold">{{ ms_num(ms_total_obtained) }}</td>
+                    {% else %}
+                        <td class="fw-bold">{{ ms_num(ms_total_obtained) }}</td>
+                    {% endif %}
+                    <td>{{ ms_num(ms_average_pct) }}%</td>
+                    <td class="fw-bold {{ 'text-danger' if (_is_fail_overall and _has_any_marks) else '' }}">{{ ms_gpa_fmt(ms_final_gpa) }}</td>
+                    <td class="fw-bold {{ 'text-danger' if (_is_fail_overall and _has_any_marks) else '' }}">{{ ms_grade_disp(ms_final_grade) }}</td>
+                </tr>
+            </tfoot>
         </table>
 
-        {# 4-COLUMN SUMMARY BOX #}
-        {% set _att_total = ms_attendance.total_days if (ms_attendance and ms_attendance.total_days) else 0 %}
-        {% set _merit_disp = format_ordinal_bn(ms_rank) if (_ms_is_bn and ms_rank) else (ms_position or '-') %}
-        <table class="sb-ms-summary-tbl">
-            <tr>
-                <td style="width: 24%;">
-                    <table class="sb-ms-mini-kv">
-                        <tr><td>{{ 'কার্য দিবস' if _ms_is_bn else 'Working Days' }}</td><td>: {{ ms_num(_att_total) if _att_total > 0 else '---' }}</td></tr>
-                        <tr><td>{{ 'উপস্থিত' if _ms_is_bn else 'Present' }}</td><td>: {{ ms_num(ms_attendance.effective_present) if _att_total > 0 else '---' }}</td></tr>
-                        <tr><td>{{ 'অনুপস্থিত' if _ms_is_bn else 'Absent' }}</td><td>: {{ ms_num(ms_attendance.absent) if _att_total > 0 else '---' }}</td></tr>
-                    </table>
-                </td>
-                <td style="width: 26%;">
-                    <table class="sb-ms-mini-kv">
-                        <tr><td>{{ 'মোট নম্বর' if _ms_is_bn else 'Total Marks' }}</td><td>: {{ ms_num(ms_full_marks) }}</td></tr>
-                        <tr><td>{{ 'মোট জি.পি.এ' if _ms_is_bn else 'Total GPA' }}</td><td>: ---</td></tr>
-                        <tr><td>{{ 'মোট শিক্ষার্থী' if _ms_is_bn else 'Total Students' }}</td><td>: {{ ms_num(ms_total_students) if ms_total_students else '---' }}</td></tr>
-                    </table>
-                </td>
-                <td style="width: 22%;" class="sb-ms-gpa-center">
-                    {{ 'জি.পি.এ' if _ms_is_bn else 'GPA' }} {{ ms_gpa_fmt(ms_final_gpa) }}
-                </td>
-                <td style="width: 28%;">
-                    <table class="sb-ms-mini-kv">
-                        <tr><td>{{ 'প্রাপ্ত নম্বর' if _ms_is_bn else 'Obtained' }}</td><td>: {{ ms_num(ms_total_obtained) }}</td></tr>
-                        <tr><td>{{ 'লেটার গ্রেড' if _ms_is_bn else 'Letter Grade' }}</td><td class="{{ 'text-danger' if ms_failed_subjects > 0 else '' }}">: {{ ms_final_grade }}</td></tr>
-                        <tr><td>{{ 'মেধাস্থান' if _ms_is_bn else 'Merit Position' }}</td><td>: {{ _merit_disp }}</td></tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
+        {# ==================== RESULT SUMMARY SECTION ==================== #}
+        {% if _tpl == 'modern' %}
+            <div class="sb-ms-modern-kpis">
+                <div class="sb-ms-kpi-box">
+                    <div class="sb-ms-kpi-lbl">{{ 'প্রাপ্ত নম্বর' if _ms_is_bn else 'Total Obtained' }}</div>
+                    <div class="sb-ms-kpi-val">{{ ms_num(ms_total_obtained) }} <small>/ {{ ms_num(ms_full_marks) }}</small></div>
+                </div>
+                <div class="sb-ms-kpi-box">
+                    <div class="sb-ms-kpi-lbl">{{ 'শতকরা হার' if _ms_is_bn else 'Percentage' }}</div>
+                    <div class="sb-ms-kpi-val">{{ ms_num(ms_average_pct) }}%</div>
+                </div>
+                <div class="sb-ms-kpi-box sb-ms-kpi-highlight">
+                    <div class="sb-ms-kpi-lbl">{{ 'চূড়ান্ত জি.পি.এ ও গ্রেড' if _ms_is_bn else 'Final GPA & Grade' }}</div>
+                    <div class="sb-ms-kpi-val {{ 'text-danger' if (_is_fail_overall and _has_any_marks) else '' }}">
+                        {{ ms_gpa_fmt(ms_final_gpa) }} ({{ ms_grade_disp(ms_final_grade) }})
+                    </div>
+                </div>
+                <div class="sb-ms-kpi-box">
+                    <div class="sb-ms-kpi-lbl">{{ 'মেধাস্থান' if _ms_is_bn else 'Merit Position' }}</div>
+                    <div class="sb-ms-kpi-val">{{ _merit_disp }}{% if ms_total_students %} <small>/ {{ ms_num(ms_total_students) }}</small>{% endif %}</div>
+                </div>
+            </div>
+            <div class="sb-ms-modern-meta-bar">
+                <span><strong>{{ 'হাজিরা' if _ms_is_bn else 'Attendance' }}:</strong>
+                    {% if _att_total > 0 %}
+                        {{ 'কার্য দিবস' if _ms_is_bn else 'Working' }}: {{ ms_num(_att_total) }} &middot;
+                        {{ 'উপস্থিত' if _ms_is_bn else 'Present' }}: {{ ms_num(ms_attendance.effective_present) }} &middot;
+                        {{ 'অনুপস্থিত' if _ms_is_bn else 'Absent' }}: {{ ms_num(ms_attendance.absent) }}
+                        {% if ms_attendance.percentage is not none %}({{ ms_num(ms_attendance.percentage) }}%){% endif %}
+                    {% else %}
+                        {{ 'তথ্য নেই' if _ms_is_bn else 'Not Recorded' }}
+                    {% endif %}
+                </span>
+                {% if _pub_date %}
+                <span><strong>{{ 'প্রকাশের তারিখ' if _ms_is_bn else 'Published' }}:</strong> {{ _pub_date }}</span>
+                {% endif %}
+            </div>
+        {% else %}
+            <table class="sb-ms-summary-tbl">
+                <tr>
+                    <td style="width: 26%;">
+                        <table class="sb-ms-mini-kv">
+                            <tr><td>{{ 'কার্য দিবস' if _ms_is_bn else 'Working Days' }}</td><td>: {{ ms_num(_att_total) if _att_total > 0 else '-' }}</td></tr>
+                            <tr><td>{{ 'উপস্থিত' if _ms_is_bn else 'Present' }}</td><td>: {{ ms_num(ms_attendance.effective_present) if _att_total > 0 else '-' }}</td></tr>
+                            <tr><td>{{ 'অনুপস্থিত' if _ms_is_bn else 'Absent' }}</td><td>: {{ ms_num(ms_attendance.absent) if _att_total > 0 else '-' }}</td></tr>
+                        </table>
+                    </td>
+                    <td style="width: 26%;">
+                        <table class="sb-ms-mini-kv">
+                            <tr><td>{{ 'মোট পূর্ণমান' if _ms_is_bn else 'Full Marks' }}</td><td>: {{ ms_num(ms_full_marks) }}</td></tr>
+                            <tr><td>{{ 'শতকরা গড়' if _ms_is_bn else 'Percentage' }}</td><td>: {{ ms_num(ms_average_pct) }}%</td></tr>
+                            <tr><td>{{ 'মোট শিক্ষার্থী' if _ms_is_bn else 'Total Students' }}</td><td>: {{ ms_num(ms_total_students) if ms_total_students else '-' }}</td></tr>
+                        </table>
+                    </td>
+                    <td style="width: 21%;" class="sb-ms-gpa-center">
+                        <div class="sb-ms-gpa-big {{ 'text-danger' if (_is_fail_overall and _has_any_marks) else '' }}">
+                            {{ 'জি.পি.এ' if _ms_is_bn else 'GPA' }} {{ ms_gpa_fmt(ms_final_gpa) }}
+                        </div>
+                        <div class="sb-ms-grade-sub {{ 'text-danger' if (_is_fail_overall and _has_any_marks) else '' }}">
+                            {{ ms_grade_disp(ms_final_grade) }}
+                        </div>
+                    </td>
+                    <td style="width: 27%;">
+                        <table class="sb-ms-mini-kv">
+                            <tr><td>{{ 'প্রাপ্ত নম্বর' if _ms_is_bn else 'Obtained' }}</td><td>: {{ ms_num(ms_total_obtained) }}</td></tr>
+                            <tr><td>{{ 'লেটার গ্রেড' if _ms_is_bn else 'Letter Grade' }}</td><td class="{{ 'text-danger fw-bold' if (_is_fail_overall and _has_any_marks) else 'fw-bold' }}">: {{ ms_grade_disp(ms_final_grade) }}</td></tr>
+                            <tr><td>{{ 'মেধাস্থান' if _ms_is_bn else 'Merit Position' }}</td><td class="fw-bold">: {{ _merit_disp }}</td></tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        {% endif %}
 
-        {# 3-COLUMN BORDERED SIGNATURE FOOTER #}
-        <table class="sb-ms-sig-tbl">
-            <tr>
-                <td>
-                    {% if system_settings and system_settings.class_teacher_signature %}
-                        <img src="{{ url_for('static', filename=system_settings.class_teacher_signature) }}" alt="Signature" class="sb-ms-sig-img">
-                    {% endif %}
-                    <div>{{ _left_sig_label }}</div>
-                </td>
-                <td class="ms-sig-mid">
-                    {% if _pub_date %}
-                        <div style="font-size: 0.92rem; margin-bottom: 4px;">{{ _pub_date }}</div>
-                    {% endif %}
-                    <div>{{ 'ফলাফল প্রকাশের তারিখ' if _ms_is_bn else 'Date of Publication' }}</div>
-                </td>
-                <td>
-                    {% if system_settings and system_settings.principal_signature %}
-                        <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" class="sb-ms-sig-img">
-                    {% endif %}
-                    <div>{{ _right_sig_label }}</div>
-                </td>
-            </tr>
-        </table>
+        {# ==================== SIGNATURE FOOTER ==================== #}
+        {% if _tpl == 'madrasa_pad' %}
+            <table class="sb-ms-sig-tbl">
+                <tr>
+                    <td>
+                        {% if system_settings and system_settings.class_teacher_signature %}
+                            <img src="{{ url_for('static', filename=system_settings.class_teacher_signature) }}" alt="Signature" class="sb-ms-sig-img">
+                        {% endif %}
+                        <div>{{ _left_sig_label }}</div>
+                    </td>
+                    <td class="ms-sig-mid">
+                        {% if _pub_date %}<div style="font-size: 0.88rem; margin-bottom: 3px;">{{ _pub_date }}</div>{% endif %}
+                        <div>{{ 'ফলাফল প্রকাশের তারিখ' if _ms_is_bn else 'Date of Publication' }}</div>
+                    </td>
+                    <td>
+                        {% if system_settings and system_settings.principal_signature %}
+                            <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" class="sb-ms-sig-img">
+                        {% endif %}
+                        <div>{{ _right_sig_label }}</div>
+                    </td>
+                </tr>
+            </table>
+        {% else %}
+            <div class="sb-ms-sig-row">
+                <div class="sb-ms-sig-box">
+                    <div class="sb-ms-sig-space">
+                        {% if system_settings and system_settings.class_teacher_signature %}
+                            <img src="{{ url_for('static', filename=system_settings.class_teacher_signature) }}" alt="Signature" class="sb-ms-sig-img">
+                        {% endif %}
+                    </div>
+                    <div class="sb-ms-sig-line">{{ _left_sig_label }}</div>
+                </div>
+                <div class="sb-ms-sig-box">
+                    <div class="sb-ms-sig-space">
+                        {% if _pub_date %}<div class="sb-ms-pub-date">{{ _pub_date }}</div>{% endif %}
+                    </div>
+                    <div class="sb-ms-sig-line">{{ _mid_sig_label }}</div>
+                </div>
+                <div class="sb-ms-sig-box">
+                    <div class="sb-ms-sig-space">
+                        {% if system_settings and system_settings.principal_signature %}
+                            <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" class="sb-ms-sig-img">
+                        {% endif %}
+                    </div>
+                    <div class="sb-ms-sig-line">{{ _right_sig_label }}</div>
+                </div>
+            </div>
+        {% endif %}
 
-        {# DISCREET QR VERIFICATION FOOTER #}
-        {% if ms_student and ms_student.student_uid %}
+        {# ==================== QR VERIFICATION FOOTER ==================== #}
+        {% if _qr_url and (_tpl in ('madrasa_pad', 'modern') or _lh_mode != 'default') %}
         <div class="sb-ms-qr-foot">
             <span>{{ 'অনলাইন যাচাই (QR স্ক্যান করুন)' if _ms_is_bn else 'Scan QR to Verify Official Transcript' }}</span>
-            <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=ms_student.student_uid, _external=True)) }}"
-                 alt="QR Verify" style="width: 44px; height: 44px; border: 1px solid #94a3b8; padding: 2px; background: #fff;">
+            <img src="{{ url_for('main.qr_code_svg', data=_qr_url) }}"
+                 alt="QR Verify" style="width: 40px; height: 40px; border: 1px solid #cbd5e1; padding: 2px; background: #fff;">
         </div>
         {% endif %}
     </div>

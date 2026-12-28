@@ -4,7 +4,7 @@ import re
 import zipfile
 from PIL import Image
 from werkzeug.utils import secure_filename
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, g
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, g, session
 from flask_login import login_required
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
@@ -149,10 +149,21 @@ def promote_students():
             flash('❌ নির্বাচিত Target ক্লাসটি পাওয়া যায়নি।', 'danger')
             return redirect(url_for('students.promote_students'))
 
-        # ২০২৬ সালের জন্য ৩টি সেমিস্টার পরীক্ষা অটো তৈরি করা (যদি না থাকে)
+        # নতুন সেশনের জন্য ৩টি পরীক্ষা অটো তৈরি করা (যদি ঐ সেশনে কোনো পরীক্ষা না থাকে)
         exams_base_q = scope_model_query(Exam.query, Exam)
-        if create_exams:
-            for ex_name, wt in [('1st Semester', 25), ('2nd Semester', 25), ('3rd Semester', 50)]:
+        if create_exams and exams_base_q.filter_by(year=to_session).count() == 0:
+            setting = get_tenant_setting()
+            is_bn_madrasa = bool(
+                setting
+                and (getattr(setting, 'institution_type', None) or '').strip().lower() == 'madrasa'
+                and (getattr(setting, 'language', None) or '').strip().lower() == 'bn'
+            )
+            default_exams = (
+                [('১ম সাময়িক পরীক্ষা', 25), ('২য় সাময়িক পরীক্ষা', 25), ('বার্ষিক পরীক্ষা', 50)]
+                if is_bn_madrasa
+                else [('1st Semester', 25), ('2nd Semester', 25), ('3rd Semester', 50)]
+            )
+            for ex_name, wt in default_exams:
                 exists_ex = exams_base_q.filter_by(name=ex_name, year=to_session).first()
                 if not exists_ex:
                     db.session.add(Exam(
@@ -286,29 +297,60 @@ def promote_students():
                 promoted_count += 1
 
         db.session.commit()
+        if promoted_count > 0:
+            session['active_session_year'] = str(to_session)
         flash(
             f'✅ সফলভাবে {promoted_count} জন শিক্ষার্থীকে {from_session} থেকে {to_session} সেশনে পরবর্তী ক্লাসে প্রমোট করা হয়েছে! '
             f'({skipped_count} জন আগে থেকেই প্রমোট করা ছিল)',
             'success'
         )
-        return redirect(url_for('students.students_list'))
+        return redirect(url_for('students.students_list', session_year=to_session))
 
-    # ক্লাসভিত্তিক স্টুডেন্ট সংখ্যা দেখানোর জন্য (1-query GROUP BY per session)
+    # ডাইনামিক ক্লাস ও সেশনভিত্তিক স্টুডেন্ট সংখ্যা দেখানো (1-query GROUP BY)
     st_scoped = scope_model_query(Student.query, Student)
-    rows_2025 = (
-        st_scoped.filter(Student.session_year == '2025')
-        .with_entities(Student.class_id, func.count(Student.id))
-        .group_by(Student.class_id)
+    rows_all = (
+        st_scoped.with_entities(Student.session_year, Student.class_id, func.count(Student.id))
+        .group_by(Student.session_year, Student.class_id)
         .all()
     )
-    rows_2026 = (
-        st_scoped.filter(Student.session_year == '2026')
-        .with_entities(Student.class_id, func.count(Student.id))
-        .group_by(Student.class_id)
-        .all()
+    session_counts_by_year = {}
+    for sy, cid, cnt in rows_all:
+        sy_str = str(sy or '').strip()
+        if not sy_str:
+            continue
+        session_counts_by_year.setdefault(sy_str, {})[cid] = int(cnt or 0)
+
+    active_sess_str = get_active_session_year()
+    try:
+        active_sess_int = int(active_sess_str)
+    except (ValueError, TypeError):
+        active_sess_int = 2026
+
+    # স্মার্ট ডিফল্ট from_session -> to_session নির্ণয়
+    populated_years = sorted(
+        [y for y in session_counts_by_year.keys() if y.isdigit()],
+        key=lambda y: int(y)
     )
-    map_2025 = {cid: int(cnt or 0) for cid, cnt in rows_2025}
-    map_2026 = {cid: int(cnt or 0) for cid, cnt in rows_2026}
+    if str(active_sess_int - 1) in session_counts_by_year and str(active_sess_int) in session_counts_by_year:
+        default_from_session = str(active_sess_int - 1)
+        default_to_session = str(active_sess_int)
+    elif populated_years:
+        default_from_session = populated_years[-1]
+        default_to_session = str(int(default_from_session) + 1)
+    else:
+        default_from_session = str(active_sess_int)
+        default_to_session = str(active_sess_int + 1)
+
+    display_sessions = sorted(
+        set(populated_years) | {default_from_session, default_to_session},
+        key=lambda y: int(y)
+    )
+    # টেবিল ক্লিন রাখতে সর্বোচ্চ সাম্প্রতিক ৩টি সেশন দেখানো
+    if len(display_sessions) > 3:
+        display_sessions = display_sessions[-3:]
+
+    map_2025 = session_counts_by_year.get('2025', {})
+    map_2026 = session_counts_by_year.get('2026', {})
     session_2025_counts = {c.id: map_2025.get(c.id, 0) for c in classes}
     session_2026_counts = {c.id: map_2026.get(c.id, 0) for c in classes}
     summary = [
@@ -316,6 +358,7 @@ def promote_students():
             'class_obj': c,
             'count_2025': session_2025_counts.get(c.id, 0),
             'count_2026': session_2026_counts.get(c.id, 0),
+            'counts': {yr: session_counts_by_year.get(yr, {}).get(c.id, 0) for yr in display_sessions},
         }
         for c in classes
     ]
@@ -326,6 +369,9 @@ def promote_students():
         class_map=class_map,
         session_2025_counts=session_2025_counts,
         session_2026_counts=session_2026_counts,
+        display_sessions=display_sessions,
+        default_from_session=default_from_session,
+        default_to_session=default_to_session,
         summary=summary,
     )
 

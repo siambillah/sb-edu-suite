@@ -781,16 +781,30 @@ def _build_public_student_data(student, exam_raw='annual'):
                 'monthly_mark': f"25%: {sm.get('term1_25', 0)} + {sm.get('term2_25', 0)}",
                 'semester_mark': f"50%: {sm.get('final_50', 0)}",
                 'total': sm.get('total', 0),
+                'highest_mark': sm.get('highest_mark'),
                 'grade': sm.get('grade', 'F'),
                 'gpa': sm.get('gpa', 0.0),
-                'is_fail': sm.get('is_fail', False)
+                'is_fail': sm.get('is_fail', False),
+                'raw1': sm.get('raw1', 0),
+                'term1_25': sm.get('term1_25', 0),
+                'raw2': sm.get('raw2', 0),
+                'term2_25': sm.get('term2_25', 0),
+                'raw3': sm.get('raw3', 0),
+                'final_50': sm.get('final_50', 0),
             })
         return {
             'info': student,
             'class_name': class_level.name if class_level else '',
             'section_name': student.section.name if student.section else 'N/A',
-            'exam_name': f'Final / Annual Examination {sess_yr} (25% + 25% + 50%)',
+            'exam_name': f'Annual Examination',
             'exam_year': sess_yr,
+            'is_annual': True,
+            'term1_total': st_sum['term1_total'] if st_sum else 0.0,
+            'term1_25': round(st_sum['term1_25'], 2) if st_sum else 0.0,
+            'term2_total': st_sum['term2_total'] if st_sum else 0.0,
+            'term2_25': round(st_sum['term2_25'], 2) if st_sum else 0.0,
+            'term3_total': st_sum['term3_total'] if st_sum else 0.0,
+            'term3_50': round(st_sum['term3_50'], 2) if st_sum else 0.0,
             'results': results,
             'full_marks_total': full_marks_total,
             'total_obtained': st_sum['total_obtained'] if st_sum else 0.0,
@@ -822,8 +836,9 @@ def _build_public_student_data(student, exam_raw='annual'):
             'full_marks': subject.full_marks,
             'monthly_mark': sm.get('monthly_mark', '-'),
             'semester_mark': sm.get('semester_mark', '-'),
-            'total': sm.get('total_obtained', 0),
-            'grade': sm.get('grade', 'F'),
+            'total': sm.get('total_obtained', '-'),
+            'highest_mark': sm.get('highest_mark'),
+            'grade': sm.get('grade', '-'),
             'gpa': sm.get('gpa_point', 0.0),
             'is_fail': sm.get('is_fail', False)
         })
@@ -874,7 +889,20 @@ def public_home():
         phone = (request.form.get('phone') or '').strip()
 
         from app.reports import find_student_by_roll_or_uid
-        student = find_student_by_roll_or_uid(class_id, roll_or_uid)
+        from app.services.session_service import get_school_default_session
+
+        target_sess = None
+        exam_id_int = safe_int(exam_raw)
+        if exam_id_int:
+            ex_obj = scope_model_query(Exam.query.filter_by(id=exam_id_int), Exam, include_branch=False).first()
+            if ex_obj and ex_obj.year:
+                target_sess = str(ex_obj.year).strip()
+        if not target_sess:
+            target_sess = get_school_default_session(setting=setting)
+
+        student = find_student_by_roll_or_uid(class_id, roll_or_uid, session_year=target_sess)
+        if not student:
+            student = find_student_by_roll_or_uid(class_id, roll_or_uid)
 
         if not student:
             flash('❌ স্টুডেন্ট পাওয়া যায়নি! সঠিক স্টুডেন্ট আইডি (যেমন: 20251001) অথবা ক্লাস ও রোল নম্বর চেক করুন।', 'danger')
@@ -903,11 +931,13 @@ def verify_marksheet(student_uid):
         return redirect(url_for('main.public_home'))
 
     exam_raw = request.args.get('exam', 'annual')
-    student = scope_model_query(
-        Student.query.filter_by(student_uid=str(student_uid).strip()),
-        Student,
-        include_branch=False,
-    ).first()
+    from app.reports import _normalize_search_digits, _build_uid_candidates_lower
+    norm_uid = _normalize_search_digits(student_uid)
+    uid_cands = _build_uid_candidates_lower(norm_uid)
+    base_st_q = scope_model_query(Student.query, Student, include_branch=False)
+    student = base_st_q.filter(db.func.lower(Student.student_uid).in_(uid_cands)).first() if uid_cands else None
+    if not student and norm_uid.isdigit() and len(norm_uid) >= 7:
+        student = base_st_q.filter(db.func.lower(Student.student_uid).like(f"%-{norm_uid.lower()}")).first()
     if not student:
         flash("❌ এই আইডির কোনো ভেরিফাইড শিক্ষার্থী ডাটাবেজে পাওয়া যায়নি!", "danger")
         return redirect(url_for('main.public_home'))
@@ -1978,6 +2008,18 @@ def settings():
             setting.marksheet_department = (request.form.get('marksheet_department') or '').strip()[:120] or None
         if 'marksheet_publish_date' in request.form:
             setting.marksheet_publish_date = (request.form.get('marksheet_publish_date') or '').strip()[:40] or None
+        if 'marksheet_template' in request.form:
+            ms_tpl = (request.form.get('marksheet_template') or 'classic').strip().lower()
+            if ms_tpl in ('classic', 'modern', 'royal', 'madrasa_pad'):
+                setting.marksheet_template = ms_tpl
+        if 'marksheet_accent_color' in request.form:
+            ms_col = (request.form.get('marksheet_accent_color') or '#1e3a8a').strip()
+            if ms_col.startswith('#') and len(ms_col) in (4, 7):
+                setting.marksheet_accent_color = ms_col
+        if 'marksheet_language' in request.form:
+            ms_lng = (request.form.get('marksheet_language') or 'auto').strip().lower()
+            if ms_lng in ('auto', 'en', 'bn'):
+                setting.marksheet_language = ms_lng
 
         # Minimalist UI Theme, Institution Type, Bangla Font & Custom Letterhead / Pad Settings
         if 'institution_type' in request.form:

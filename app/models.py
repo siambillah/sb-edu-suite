@@ -332,6 +332,9 @@ class SystemSetting(db.Model):
     class_teacher_signature = db.Column(db.String(255), nullable=True)
     marksheet_department = db.Column(db.String(120), nullable=True)
     marksheet_publish_date = db.Column(db.String(40), nullable=True)
+    marksheet_template = db.Column(db.String(30), default='classic')      # 'classic', 'modern', 'royal', 'madrasa_pad'
+    marksheet_accent_color = db.Column(db.String(20), default='#1e3a8a')
+    marksheet_language = db.Column(db.String(10), default='auto')         # 'auto', 'en', 'bn'
     # Phase 1 & Phase 3 Settings
     active_session = db.Column(db.String(10), default='2026')
     id_card_color = db.Column(db.String(20), default='#0d3b66')

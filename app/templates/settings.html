@@ -249,6 +249,29 @@
                                     <label class="form-label fw-semibold small">ফলাফল প্রকাশের তারিখ (Publish Date)</label>
                                     <input type="text" name="marksheet_publish_date" class="form-control form-control-sm" value="{{ setting.marksheet_publish_date or '' }}" placeholder="যেমন: ১০/০৯/২০২৬ ইং">
                                 </div>
+                                <div class="col-sm-5">
+                                    <label class="form-label fw-semibold small">ডিফল্ট মার্কশিট ডিজাইন (Template)</label>
+                                    {% set _mst = setting.marksheet_template or 'classic' %}
+                                    <select name="marksheet_template" class="form-select form-select-sm border-primary fw-semibold">
+                                        <option value="classic" {% if _mst == 'classic' %}selected{% endif %}>1. Classic Academic (পরিচ্ছন্ন স্ট্যান্ডার্ড)</option>
+                                        <option value="modern" {% if _mst == 'modern' %}selected{% endif %}>2. Modern Executive (আধুনিক কালার কার্ড)</option>
+                                        <option value="royal" {% if _mst == 'royal' %}selected{% endif %}>3. Royal Certificate (ডাবল বর্ডার ও গোল্ড)</option>
+                                        <option value="madrasa_pad" {% if _mst == 'madrasa_pad' %}selected{% endif %}>4. Traditional Madrasa / Pad (DSMM ফরম্যাট)</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label fw-semibold small">মার্কশিট ভাষা (Language)</label>
+                                    {% set _msl = setting.marksheet_language or 'auto' %}
+                                    <select name="marksheet_language" class="form-select form-select-sm">
+                                        <option value="auto" {% if _msl == 'auto' %}selected{% endif %}>Auto (সাইটের ভাষা অনুযায়ী)</option>
+                                        <option value="en" {% if _msl == 'en' %}selected{% endif %}>English (সবসময় ইংরেজি)</option>
+                                        <option value="bn" {% if _msl == 'bn' %}selected{% endif %}>বাংলা (সবসময় বাংলা)</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-3">
+                                    <label class="form-label fw-semibold small">থিম রঙ (Accent)</label>
+                                    <input type="color" name="marksheet_accent_color" class="form-control form-control-sm form-control-color w-100" value="{{ setting.marksheet_accent_color or '#1e3a8a' }}" title="Choose Marksheet Accent Color">
+                                </div>
                             </div>
                             {% if setting.letterhead_image %}
                             <div class="form-check mt-2">

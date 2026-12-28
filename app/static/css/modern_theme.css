@@ -1043,15 +1043,16 @@ small, .small {
 }
 
 /* ==========================================================================
-   INSTITUTIONAL / MADRASA ACADEMIC MARKSHEET (DARUS SUNNAH FORMAT)
+   DYNAMIC MULTI-TEMPLATE BILINGUAL ACADEMIC MARKSHEET SYSTEM (4 TEMPLATES)
+   Templates: classic | modern | royal | madrasa_pad
    ========================================================================== */
 .sb-ms-sheet {
+    --ms-accent: #1e3a8a;
     position: relative;
     background: #ffffff;
-    color: #000000;
+    color: #0f172a;
     width: 100%;
     max-width: 210mm;
-    min-height: 290mm;
     margin: 0 auto;
     box-sizing: border-box;
     overflow: hidden;
@@ -1060,47 +1061,41 @@ small, .small {
     print-color-adjust: exact !important;
 }
 
-.sb-ms-sheet.ms-lh-default,
-.sb-ms-sheet.ms-lh-header_only {
-    border: 8px solid #fae800;
-    outline: 1.5px solid #d4af00;
-    padding: 8mm 10mm 10mm;
+/* Prevent html2canvas Bengali conjunct/vowel-sign overlap glitches */
+.sb-ms-sheet.ms-lang-bn,
+.sb-ms-sheet.ms-lang-bn * {
+    letter-spacing: 0 !important;
+    word-spacing: normal !important;
 }
 
 .sb-ms-sheet.ms-lh-full_page_bg {
     background-size: 100% 100%;
     background-position: top center;
     background-repeat: no-repeat;
-    border: none;
-    padding: var(--lh-top-mm, 57mm) 13mm 12mm 13mm;
+    aspect-ratio: 210 / 297;
+    border: none !important;
+    outline: none !important;
+    padding: var(--lh-top-mm, 52mm) 12mm 10mm 12mm !important;
 }
 
 .sb-ms-banner-img {
     width: 100%;
     height: auto;
     display: block;
-    margin-bottom: 4mm;
-}
-
-.sb-ms-default-banner {
-    background: #0a2286;
-    color: #ffffff;
-    padding: 10px 16px 12px;
-    text-align: center;
-    margin-bottom: 4mm;
+    margin-bottom: 3.5mm;
 }
 
 .sb-ms-watermark {
     position: absolute !important;
-    top: 56% !important;
+    top: 54% !important;
     left: 50% !important;
     transform: translate(-50%, -50%) !important;
-    width: 270px;
-    height: 270px;
-    max-width: 56%;
-    max-height: 56%;
+    width: 245px;
+    height: 245px;
+    max-width: 52%;
+    max-height: 52%;
     object-fit: contain;
-    opacity: 0.11 !important;
+    opacity: 0.085 !important;
     pointer-events: none;
     user-select: none;
     z-index: 0 !important;
@@ -1111,219 +1106,623 @@ small, .small {
     z-index: 2;
 }
 
+/* Shared header helpers */
+.sb-ms-header-flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.sb-ms-header-side {
+    width: 72px;
+    flex-shrink: 0;
+}
+.sb-ms-header-center {
+    flex: 1;
+    text-align: center;
+}
+.sb-ms-header-logo {
+    max-height: 62px;
+    max-width: 62px;
+    object-fit: contain;
+}
+.sb-ms-header-qr {
+    width: 56px;
+    height: 56px;
+    border: 1px solid #cbd5e1;
+    padding: 2px;
+    background: #ffffff;
+}
+.sb-ms-school-name {
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.sb-ms-school-addr {
+    font-size: 0.85rem;
+    line-height: 1.35;
+    margin-top: 2px;
+}
+.sb-ms-school-meta {
+    font-size: 0.74rem;
+    opacity: 0.85;
+    margin-top: 2px;
+}
+
+/* ==================== TEMPLATE 1: CLASSIC ACADEMIC ==================== */
+.sb-ms-sheet.ms-tpl-classic {
+    border: 2px solid #1e293b;
+    padding: 9mm 10mm 8mm;
+}
+.ms-tpl-classic .sb-ms-classic-header {
+    border-bottom: 2px solid var(--ms-accent);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+}
+.ms-tpl-classic .sb-ms-school-name {
+    color: var(--ms-accent);
+}
+.ms-tpl-classic .sb-ms-school-addr {
+    color: #334155;
+}
+.sb-ms-classic-exam {
+    font-size: 1.04rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 5px;
+}
+.sb-ms-classic-pill {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 16px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--ms-accent);
+    border-radius: 3px;
+}
+
+/* ==================== TEMPLATE 2: MODERN EXECUTIVE ==================== */
+.sb-ms-sheet.ms-tpl-modern {
+    border: 1px solid #cbd5e1;
+    border-top: 5px solid var(--ms-accent);
+    padding: 0 0 8mm 0;
+}
+.ms-tpl-modern .sb-ms-content {
+    padding: 0;
+}
+.ms-tpl-modern .sb-ms-modern-header {
+    background: var(--ms-accent);
+    color: #ffffff;
+    padding: 14px 20px;
+    margin-bottom: 12px;
+}
+.ms-tpl-modern .sb-ms-modern-logo-ring {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    background: #ffffff;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.ms-tpl-modern .sb-ms-modern-logo-ring img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.ms-tpl-modern .sb-ms-modern-badge {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+.ms-tpl-modern .sb-ms-modern-exam {
+    font-size: 0.96rem;
+    font-weight: 700;
+    margin-top: 5px;
+    color: #ffffff;
+}
+.ms-tpl-modern .sb-ms-profile-band,
+.ms-tpl-modern .sb-ms-annual-strip,
+.ms-tpl-modern .sb-ms-marks-tbl,
+.ms-tpl-modern .sb-ms-modern-kpis,
+.ms-tpl-modern .sb-ms-modern-meta-bar,
+.ms-tpl-modern .sb-ms-sig-row,
+.ms-tpl-modern .sb-ms-qr-foot {
+    margin-left: 16px;
+    margin-right: 16px;
+    width: calc(100% - 32px);
+}
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-profile-band,
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-annual-strip,
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-marks-tbl,
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-modern-kpis,
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-modern-meta-bar,
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-sig-row,
+.ms-tpl-modern.ms-lh-full_page_bg .sb-ms-qr-foot {
+    margin-left: 0;
+    margin-right: 0;
+    width: 100%;
+}
+.ms-tpl-modern .sb-ms-profile-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid var(--ms-accent);
+    border-radius: 8px;
+}
+.ms-tpl-modern .sb-ms-marks-tbl th {
+    background: var(--ms-accent) !important;
+    color: #ffffff !important;
+    border-color: var(--ms-accent) !important;
+}
+.ms-tpl-modern .sb-ms-marks-tbl tbody tr:nth-child(even) td {
+    background: rgba(248, 250, 252, 0.72) !important;
+}
+.ms-tpl-modern .sb-ms-marks-tbl td {
+    border-color: #cbd5e1 !important;
+}
+.ms-tpl-modern .sb-ms-tfoot-row td {
+    background: rgba(241, 245, 249, 0.92) !important;
+    border-top: 2px solid var(--ms-accent) !important;
+}
+.sb-ms-grade-chip {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+.sb-ms-grade-chip.chip-top { background: #dcfce7; color: #166534; }
+.sb-ms-grade-chip.chip-mid { background: #e0f2fe; color: #075985; }
+.sb-ms-grade-chip.chip-fail { background: #fee2e2; color: #991b1b; }
+
+.sb-ms-modern-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+    margin-bottom: 8px;
+}
+.sb-ms-kpi-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 10px;
+    text-align: center;
+}
+.sb-ms-kpi-box.sb-ms-kpi-highlight {
+    background: rgba(30, 58, 138, 0.06);
+    border-color: var(--ms-accent);
+}
+.sb-ms-kpi-lbl {
+    font-size: 0.7rem;
+    color: #475569;
+    font-weight: 600;
+}
+.sb-ms-kpi-val {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 2px;
+}
+.sb-ms-kpi-val small {
+    font-size: 0.76rem;
+    color: #64748b;
+    font-weight: 600;
+}
+.sb-ms-modern-meta-bar {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    color: #334155;
+    margin-bottom: 12px;
+}
+
+/* ==================== TEMPLATE 3: ROYAL CERTIFICATE ==================== */
+.sb-ms-sheet.ms-tpl-royal {
+    background: #fffefb;
+    border: 3.5px solid var(--ms-accent);
+    padding: 11mm 11mm 9mm;
+}
+.sb-ms-royal-inner-border {
+    position: absolute !important;
+    top: 4mm !important;
+    bottom: 4mm !important;
+    left: 4mm !important;
+    right: 4mm !important;
+    border: 1.5px solid #c49a3a !important;
+    pointer-events: none !important;
+    z-index: 1 !important;
+}
+.ms-tpl-royal .sb-ms-royal-header {
+    border-bottom: 2px double #c49a3a;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+}
+.ms-tpl-royal .sb-ms-school-name {
+    color: var(--ms-accent);
+}
+.ms-tpl-royal .sb-ms-royal-ribbon {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 2.5px 20px;
+    background: var(--ms-accent);
+    color: #ffffff;
+    border: 1px solid #c49a3a;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border-radius: 2px;
+}
+.ms-tpl-royal .sb-ms-exam-sub {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #785513;
+    margin-top: 4px;
+}
+.ms-tpl-royal .sb-ms-profile-card {
+    background: rgba(254, 249, 235, 0.55);
+    border: 1px solid #d9bf78;
+    border-radius: 4px;
+}
+.ms-tpl-royal .sb-ms-marks-tbl th {
+    background: var(--ms-accent) !important;
+    color: #ffffff !important;
+    border-color: var(--ms-accent) !important;
+}
+.ms-tpl-royal .sb-ms-marks-tbl td {
+    border-color: #b8a373 !important;
+}
+.ms-tpl-royal .sb-ms-summary-tbl,
+.ms-tpl-royal .sb-ms-summary-tbl td {
+    border-color: #b8a373 !important;
+    background: rgba(254, 249, 235, 0.4) !important;
+}
+
+/* ==================== TEMPLATE 4: TRADITIONAL MADRASA / PAD (DSMM) ==================== */
+.sb-ms-sheet.ms-tpl-madrasa_pad.ms-lh-default,
+.sb-ms-sheet.ms-tpl-madrasa_pad.ms-lh-header_only {
+    border: 7px solid #fae800;
+    outline: 1.5px solid #d4af00;
+    padding: 7mm 9mm 8mm;
+}
+.sb-ms-pad-banner {
+    background: var(--ms-accent, #0a2286);
+    color: #ffffff;
+    padding: 9px 14px 10px;
+    text-align: center;
+    margin-bottom: 3.5mm;
+}
 .sb-ms-top-strip {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
+    gap: 10px;
+    margin-bottom: 8px;
 }
-
 .sb-ms-photo {
-    width: 98px;
-    height: 118px;
+    width: 90px;
+    height: 108px;
     object-fit: cover;
     border: 1.5px solid #1e293b;
     background: #f8fafc;
     flex-shrink: 0;
 }
-
 .sb-ms-title-center {
     flex: 1;
     text-align: center;
-    padding-top: 8px;
+    padding-top: 6px;
 }
-
 .sb-ms-exam-title {
-    font-size: 1.48rem;
+    font-size: 1.28rem;
     font-weight: 700;
     color: #000000;
     line-height: 1.25;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
 }
-
 .sb-ms-transcript-pill {
     display: inline-block;
-    background: #000099;
+    background: var(--ms-accent, #000099);
     color: #ffffff;
-    font-size: 1.2rem;
+    font-size: 1.05rem;
     font-weight: 700;
-    padding: 4px 36px;
+    padding: 4px 26px;
     border: 1.5px solid #000000;
-    letter-spacing: 0.02em;
 }
 
-.sb-ms-grade-tbl {
-    width: 215px;
-    border-collapse: collapse;
-    font-size: 0.72rem;
-    line-height: 1.25;
+/* ==================== PROFILE BAND & GRADE SCALE ==================== */
+.sb-ms-profile-band {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.sb-ms-profile-card {
+    flex: 1;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    padding: 7px 10px;
+}
+.sb-ms-profile-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.sb-ms-photo-sm {
+    width: 78px;
+    height: 94px;
+    object-fit: cover;
+    border: 1.5px solid #94a3b8;
+    border-radius: 4px;
+    background: #ffffff;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.92);
 }
-
+.sb-ms-profile-fields {
+    flex: 1;
+    min-width: 0;
+}
+.sb-ms-grade-wrap {
+    width: 175px;
+    flex-shrink: 0;
+}
+.sb-ms-grade-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.69rem;
+    line-height: 1.22;
+    background: rgba(255, 255, 255, 0.94);
+}
 .sb-ms-grade-tbl th {
-    background: #000000 !important;
+    background: #1e293b !important;
     color: #ffffff !important;
     font-weight: 700;
     text-align: center;
-    padding: 2.5px 5px;
-    border: 1px solid #000000;
-    font-size: 0.68rem;
+    padding: 2.5px 4px;
+    border: 1px solid #334155;
+    font-size: 0.66rem;
 }
-
+.ms-tpl-madrasa_pad .sb-ms-grade-tbl {
+    width: 190px;
+    flex-shrink: 0;
+}
+.ms-tpl-madrasa_pad .sb-ms-grade-tbl th {
+    background: #000000 !important;
+    border-color: #000000;
+}
 .sb-ms-grade-tbl td {
     text-align: center;
-    padding: 1.5px 5px;
-    border: 1px solid #000000;
-    color: #000000;
+    padding: 1.5px 4px;
+    border: 1px solid #64748b;
+    color: #0f172a;
     font-weight: 500;
 }
 
 .sb-ms-info-grid {
     display: flex;
     justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 14px;
-    font-size: 0.98rem;
-    line-height: 1.55;
+    gap: 14px;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+    line-height: 1.45;
     color: #000000;
 }
-
-.sb-ms-info-col {
-    width: 58%;
-}
-
-.sb-ms-info-col-right {
-    width: 39%;
-}
-
+.sb-ms-info-col { width: 58%; }
+.sb-ms-info-col-right { width: 39%; }
 .sb-ms-info-table {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.84rem;
 }
-
 .sb-ms-info-table td {
     padding: 1.5px 2px;
     vertical-align: top;
-    color: #000000;
-    font-weight: 600;
+    color: #0f172a;
+    font-weight: 500;
 }
-
 .sb-ms-info-label {
     white-space: nowrap;
     width: 1%;
-    padding-right: 8px !important;
+    padding-right: 6px !important;
+    color: #334155 !important;
+    font-weight: 600 !important;
 }
-
 .sb-ms-info-colon {
-    width: 12px;
+    width: 10px;
     text-align: center;
+}
+.sb-ms-val-bold { font-weight: 700 !important; color: #0f172a !important; }
+.sb-ms-val-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700 !important; }
+
+/* ==================== ANNUAL STRIP & MARKS TABLE ==================== */
+.sb-ms-annual-strip {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    font-size: 0.78rem;
+}
+.sb-ms-annual-strip th {
+    background: #1e293b !important;
+    color: #ffffff !important;
+    border: 1px solid #334155;
+    padding: 4px 5px;
+    text-align: center;
+}
+.sb-ms-annual-strip td {
+    border: 1px solid #94a3b8;
+    padding: 4px 5px;
+    text-align: center;
+    background: rgba(248, 250, 252, 0.8);
 }
 
 .sb-ms-marks-tbl {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
     background: transparent !important;
-    font-size: 0.95rem;
+    font-size: 0.86rem;
 }
-
 .sb-ms-marks-tbl th,
 .sb-ms-marks-tbl td {
-    border: 1.2px solid #000000 !important;
+    border: 1px solid #334155 !important;
     background: transparent !important;
-    color: #000000;
+    color: #0f172a;
     text-align: center;
     vertical-align: middle;
-    padding: 5px 6px;
-    line-height: 1.3;
+    padding: 4.5px 6px;
+    line-height: 1.28;
 }
-
+.ms-tpl-classic .sb-ms-marks-tbl thead th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 700;
+}
+.ms-tpl-madrasa_pad .sb-ms-marks-tbl th,
+.ms-tpl-madrasa_pad .sb-ms-marks-tbl td {
+    border: 1.2px solid #000000 !important;
+    color: #000000;
+}
 .sb-ms-marks-tbl thead th {
     font-weight: 700;
-    font-size: 0.92rem;
-    padding: 6px 5px;
+    font-size: 0.82rem;
+    padding: 5.5px 5px;
 }
-
-.sb-ms-marks-tbl tbody td {
+.sb-ms-marks-tbl th.ms-subj-th,
+.sb-ms-marks-tbl td.ms-subj-col {
+    text-align: left !important;
+    padding-left: 9px !important;
+}
+.sb-ms-marks-tbl td.ms-highest-col {
+    color: #475569;
     font-weight: 600;
 }
-
-.sb-ms-marks-tbl td.ms-subj-col {
-    text-align: center;
-    padding-left: 8px;
-    padding-right: 8px;
+.sb-ms-tfoot-row td {
+    background: rgba(241, 245, 249, 0.85) !important;
+    font-size: 0.85rem;
 }
 
+/* ==================== SUMMARY BOX ==================== */
 .sb-ms-summary-tbl {
     width: 100%;
     border-collapse: collapse;
-    border: 1.5px solid #000000;
-    margin-bottom: 18px;
+    border: 1.4px solid #334155;
+    margin-bottom: 12px;
     background: transparent !important;
-    font-size: 0.94rem;
+    font-size: 0.84rem;
 }
-
 .sb-ms-summary-tbl td {
-    border: 1.5px solid #000000;
-    padding: 7px 10px;
+    border: 1.2px solid #334155;
+    padding: 6px 8px;
     vertical-align: middle;
     background: transparent !important;
-    color: #000000;
+    color: #0f172a;
     font-weight: 600;
-    line-height: 1.6;
+    line-height: 1.5;
 }
-
+.ms-tpl-madrasa_pad .sb-ms-summary-tbl,
+.ms-tpl-madrasa_pad .sb-ms-summary-tbl td {
+    border-color: #000000;
+    color: #000000;
+}
 .sb-ms-mini-kv {
     width: 100%;
     border-collapse: collapse;
 }
-
 .sb-ms-mini-kv td {
     border: none !important;
     padding: 1px 2px !important;
-    line-height: 1.55;
-    font-size: 0.92rem;
+    line-height: 1.45;
+    font-size: 0.82rem;
 }
-
 .sb-ms-gpa-center {
     text-align: center;
-    font-size: 1.06rem;
-    font-weight: 700;
     white-space: nowrap;
+}
+.sb-ms-gpa-big {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--ms-accent);
+}
+.sb-ms-grade-sub {
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin-top: 2px;
+    color: #334155;
+}
+
+/* ==================== SIGNATURE FOOTERS ==================== */
+.sb-ms-sig-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    margin-top: 14px;
+    padding-top: 4px;
+}
+.sb-ms-sig-box {
+    flex: 1;
+    text-align: center;
+}
+.sb-ms-sig-space {
+    min-height: 40px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 3px;
+}
+.sb-ms-sig-line {
+    border-top: 1.5px solid #334155;
+    padding-top: 4px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+.sb-ms-pub-date {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #334155;
 }
 
 .sb-ms-sig-tbl {
     width: 100%;
     border-collapse: collapse;
-    border: 1.5px solid #000000;
+    border: 1.4px solid #000000;
     background: transparent !important;
 }
-
 .sb-ms-sig-tbl td {
     width: 33.33%;
     text-align: center;
     vertical-align: bottom;
-    padding: 10px 8px 8px;
-    height: 76px;
+    padding: 8px 8px 6px;
+    height: 66px;
     color: #000000;
     font-weight: 700;
-    font-size: 0.94rem;
+    font-size: 0.86rem;
     background: transparent !important;
 }
-
 .sb-ms-sig-tbl td.ms-sig-mid {
-    border-left: 1.5px solid #000000;
-    border-right: 1.5px solid #000000;
+    border-left: 1.4px solid #000000;
+    border-right: 1.4px solid #000000;
 }
-
 .sb-ms-sig-img {
-    max-height: 40px;
-    max-width: 140px;
+    max-height: 36px;
+    max-width: 130px;
     object-fit: contain;
     display: block;
-    margin: 0 auto 4px;
+    margin: 0 auto 2px;
 }
 
 .sb-ms-qr-foot {
@@ -1331,48 +1730,32 @@ small, .small {
     justify-content: flex-end;
     align-items: center;
     gap: 8px;
-    margin-top: 8px;
-    font-size: 0.7rem;
+    margin-top: 6px;
+    font-size: 0.68rem;
     color: #475569;
 }
 
 @media print {
     @page {
         size: A4 portrait;
-        margin: 0;
+        margin: 6mm;
     }
     .sb-ms-sheet {
         box-shadow: none !important;
         margin: 0 auto !important;
-        width: 210mm !important;
-        max-width: 210mm !important;
-        min-height: 297mm !important;
+        width: 100% !important;
+        max-width: 198mm !important;
         page-break-after: always;
         break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
     .sb-ms-sheet:last-child {
         page-break-after: auto;
         break-after: auto;
     }
-    .sb-ms-sheet.ms-lh-default,
-    .sb-ms-sheet.ms-lh-header_only {
-        border: 8px solid #fae800 !important;
-        outline: 1.5px solid #d4af00 !important;
-    }
-    .sb-ms-default-banner {
-        background: #0a2286 !important;
-        color: #ffffff !important;
-    }
-    .sb-ms-transcript-pill {
-        background: #000099 !important;
-        color: #ffffff !important;
-    }
-    .sb-ms-grade-tbl th {
-        background: #000000 !important;
-        color: #ffffff !important;
-    }
     .sb-ms-watermark {
-        opacity: 0.11 !important;
+        opacity: 0.085 !important;
         display: block !important;
     }
 }

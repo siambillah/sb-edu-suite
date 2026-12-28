@@ -1,6 +1,6 @@
 import io
 from urllib.parse import urlparse
-from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file
+from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file, g
 from flask_login import login_required, current_user
 from sqlalchemy.orm import joinedload
 from app import db
@@ -44,34 +44,168 @@ def safe_int(value):
         return None
 
 
+_BN_TO_EN_DIGITS = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
+
+
+def _normalize_search_digits(value):
+    """বাংলা সংখ্যা (০-৯) কে ইংরেজি সংখ্যায় (0-9) রূপান্তর করে এবং অতিরিক্ত স্পেস মুছে দেয়।"""
+    return str(value or '').strip().translate(_BN_TO_EN_DIGITS).strip()
+
+
+def _looks_like_student_uid(q_str):
+    """ইনপুটটি ইউনিক স্টুডেন্ট আইডি (যেমন 20272001 বা T4-20272001) কি না তা নির্ণয় করে।"""
+    if not q_str:
+        return False
+    return ('-' in q_str) or (len(q_str) >= 6) or (not q_str.isdigit() and len(q_str) >= 4)
+
+
+def _build_uid_candidates_lower(q_str):
+    """কেস-ইনসেন্সিটিভ, টেন্যান্ট প্রিফিক্স (T4-...) এবং ৭-ডিজিট টাইপো ক্যান্ডিডেট তৈরি করে।"""
+    if not q_str:
+        return []
+    q_up = q_str.upper()
+    cands = []
+    seen = set()
+
+    def _add(val):
+        lv = (val or '').strip().lower()
+        if lv and lv not in seen:
+            seen.add(lv)
+            cands.append(lv)
+
+    _add(q_str)
+
+    tid = getattr(g, 'current_tenant_id', None)
+    tenant_prefix = None
+    if tid is not None:
+        try:
+            if int(tid) > 1:
+                tenant_prefix = f"T{int(tid)}-"
+        except (ValueError, TypeError):
+            tenant_prefix = None
+
+    if tenant_prefix and not q_up.startswith(tenant_prefix):
+        _add(f"{tenant_prefix}{q_str}")
+
+    if '-' in q_str and q_up.startswith('T'):
+        tail = q_str.split('-', 1)[1].strip()
+        if tail:
+            _add(tail)
+
+    # ৭-ডিজিট টাইপো (যেমন 2027201 -> 20272001 বা T4-20272001)
+    if len(q_str) == 7 and q_str.isdigit():
+        alt_uid = q_str[:6] + '0' + q_str[6:]
+        _add(alt_uid)
+        if tenant_prefix:
+            _add(f"{tenant_prefix}{alt_uid}")
+    elif tenant_prefix and q_up.startswith(tenant_prefix):
+        tail = q_str[len(tenant_prefix):]
+        if len(tail) == 7 and tail.isdigit():
+            _add(f"{tenant_prefix}{tail[:6]}0{tail[6:]}")
+
+    return cands
+
+
 def find_student_by_roll_or_uid(class_id, roll_or_uid, section_id=None, session_year=None):
-    """রোল নম্বর (01 বা 1) অথবা অটো-জেনারেটেড ইউনিক আইডি (যেমন: 20251001) দিয়ে শিক্ষার্থী খুঁজে বের করে।"""
-    q_str = str(roll_or_uid or '').strip()
+    """রোল নম্বর (01 বা 1 বা ০১) অথবা অটো-জেনারেটেড ইউনিক আইডি (যেমন: 20272001 বা T4-20272001) দিয়ে শিক্ষার্থী খুঁজে বের করে।"""
+    q_str = _normalize_search_digits(roll_or_uid)
     if not q_str:
         return None
+
     roll_2d = format_roll_2digit(q_str)
+    uid_cands = _build_uid_candidates_lower(q_str)
+    sess_str = _normalize_search_digits(session_year) if session_year is not None else ''
+    is_uid = _looks_like_student_uid(q_str)
 
     base_q = scope_model_query(Student.query, Student)
-    query = base_q
+    latest_order = (Student.session_year.desc(), Student.id.desc())
+
+    def _apply_uid(q):
+        return q.filter(db.func.lower(Student.student_uid).in_(uid_cands))
+
+    def _apply_roll_or_uid(q):
+        return q.filter(
+            db.func.lower(Student.student_uid).in_(uid_cands)
+            | (Student.roll_number == roll_2d)
+            | (Student.roll_number == q_str)
+        )
+
+    # ১) ইউনিক স্টুডেন্ট আইডি হলে ধাপে ধাপে স্কোপ শিথিল করে খোঁজা (প্রমোটেড স্টুডেন্টের ক্লাস বদলায় ও section_id=None হয়)
+    if is_uid:
+        # Step 1a: exact scope (class + section + session)
+        q = base_q
+        if class_id:
+            q = q.filter_by(class_id=class_id)
+        if section_id:
+            q = q.filter_by(section_id=section_id)
+        if sess_str:
+            q = q.filter_by(session_year=sess_str)
+        student = _apply_uid(q).order_by(*latest_order).first()
+        if student:
+            return student
+
+        # Step 1b: ignore section_id (promoted students often have section_id=None)
+        if section_id:
+            q = base_q
+            if class_id:
+                q = q.filter_by(class_id=class_id)
+            if sess_str:
+                q = q.filter_by(session_year=sess_str)
+            student = _apply_uid(q).order_by(*latest_order).first()
+            if student:
+                return student
+
+        # Step 1c: ignore class_id & section_id within session_year
+        if class_id and sess_str:
+            student = _apply_uid(base_q.filter_by(session_year=sess_str)).order_by(*latest_order).first()
+            if student:
+                return student
+
+        # Step 1d: globally unique Student ID within tenant/branch regardless of class/section/session
+        student = _apply_uid(base_q).order_by(*latest_order).first()
+        if student:
+            return student
+
+        # Step 1e: suffix fallback for tenant-prefixed IDs (e.g. searching "20272001" matching "T4-20272001")
+        if q_str.isdigit() and len(q_str) >= 7:
+            student = base_q.filter(
+                db.func.lower(Student.student_uid).like(f"%-{q_str.lower()}")
+            ).order_by(*latest_order).first()
+            if student:
+                return student
+            if len(q_str) == 7:
+                alt_uid = (q_str[:6] + '0' + q_str[6:]).lower()
+                student = base_q.filter(
+                    db.func.lower(Student.student_uid).like(f"%-{alt_uid}")
+                ).order_by(*latest_order).first()
+                if student:
+                    return student
+
+    # ২) রোল নম্বর দিয়ে সার্চ (সবসময় সর্বশেষ সেশন অগ্রাধিকার পাবে)
+    q = base_q
     if class_id:
-        query = query.filter_by(class_id=class_id)
+        q = q.filter_by(class_id=class_id)
     if section_id:
-        query = query.filter_by(section_id=section_id)
-    if session_year:
-        query = query.filter_by(session_year=str(session_year).strip())
+        q = q.filter_by(section_id=section_id)
+    if sess_str:
+        q = q.filter_by(session_year=sess_str)
 
-    student = query.filter(
-        (Student.student_uid == q_str) |
-        (Student.roll_number == roll_2d) |
-        (Student.roll_number == q_str)
-    ).first()
+    student = _apply_roll_or_uid(q).order_by(*latest_order).first()
+    if student:
+        return student
 
-    # যদি 2025501 (৭ ডিজিট) দিয়ে সার্চ করে তবে 20255001 (৮ ডিজিট) ম্যাচ করার সুবিধা
-    if not student and len(q_str) == 7 and q_str.isdigit():
-        alt_uid = q_str[:6] + '0' + q_str[6:]
-        student = base_q.filter_by(student_uid=alt_uid).first()
+    # প্রমোটেড স্টুডেন্টদের section_id=None থাকে; সেকশন নির্বাচিত থাকলে একই ক্লাস+সেশনে section_id IS NULL চেক করা
+    if section_id:
+        q_no_sec = base_q.filter(Student.section_id.is_(None))
+        if class_id:
+            q_no_sec = q_no_sec.filter_by(class_id=class_id)
+        if sess_str:
+            q_no_sec = q_no_sec.filter_by(session_year=sess_str)
+        student = _apply_roll_or_uid(q_no_sec).order_by(*latest_order).first()
+        if student:
+            return student
 
-    return student
+    return None
 
 
 def _get_students_for_class(c_id, s_id=None, session_year=None, exam_id=None):
@@ -197,6 +331,25 @@ def compute_term_class_results(c_id, e_id, s_id=None, session_year=None):
         rk = rank_map.get(r['id'])
         r['rank'] = rk if rk else None
         r['position'] = format_ordinal(rk) if rk else '-'
+
+    # প্রতিটি বিষয়ে ক্লাসের সর্বোচ্চ নম্বর (Highest Mark) হিসাব
+    subject_highest = {}
+    for sub in subjects:
+        vals = []
+        for r in processed_results:
+            sm = r['subject_marks'].get(sub.name) or {}
+            tot = sm.get('total_obtained')
+            if tot not in (None, '-', 'Abs', ''):
+                try:
+                    vals.append(float(tot))
+                except (ValueError, TypeError):
+                    pass
+        subject_highest[sub.name] = max(vals) if vals else None
+    for r in processed_results:
+        for sub in subjects:
+            sm = r['subject_marks'].get(sub.name)
+            if sm is not None:
+                sm['highest_mark'] = subject_highest.get(sub.name)
 
     return processed_results, subjects, full_marks_total
 
@@ -336,6 +489,22 @@ def compute_annual_class_results(c_id, e1_id, e2_id, e3_id, s_id=None, session_y
         r['rank'] = rk if rk else None
         r['position'] = format_ordinal(rk) if rk else '-'
 
+    # প্রতিটি বিষয়ে ক্লাসের বার্ষিক সর্বোচ্চ নম্বর (Highest Mark) হিসাব
+    subject_highest = {}
+    for sub in subjects_list:
+        vals = []
+        for r in processed_results:
+            sm = r['subject_marks'].get(sub.name) or {}
+            tot = sm.get('total')
+            if tot is not None and float(tot or 0) > 0:
+                vals.append(float(tot))
+        subject_highest[sub.name] = round(max(vals), 2) if vals else None
+    for r in processed_results:
+        for sub in subjects_list:
+            sm = r['subject_marks'].get(sub.name)
+            if sm is not None:
+                sm['highest_mark'] = subject_highest.get(sub.name)
+
     return processed_results, subjects_list, full_marks_total
 
 
@@ -345,6 +514,22 @@ def _get_scoped_academic_context(session_year=None):
     sections = Section.query.filter(Section.class_id.in_(c_ids)).all() if c_ids else []
     exams = get_exams_for_session(session_year, fallback_all=True)
     return classes, sections, exams
+
+
+def _match_exam_in_session(session_exams, preferred_exam=None, fallback_idx=0):
+    """নতুন সেশনে একই নামের (অথবা সমতুল্য ইনডেক্সের) পরীক্ষা খুঁজে দেয়।"""
+    if not session_exams:
+        return preferred_exam
+    if preferred_exam:
+        if any(e.id == preferred_exam.id for e in session_exams):
+            return preferred_exam
+        pref_name = (preferred_exam.name or '').strip().lower()
+        for e in session_exams:
+            if (e.name or '').strip().lower() == pref_name:
+                return e
+    if 0 <= fallback_idx < len(session_exams):
+        return session_exams[fallback_idx]
+    return session_exams[0]
 
 
 @reports_bp.route('/reports/tabulation', methods=['GET'])
@@ -361,6 +546,12 @@ def tabulation_sheet():
     s_id = safe_int(request.args.get('section_id'))
     e_id = safe_int(request.args.get('exam_id'))
     sort_by = request.args.get('sort_by', 'roll')  # 'roll' (2025 sheet style) or 'merit'
+
+    if e_id and req_sess and exams and not any(e.id == e_id for e in exams):
+        old_ex = scope_model_query(Exam.query.filter_by(id=e_id), Exam).first()
+        matched_ex = _match_exam_in_session(exams, preferred_exam=old_ex)
+        if matched_ex:
+            e_id = matched_ex.id
 
     processed_results = []
     subjects_list = []
@@ -394,13 +585,42 @@ def tabulation_sheet():
     )
 
 
+def _resolve_marksheet_design_opts(setting=None):
+    """মার্কশিটের ডাইনামিক টেমপ্লেট, রঙ ও ভাষা রিসলভ করে (request override > SystemSetting default)।"""
+    if setting is None:
+        setting = get_tenant_setting()
+    def_tpl = (getattr(setting, 'marksheet_template', None) or 'classic').strip().lower()
+    if def_tpl not in ('classic', 'modern', 'royal', 'madrasa_pad'):
+        def_tpl = 'classic'
+    def_col = (getattr(setting, 'marksheet_accent_color', None) or '#1e3a8a').strip()
+    if not (def_col.startswith('#') and len(def_col) in (4, 7)):
+        def_col = '#1e3a8a'
+    def_lang = (getattr(setting, 'marksheet_language', None) or 'auto').strip().lower()
+    if def_lang not in ('auto', 'en', 'bn'):
+        def_lang = 'auto'
+
+    tpl = (request.values.get('ms_template') or def_tpl).strip().lower()
+    if tpl not in ('classic', 'modern', 'royal', 'madrasa_pad'):
+        tpl = def_tpl
+    col = (request.values.get('ms_color') or def_col).strip()
+    if not (col.startswith('#') and len(col) in (4, 7)):
+        col = def_col
+    lng = (request.values.get('ms_lang') or def_lang).strip().lower()
+    if lng not in ('auto', 'en', 'bn'):
+        lng = def_lang
+    return tpl, col, lng
+
+
 @reports_bp.route('/reports/marksheet', methods=['GET', 'POST'])
 @login_required
 @staff_required
 @module_required('results_cards')
 def individual_marksheet():
     active_sess = get_active_session_year()
-    classes, sections, exams = _get_scoped_academic_context(session_year=active_sess)
+    req_sess = safe_int(request.values.get('session_year'))
+    effective_sess = str(req_sess) if req_sess else str(active_sess)
+    classes, sections, exams = _get_scoped_academic_context(session_year=effective_sess)
+    ms_template, ms_color, ms_lang = _resolve_marksheet_design_opts()
     student_data = None
 
     exam_id = safe_int(request.values.get('exam_id'))
@@ -408,24 +628,61 @@ def individual_marksheet():
     section_id = safe_int(request.values.get('section_id'))
     roll_or_uid = (request.values.get('roll_number') or '').strip()
 
-    if request.method == 'POST' or (class_id and exam_id and roll_or_uid):
-        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id, session_year=active_sess)
+    # যদি সেশন পরিবর্তন করে সাথে সাথে সাবমিট করা হয়, তবে পুরনো সেশনের exam_id নতুন সেশনে ম্যাপ করা
+    req_exam = scope_model_query(Exam.query.filter_by(id=exam_id), Exam).first() if exam_id else None
+    if req_sess and req_exam and exams and not any(e.id == req_exam.id for e in exams):
+        req_exam = _match_exam_in_session(exams, preferred_exam=req_exam)
+        exam_id = req_exam.id if req_exam else exam_id
+
+    if request.method == 'POST' or roll_or_uid:
+        lookup_sess = (
+            str(req_sess)
+            if req_sess
+            else (str(req_exam.year).strip() if (req_exam and req_exam.year) else effective_sess)
+        )
+        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id, session_year=lookup_sess)
         if not student:
             student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id)
-        if student and not class_id:
-            class_id = student.class_id
 
-        exam = scope_model_query(Exam.query.filter_by(id=exam_id), Exam).first() if exam_id else (exams[0] if exams else None)
+        exam = req_exam
+        if student:
+            class_id = student.class_id
+            st_sess = str(student.session_year or effective_sess).strip()
+            st_sess_exams = get_exams_for_session(st_sess, fallback_all=False)
+
+            if not exam:
+                exam = st_sess_exams[0] if st_sess_exams else (exams[0] if exams else None)
+                if st_sess_exams:
+                    exams = st_sess_exams
+                    effective_sess = st_sess
+            elif st_sess and exam.year and str(exam.year).strip() != st_sess and st_sess_exams:
+                # শিক্ষার্থীর যদি নির্বাচিত ভিন্ন সেশনের পরীক্ষায় কোনো নম্বর না থাকে, তবে শিক্ষার্থীর নিজ সেশনের পরীক্ষায় অটো-সুইচ
+                has_mark_in_req_exam = Mark.query.filter_by(student_id=student.id, exam_id=exam.id).first() is not None
+                if not has_mark_in_req_exam:
+                    exam = _match_exam_in_session(st_sess_exams, preferred_exam=exam)
+                    exams = st_sess_exams
+                    effective_sess = st_sess
+
+            if exam:
+                exam_id = exam.id
+        elif not exam:
+            exam = exams[0] if exams else None
+
         class_level = scope_model_query(ClassLevel.query.filter_by(id=class_id), ClassLevel).first() if class_id else None
 
         if not student:
-            flash("❌ Student not found! Please check Class, Roll Number (e.g. 01) or Student ID (e.g. 20251001).", "danger")
+            flash(
+                f"❌ Student not found! Please check Class, Session ({effective_sess}), Roll Number (e.g. 01) or Student ID (e.g. {effective_sess}1001).",
+                "danger"
+            )
         elif not exam:
             flash("Invalid Exam selected.", "danger")
         else:
             section_name = student.section.name if student.section else 'N/A'
+            # প্রমোটেড স্টুডেন্টের section_id=None হতে পারে; ফর্মে সেকশন নির্বাচিত থাকলেও যেন স্টুডেন্ট বাদ না পড়ে
+            eff_section_id = section_id if (section_id and student.section_id == section_id) else None
             class_results, subjects, full_marks_total = compute_term_class_results(
-                student.class_id, exam.id, section_id, session_year=student.session_year
+                student.class_id, exam.id, eff_section_id, session_year=student.session_year
             )
             st_summary = next((r for r in class_results if r['id'] == student.id), None)
 
@@ -440,6 +697,7 @@ def individual_marksheet():
                         'monthly': sub_res.get('monthly_mark', '-'),
                         'semester': sub_res.get('semester_mark', '-'),
                         'total': sub_res.get('total_obtained', '-'),
+                        'highest_mark': sub_res.get('highest_mark'),
                         'grade': sub_res.get('grade', '-'),
                         'gpa': sub_res.get('gpa_point', 0.0),
                         'is_fail': sub_res.get('is_fail', False)
@@ -487,7 +745,17 @@ def individual_marksheet():
                 'whatsapp_url': build_whatsapp_url(wa_phone, sms_text),
             }
 
-    return render_template('marksheet.html', classes=classes, exams=exams, sections=sections, student_data=student_data)
+    return render_template(
+        'marksheet.html',
+        classes=classes, exams=exams, sections=sections,
+        student_data=student_data,
+        selected_class=class_id or '',
+        selected_section=section_id or '',
+        selected_session=effective_sess,
+        selected_exam=exam_id or '',
+        roll_query=roll_or_uid,
+        ms_template=ms_template, ms_color=ms_color, ms_lang=ms_lang,
+    )
 
 
 @reports_bp.route('/reports/annual-marksheet', methods=['GET', 'POST'])
@@ -496,7 +764,10 @@ def individual_marksheet():
 @module_required('results_cards')
 def annual_marksheet():
     active_sess = get_active_session_year()
-    classes, sections, exams = _get_scoped_academic_context(session_year=active_sess)
+    req_sess = safe_int(request.values.get('session_year'))
+    effective_sess = str(req_sess) if req_sess else str(active_sess)
+    classes, sections, exams = _get_scoped_academic_context(session_year=effective_sess)
+    ms_template, ms_color, ms_lang = _resolve_marksheet_design_opts()
     student_data = None
 
     class_id = safe_int(request.values.get('class_id'))
@@ -507,22 +778,60 @@ def annual_marksheet():
     exam2_id = safe_int(request.values.get('exam2_id')) or (exams[1].id if len(exams) > 1 else None)
     final_exam_id = safe_int(request.values.get('final_exam_id')) or (exams[2].id if len(exams) > 2 else None)
 
-    if request.method == 'POST' or (class_id and roll_or_uid):
-        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id, session_year=active_sess)
+    if req_sess and len(exams) >= 3:
+        ex_ids_set = {e.id for e in exams}
+        if exam1_id not in ex_ids_set:
+            exam1_id = exams[0].id
+        if exam2_id not in ex_ids_set:
+            exam2_id = exams[1].id
+        if final_exam_id not in ex_ids_set:
+            final_exam_id = exams[2].id
+
+    if request.method == 'POST' or roll_or_uid:
+        final_ex_obj = scope_model_query(Exam.query.filter_by(id=final_exam_id), Exam).first() if final_exam_id else None
+        lookup_sess = (
+            str(req_sess)
+            if req_sess
+            else (str(final_ex_obj.year).strip() if (final_ex_obj and final_ex_obj.year) else effective_sess)
+        )
+        student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id, session_year=lookup_sess)
         if not student:
             student = find_student_by_roll_or_uid(class_id, roll_or_uid, section_id)
-        if student and not class_id:
+
+        if student:
             class_id = student.class_id
+            st_sess = str(student.session_year or effective_sess).strip()
+            st_sess_exams = get_exams_for_session(st_sess, fallback_all=False)
+            if st_sess_exams and len(st_sess_exams) >= 3:
+                cur_ex_ids = {eid for eid in (exam1_id, exam2_id, final_exam_id) if eid}
+                st_ex_ids = {e.id for e in st_sess_exams}
+                if not cur_ex_ids.issubset(st_ex_ids):
+                    has_mark_in_cur = bool(
+                        cur_ex_ids and Mark.query.filter(
+                            Mark.student_id == student.id,
+                            Mark.exam_id.in_(list(cur_ex_ids))
+                        ).first()
+                    )
+                    if not has_mark_in_cur:
+                        exams = st_sess_exams
+                        effective_sess = st_sess
+                        exam1_id = st_sess_exams[0].id
+                        exam2_id = st_sess_exams[1].id
+                        final_exam_id = st_sess_exams[2].id
 
         if not student:
-            flash("❌ Student not found! Check Class, Roll Number (01) or Student ID (20251001).", "danger")
+            flash(
+                f"❌ Student not found! Check Class, Session ({effective_sess}), Roll Number (01) or Student ID ({effective_sess}1001).",
+                "danger"
+            )
         elif not (exam1_id and exam2_id and final_exam_id):
             flash("Please select all 3 exams to calculate the annual result.", "danger")
         else:
             class_level = ClassLevel.query.get(student.class_id)
             section_name = student.section.name if student.section else 'N/A'
+            eff_section_id = section_id if (section_id and student.section_id == section_id) else None
             annual_results, subjects, full_marks_total = compute_annual_class_results(
-                student.class_id, exam1_id, exam2_id, final_exam_id, section_id, session_year=student.session_year
+                student.class_id, exam1_id, exam2_id, final_exam_id, eff_section_id, session_year=student.session_year
             )
             st_summary = next((r for r in annual_results if r['id'] == student.id), None)
 
@@ -539,6 +848,7 @@ def annual_marksheet():
                     'raw3': sm.get('raw3', 0),
                     'final_50': sm.get('final_50', 0),
                     'grand_total': sm.get('total', 0),
+                    'highest_mark': sm.get('highest_mark'),
                     'grade': sm.get('grade', 'F'),
                     'gpa': sm.get('gpa', 0.0),
                     'is_fail': sm.get('is_fail', False)
@@ -553,7 +863,7 @@ def annual_marksheet():
                 student_uid=student.student_uid,
                 class_name=class_level.name if class_level else '',
                 roll_number=student.roll_number,
-                exam_name=f"Annual Result {student.session_year or '2026'}",
+                exam_name=f"Annual Result {student.session_year or effective_sess}",
                 total_obtained=st_summary['total_obtained'] if st_summary else 0,
                 full_marks=full_marks_total,
                 gpa=st_summary['overall_gpa'] if st_summary else 0.0,
@@ -594,7 +904,12 @@ def annual_marksheet():
         'annual_marksheet.html',
         classes=classes, exams=exams, sections=sections,
         student_data=student_data,
-        e1=exam1_id, e2=exam2_id, e3=final_exam_id
+        selected_class=class_id or '',
+        selected_section=section_id or '',
+        selected_session=effective_sess,
+        roll_query=roll_or_uid,
+        e1=exam1_id, e2=exam2_id, e3=final_exam_id,
+        ms_template=ms_template, ms_color=ms_color, ms_lang=ms_lang,
     )
 
 
@@ -760,15 +1075,30 @@ def bulk_marksheets():
     req_sess = safe_int(request.args.get('session_year'))
     session_year = req_sess or safe_int(get_active_session_year())
     classes, sections, exams = _get_scoped_academic_context(session_year=session_year)
+    ms_template, ms_color, ms_lang = _resolve_marksheet_design_opts()
 
     c_id = safe_int(request.args.get('class_id'))
     s_id = safe_int(request.args.get('section_id'))
     mode = request.args.get('mode', 'term')  # 'term' or 'annual'
     e_id = safe_int(request.args.get('exam_id')) or (exams[0].id if exams else None)
 
+    if req_sess and e_id and exams and not any(e.id == e_id for e in exams):
+        old_ex = scope_model_query(Exam.query.filter_by(id=e_id), Exam).first()
+        matched_ex = _match_exam_in_session(exams, preferred_exam=old_ex)
+        if matched_ex:
+            e_id = matched_ex.id
+
     e1_id = safe_int(request.args.get('exam1_id')) or (exams[0].id if len(exams) > 0 else None)
     e2_id = safe_int(request.args.get('exam2_id')) or (exams[1].id if len(exams) > 1 else None)
     e3_id = safe_int(request.args.get('final_exam_id')) or (exams[2].id if len(exams) > 2 else None)
+    if req_sess and len(exams) >= 3:
+        ex_set = {e.id for e in exams}
+        if e1_id not in ex_set:
+            e1_id = exams[0].id
+        if e2_id not in ex_set:
+            e2_id = exams[1].id
+        if e3_id not in ex_set:
+            e3_id = exams[2].id
 
     marksheets = []
     subjects_list = []
@@ -809,7 +1139,8 @@ def bulk_marksheets():
         selected_session=session_year or '',
         selected_exam=e_id or '',
         e1=e1_id or '', e2=e2_id or '', e3=e3_id or '',
-        mode=mode
+        mode=mode,
+        ms_template=ms_template, ms_color=ms_color, ms_lang=ms_lang,
     )
 
 
@@ -1109,31 +1440,26 @@ def id_cards():
     class_obj = get_scoped_or_404(ClassLevel, c_id) if c_id else None
 
     if submitted or c_id or student_query:
-        query = scope_model_query(Student.query, Student).options(
-            joinedload(Student.class_info),
-            joinedload(Student.section),
-        )
-        if c_id:
-            query = query.filter_by(class_id=c_id)
-        if s_id:
-            query = query.filter_by(section_id=s_id)
-        if session_year:
-            query = query.filter_by(session_year=str(session_year))
-
         if student_query:
-            roll_2d = format_roll_2digit(student_query)
-            query = query.filter(
-                db.or_(
-                    Student.student_uid == student_query,
-                    Student.roll_number == student_query,
-                    Student.roll_number == roll_2d,
-                )
+            matched_st = find_student_by_roll_or_uid(c_id, student_query, section_id=s_id, session_year=session_year or None)
+            if not matched_st and session_year:
+                matched_st = find_student_by_roll_or_uid(c_id, student_query, section_id=s_id)
+            students = [matched_st] if matched_st else []
+        else:
+            query = scope_model_query(Student.query, Student).options(
+                joinedload(Student.class_info),
+                joinedload(Student.section),
             )
-
-        students = query.order_by(
-            Student.class_id.asc(),
-            db.cast(Student.roll_number, db.Integer).asc()
-        ).all()
+            if c_id:
+                query = query.filter_by(class_id=c_id)
+            if s_id:
+                query = query.filter_by(section_id=s_id)
+            if session_year:
+                query = query.filter_by(session_year=str(session_year))
+            students = query.order_by(
+                Student.class_id.asc(),
+                db.cast(Student.roll_number, db.Integer).asc()
+            ).all()
 
         uid_updated = False
         for st in students:

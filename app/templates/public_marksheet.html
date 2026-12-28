@@ -6,7 +6,7 @@
     <title>{{ _('Marksheet') }} - {{ student_data.info.name_en }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=ms3">
     {% include '_font_head.html' %}
     <script src="{{ url_for('static', filename='vendor/html2pdf/html2pdf.bundle.min.js') }}"></script>
 </head>
@@ -32,6 +32,12 @@
     {% set ms_section_name = student_data.section_name or 'N/A' %}
     {% set ms_exam_name = student_data.exam_name %}
     {% set ms_exam_year = student_data.exam_year or student_data.info.session_year %}
+    {% set ms_is_annual = student_data.get('is_annual', False) %}
+    {% set ms_annual_summary = ({
+        'term1_total': student_data.get('term1_total', 0), 'term1_25': student_data.get('term1_25', 0),
+        'term2_total': student_data.get('term2_total', 0), 'term2_25': student_data.get('term2_25', 0),
+        'term3_total': student_data.get('term3_total', 0), 'term3_50': student_data.get('term3_50', 0)
+    } if ms_is_annual else none) %}
     {% set _rows_ns = namespace(items=[]) %}
     {% for r in student_data.results %}
         {% set _ = _rows_ns.items.append({
@@ -40,6 +46,10 @@
             'monthly': r.monthly_mark,
             'semester': r.semester_mark,
             'total': r.total,
+            'highest_mark': r.get('highest_mark'),
+            'raw1': r.get('raw1', 0), 'term1_25': r.get('term1_25', 0),
+            'raw2': r.get('raw2', 0), 'term2_25': r.get('term2_25', 0),
+            'raw3': r.get('raw3', 0), 'final_50': r.get('final_50', 0),
             'grade': r.grade,
             'gpa': r.gpa,
             'is_fail': r.is_fail
@@ -71,20 +81,45 @@
 function downloadPublicPdf() {
     var el = document.querySelector('.sb-print-frame');
     if (!el || typeof html2pdf === 'undefined') { window.print(); return; }
-    var targetPx = 680;
-    var prevW = el.style.width, prevMW = el.style.maxWidth, prevBS = el.style.boxSizing;
-    el.style.width = targetPx + 'px';
-    el.style.maxWidth = targetPx + 'px';
-    el.style.boxSizing = 'border-box';
-    var restore = function () { el.style.width = prevW; el.style.maxWidth = prevMW; el.style.boxSizing = prevBS; };
-    html2pdf().set({
-        margin: [6, 6, 6, 6],
+    var targetPx = 760;
+    var stage = document.createElement('div');
+    stage.style.cssText = 'position:fixed;left:0;top:0;width:' + targetPx + 'px;box-sizing:border-box;background:#ffffff;z-index:-9999;padding:0;margin:0;';
+    var clone = el.cloneNode(true);
+    clone.style.width = '100%';
+    clone.style.maxWidth = '100%';
+    clone.style.margin = '0';
+    clone.style.boxShadow = 'none';
+    stage.appendChild(clone);
+    document.body.appendChild(stage);
+    var cleanup = function () {
+        if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+        document.body.style.cursor = '';
+    };
+    document.body.style.cursor = 'wait';
+    var opt = {
+        margin: [0, 0, 0, 0],
         filename: 'Marksheet_{{ student_data.info.student_uid or student_data.info.roll_number }}.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: targetPx + 40 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.sb-print-frame', 'tr'] }
-    }).from(el).save().then(restore, restore);
+        html2canvas: { scale: 2.2, useCORS: true, logging: false, scrollX: 0, scrollY: 0, x: 0, y: 0, windowWidth: targetPx + 40 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opt).from(clone).toCanvas().get('canvas').then(function (canvas) {
+        return html2pdf().set(opt).from(document.createElement('div')).toPdf().get('pdf').then(function (pdf) {
+            var pageW = pdf.internal.pageSize.getWidth();
+            var pageH = pdf.internal.pageSize.getHeight();
+            var margin = 6;
+            var maxW = pageW - margin * 2;
+            var maxH = pageH - margin * 2;
+            var imgW = maxW;
+            var imgH = (canvas.height * imgW) / canvas.width;
+            if (imgH > maxH) {
+                imgH = maxH;
+                imgW = (canvas.width * imgH) / canvas.height;
+            }
+            pdf.addImage(canvas.toDataURL('image/jpeg', 0.97), 'JPEG', (pageW - imgW) / 2, margin, imgW, imgH);
+            pdf.save(opt.filename);
+        });
+    }).then(cleanup, cleanup);
 }
 </script>
 </body>

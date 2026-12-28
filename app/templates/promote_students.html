@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-4 border-bottom">
-    <h1 class="h2 text-primary"><i class="fas fa-level-up-alt me-2"></i>{{ _('Auto Class Promotion') }} ({{ format_num('2025') }} &rarr; {{ format_num('2026') }})</h1>
+    <h1 class="h2 text-primary"><i class="fas fa-level-up-alt me-2"></i>{{ _('Auto Class Promotion') }} ({{ format_num(default_from_session) }} &rarr; {{ format_num(default_to_session) }})</h1>
     <a href="{{ url_for('students.students_list') }}" class="btn btn-outline-secondary fw-bold">
         <i class="fas fa-arrow-left me-1"></i> {{ _('Back to Students Directory') }}
     </a>
@@ -20,11 +20,11 @@
                     <div class="row g-3 mb-3">
                         <div class="col-6">
                             <label class="form-label fw-bold">{{ _('Current Session (From)') }}</label>
-                            <input type="number" name="from_session" class="form-control fw-bold" value="2025" required>
+                            <input type="number" name="from_session" class="form-control fw-bold" value="{{ default_from_session }}" required>
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-bold text-success">{{ _('New Session (To)') }}</label>
-                            <input type="number" name="to_session" class="form-control border-success fw-bold text-success" value="2026" required>
+                            <input type="number" name="to_session" class="form-control border-success fw-bold text-success" value="{{ default_to_session }}" required>
                         </div>
                     </div>
 
@@ -70,7 +70,7 @@
     <div class="col-md-7">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-dark text-white fw-bold py-3">
-                <i class="fas fa-chart-bar me-2"></i> {{ _('Class-wise Student Count') }} ({{ format_num('2025') }} vs {{ format_num('2026') }})
+                <i class="fas fa-chart-bar me-2"></i> {{ _('Class-wise Student Count') }} ({% for yr in display_sessions %}{{ format_num(yr) }}{% if not loop.last %} / {% endif %}{% endfor %})
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -79,25 +79,29 @@
                             <tr>
                                 <th>{{ _('Class Name') }}</th>
                                 <th>{{ _('Class Code') }}</th>
-                                <th>{{ _('Session 2025 Students') }}</th>
-                                <th>{{ _('Session 2026 Students') }}</th>
-                                <th>{{ _('Sample 2026 ID') }}</th>
+                                {% for yr in display_sessions %}
+                                    <th>{{ _('Session') }} {{ format_num(yr) }}</th>
+                                {% endfor %}
+                                <th>{{ _('Sample') }} {{ format_num(default_to_session) }} ID</th>
                             </tr>
                         </thead>
                         <tbody>
+                            {% set uid_pfx = ('T' ~ current_tenant.id ~ '-') if (current_tenant and current_tenant.id and current_tenant.id > 1) else '' %}
                             {% for item in summary %}
                             <tr>
                                 <td class="fw-bold text-primary">{{ item.class_obj.name }}</td>
                                 <td><span class="badge bg-secondary">{{ format_num(item.class_obj.class_code or (item.class_obj.id * 10)) }}</span></td>
-                                <td><span class="badge bg-info text-dark fs-6">{{ format_num(item.count_2025) }}</span></td>
-                                <td>
-                                    {% if item.count_2026 > 0 %}
-                                        <span class="badge bg-success fs-6">{{ format_num(item.count_2026) }}</span>
-                                    {% else %}
-                                        <span class="badge bg-light text-muted border">{{ format_num(0) }}</span>
-                                    {% endif %}
-                                </td>
-                                <td class="font-monospace text-dark fw-semibold">2026{{ item.class_obj.class_code or (item.class_obj.id * 10) }}01</td>
+                                {% for yr in display_sessions %}
+                                    {% set cnt = item.counts.get(yr, 0) %}
+                                    <td>
+                                        {% if cnt > 0 %}
+                                            <span class="badge {% if loop.last %}bg-success{% else %}bg-info text-dark{% endif %} fs-6">{{ format_num(cnt) }}</span>
+                                        {% else %}
+                                            <span class="badge bg-light text-muted border">{{ format_num(0) }}</span>
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                                <td class="font-monospace text-dark fw-semibold">{{ uid_pfx }}{{ default_to_session }}{{ item.class_obj.class_code or (item.class_obj.id * 10) }}01</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -105,7 +109,7 @@
                 </div>
             </div>
             <div class="card-footer bg-light small text-muted">
-                <strong>{{ _('Note') }}:</strong> {{ _('Promoting a class automatically prepares the 3 semester exams (1st, 2nd, 3rd Semester) for the new session.') }}
+                <strong>{{ _('Note') }}:</strong> {{ _('Promoting a class automatically prepares the 3 semester exams for the new session and switches your view to the promoted session.') }}
             </div>
         </div>
     </div>

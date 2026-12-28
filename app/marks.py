@@ -266,25 +266,22 @@ def import_marks():
         max_semester = float(sub_check.effective_semester_marks)
         exam_year = str(exam_obj.year).strip() if (exam_obj and exam_obj.year) else None
 
+        from app.reports import find_student_by_roll_or_uid
         for r_idx, rdict in sorted(rows_dict.items()):
             if r_idx == 1 and str(rdict.get('A', '')).lower().startswith('roll'):
                 continue
             row = col_dict_to_list(rdict, 6)
             if row[0] is not None and str(row[0]).strip() != '':
                 raw_id_or_roll = str(row[0]).strip()
-                roll_2d = format_roll_2digit(raw_id_or_roll)
-
-                base_q = scope_model_query(Student.query, Student).filter(
-                    Student.class_id == class_id,
-                    (Student.roll_number == roll_2d) |
-                    (Student.roll_number == raw_id_or_roll) |
-                    (Student.student_uid == raw_id_or_roll)
+                student = find_student_by_roll_or_uid(
+                    class_id, raw_id_or_roll, section_id=section_id, session_year=exam_year
                 )
-                if section_id:
-                    base_q = base_q.filter_by(section_id=section_id)
-                student = base_q.filter_by(session_year=exam_year).first() if exam_year else None
-                if not student:
-                    student = base_q.first()
+                if not student and exam_year:
+                    student = find_student_by_roll_or_uid(
+                        class_id, raw_id_or_roll, section_id=section_id
+                    )
+                if student and student.class_id != class_id:
+                    student = None
 
                 if student:
                     monthly = safe_float(row[1]) if len(row) > 1 and row[1] is not None else 0.0

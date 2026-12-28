@@ -58,11 +58,19 @@
     <div class="card-body bg-light">
         <form method="POST" action="{{ url_for('reports.individual_marksheet') }}" class="row g-3 align-items-end">
             <div class="col-md-2">
+                <label class="form-label fw-bold text-primary">{{ _('Session') }}</label>
+                <select name="session_year" id="sessionSelect" class="form-select border-primary fw-bold" onchange="onSessionChange(this.value)">
+                    {% for yr in available_sessions_global %}
+                        <option value="{{ yr }}" {% if (selected_session or active_session_year)|string == yr|string %}selected{% endif %}>{{ format_num(yr) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label class="form-label fw-bold text-secondary">{{ _('Class') }}</label>
                 <select name="class_id" id="classSelect" class="form-select border-success" onchange="filterDropdowns()">
                     <option value="">{{ _('All / Auto by ID...') }}</option>
                     {% for c in classes %}
-                        <option value="{{ c.id }}" {% if student_data and student_data.info.class_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                        <option value="{{ c.id }}" {% if (selected_class|string == c.id|string) or (student_data and student_data.info.class_id == c.id) %}selected{% endif %}>{{ c.name }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -71,24 +79,45 @@
                 <select name="section_id" id="sectionSelect" class="form-select border-success">
                     <option value="">{{ _('All/None') }}</option>
                     {% for s in sections %}
-                        <option value="{{ s.id }}" data-class="{{ s.class_id }}">{{ s.name }}</option>
+                        <option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label fw-bold text-secondary">{{ _('Exam') }} <span class="text-danger">*</span></label>
                 <select name="exam_id" class="form-select border-success" required>
                     {% for e in exams %}
-                        <option value="{{ e.id }}">{{ e.name }} ({{ format_num(e.year) }})</option>
+                        <option value="{{ e.id }}" {% if selected_exam|string == e.id|string %}selected{% endif %}>{{ e.name }} ({{ format_num(e.year) }})</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label fw-bold text-secondary">{{ _('Student ID or Roll') }} <span class="text-danger">*</span></label>
-                <input type="text" name="roll_number" class="form-control border-success fw-bold" placeholder="{{ _('e.g. 20251001 or 01') }}" value="{{ student_data.info.student_uid if student_data else '' }}" required>
+                <input type="text" name="roll_number" id="rollInput" class="form-control border-success fw-bold" placeholder="{{ _('e.g.') }} {{ selected_session or active_session_year }}1001 / 01" value="{{ student_data.info.student_uid if student_data else (roll_query or '') }}" required>
             </div>
             <div class="col-md-2 text-end">
                 <button type="submit" class="btn btn-success w-100 fw-bold shadow-sm"><i class="fas fa-search me-1"></i> {{ _('Find Result') }}</button>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small text-muted mb-1"><i class="fas fa-palette me-1"></i>{{ _('Marksheet Design') }}</label>
+                <select name="ms_template" class="form-select form-select-sm border-primary fw-semibold">
+                    <option value="classic" {% if ms_template == 'classic' %}selected{% endif %}>1. Classic Academic</option>
+                    <option value="modern" {% if ms_template == 'modern' %}selected{% endif %}>2. Modern Executive</option>
+                    <option value="royal" {% if ms_template == 'royal' %}selected{% endif %}>3. Royal Certificate</option>
+                    <option value="madrasa_pad" {% if ms_template == 'madrasa_pad' %}selected{% endif %}>4. Traditional Madrasa / Pad</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small text-muted mb-1"><i class="fas fa-language me-1"></i>{{ _('Marksheet Language') }}</label>
+                <select name="ms_lang" class="form-select form-select-sm">
+                    <option value="auto" {% if ms_lang == 'auto' %}selected{% endif %}>Auto ({{ 'বাংলা' if current_lang == 'bn' else 'English' }})</option>
+                    <option value="en" {% if ms_lang == 'en' %}selected{% endif %}>English</option>
+                    <option value="bn" {% if ms_lang == 'bn' %}selected{% endif %}>বাংলা (Bangla)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold small text-muted mb-1">{{ _('Accent Color') }}</label>
+                <input type="color" name="ms_color" class="form-control form-control-sm form-control-color w-100" value="{{ ms_color or '#1e3a8a' }}">
             </div>
         </form>
     </div>
@@ -110,6 +139,7 @@
             'monthly': r.details.monthly,
             'semester': r.details.semester,
             'total': r.details.total,
+            'highest_mark': r.details.highest_mark,
             'grade': r.details.grade,
             'gpa': r.details.gpa,
             'is_fail': r.details.is_fail
@@ -132,6 +162,13 @@
 {% endif %}
 
 <script>
+    function onSessionChange(yr) {
+        const params = new URLSearchParams();
+        if (yr) params.set('session_year', yr);
+        const cid = document.getElementById('classSelect').value;
+        if (cid) params.set('class_id', cid);
+        window.location.href = "{{ url_for('reports.individual_marksheet') }}" + (params.toString() ? ('?' + params.toString()) : '');
+    }
     function filterDropdowns() {
         const classId = document.getElementById('classSelect').value;
         const sectionSelect = document.getElementById('sectionSelect');

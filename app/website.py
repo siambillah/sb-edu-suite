@@ -1247,8 +1247,20 @@ def results():
 
         from app.reports import find_student_by_roll_or_uid
         from app.routes import _build_public_student_data
+        from app.services.session_service import get_school_default_session
 
-        student = find_student_by_roll_or_uid(class_id, roll_or_uid)
+        target_sess = None
+        exam_id_int = _safe_int(exam_raw)
+        if exam_id_int:
+            ex_obj = scope_model_query(Exam.query.filter_by(id=exam_id_int), Exam, include_branch=False).first()
+            if ex_obj and ex_obj.year:
+                target_sess = str(ex_obj.year).strip()
+        if not target_sess:
+            target_sess = get_school_default_session(setting=setting)
+
+        student = find_student_by_roll_or_uid(class_id, roll_or_uid, session_year=target_sess)
+        if not student:
+            student = find_student_by_roll_or_uid(class_id, roll_or_uid)
         if student:
             student = scope_model_query(
                 Student.query.filter_by(id=student.id), Student, include_branch=False

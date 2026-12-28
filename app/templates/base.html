@@ -15,7 +15,7 @@
     <!-- 100% Offline Local Vendor Assets (Bootstrap 5 + FontAwesome 6 + Minimalist Light Theme) -->
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=wm2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_theme.css') }}?v=ms3">
     {% include '_font_head.html' %}
     <script>
         (function () {
@@ -1008,7 +1008,7 @@
             return;
         }
         var ori = orientation || window._sbPrintOrientation || 'portrait';
-        var targetPx = (ori === 'landscape') ? 980 : 680;
+        var targetPx = (ori === 'landscape') ? 1040 : 760;
 
         // Create clean off-sidebar stage at (0, 0) so Bootstrap sidebar never offsets capture
         var stage = document.createElement('div');
@@ -1019,7 +1019,7 @@
         stage.style.boxSizing = 'border-box';
         stage.style.background = '#ffffff';
         stage.style.zIndex = '-9999';
-        stage.style.padding = '2px';
+        stage.style.padding = '0';
         stage.style.margin = '0';
 
         var clone = el.cloneNode(true);
@@ -1036,7 +1036,7 @@
             filename: filename || 'Document.pdf',
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: {
-                scale: 2,
+                scale: 2.2,
                 useCORS: true,
                 logging: false,
                 scrollX: 0,
@@ -1056,8 +1056,41 @@
             document.body.style.cursor = '';
         };
 
-        // Word-like hard page breaks: render each section between .html2pdf__page-break markers onto its own A4 page
+        // Single A4 framed sheet (Marksheet / Certificate): always auto-fit cleanly onto 1 exact A4 page (never spill a sliced border onto Page 2!)
         var hasBreaks = clone.querySelector('.html2pdf__page-break');
+        var isSingleFramedDoc = !hasBreaks && (
+            clone.classList.contains('sb-ms-sheet') ||
+            clone.classList.contains('marksheet-container') ||
+            clone.classList.contains('cert-sheet') ||
+            !!clone.querySelector('.sb-ms-sheet')
+        );
+        if (isSingleFramedDoc) {
+            document.body.style.cursor = 'wait';
+            var sheetNode = clone.classList.contains('sb-ms-sheet') ? clone : (clone.querySelector('.sb-ms-sheet') || clone);
+            sheetNode.style.margin = '0';
+            sheetNode.style.boxShadow = 'none';
+            html2pdf().set(opt).from(sheetNode).toCanvas().get('canvas').then(function (canvas) {
+                return html2pdf().set(opt).from(document.createElement('div')).toPdf().get('pdf').then(function (pdf) {
+                    var pageW = pdf.internal.pageSize.getWidth();
+                    var pageH = pdf.internal.pageSize.getHeight();
+                    var margin = 6;
+                    var maxW = pageW - margin * 2;
+                    var maxH = pageH - margin * 2;
+                    var imgW = maxW;
+                    var imgH = (canvas.height * imgW) / canvas.width;
+                    if (imgH > maxH) {
+                        imgH = maxH;
+                        imgW = (canvas.width * imgH) / canvas.height;
+                    }
+                    pdf.addImage(canvas.toDataURL('image/jpeg', 0.97), 'JPEG', (pageW - imgW) / 2, margin, imgW, imgH);
+                    pdf.save(filename || 'Document.pdf');
+                });
+            }).then(cleanup, function (err) {
+                console.error('PDF export error:', err);
+                cleanup();
+            });
+            return;
+        }
         if (hasBreaks) {
             var groups = [];
             var current = [];

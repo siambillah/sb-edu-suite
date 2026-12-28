@@ -51,43 +51,72 @@
     <div class="card-body bg-light">
         <form method="POST" action="{{ url_for('reports.annual_marksheet') }}" class="row g-3 align-items-end">
             <div class="col-md-2">
+                <label class="form-label fw-bold text-primary">{{ _('Session') }}</label>
+                <select name="session_year" id="sessionSelect" class="form-select border-primary fw-bold" onchange="onSessionChange(this.value)">
+                    {% for yr in available_sessions_global %}
+                        <option value="{{ yr }}" {% if (selected_session or active_session_year)|string == yr|string %}selected{% endif %}>{{ format_num(yr) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label class="form-label fw-bold text-secondary">{{ _('Class') }}</label>
                 <select name="class_id" id="classSelect" class="form-select border-primary" onchange="filterDropdowns()">
                     <option value="">{{ _('All / Auto by ID...') }}</option>
-                    {% for c in classes %}<option value="{{ c.id }}" {% if student_data and student_data.info.class_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                    {% for c in classes %}<option value="{{ c.id }}" {% if (selected_class|string == c.id|string) or (student_data and student_data.info.class_id == c.id) %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label fw-bold text-secondary">{{ _('Section') }}</label>
                 <select name="section_id" id="sectionSelect" class="form-select border-primary">
                     <option value="">{{ _('All/None') }}</option>
-                    {% for s in sections %}<option value="{{ s.id }}" data-class="{{ s.class_id }}">{{ s.name }}</option>{% endfor %}
+                    {% for s in sections %}<option value="{{ s.id }}" data-class="{{ s.class_id }}" {% if selected_section|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label fw-bold text-info">{{ _('1st Exam (25%) *') }}</label>
                 <select name="exam1_id" class="form-select border-info" required>
-                    {% for e in exams %}<option value="{{ e.id }}" {% if e1 == e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+                    {% for e in exams %}<option value="{{ e.id }}" {% if e1 == e.id %}selected{% endif %}>{{ e.name }} ({{ format_num(e.year) }})</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label fw-bold text-info">{{ _('2nd Exam (25%) *') }}</label>
                 <select name="exam2_id" class="form-select border-info" required>
-                    {% for e in exams %}<option value="{{ e.id }}" {% if e2 == e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+                    {% for e in exams %}<option value="{{ e.id }}" {% if e2 == e.id %}selected{% endif %}>{{ e.name }} ({{ format_num(e.year) }})</option>{% endfor %}
                 </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label fw-bold text-danger">{{ _('Final (50%) *') }}</label>
                 <select name="final_exam_id" class="form-select border-danger" required>
-                    {% for e in exams %}<option value="{{ e.id }}" {% if e3 == e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+                    {% for e in exams %}<option value="{{ e.id }}" {% if e3 == e.id %}selected{% endif %}>{{ e.name }} ({{ format_num(e.year) }})</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold text-secondary">{{ _('Student ID or Roll *') }}</label>
+                <input type="text" name="roll_number" class="form-control border-primary fw-bold" placeholder="{{ selected_session or active_session_year }}1001 or 01" value="{{ student_data.info.student_uid if student_data else (roll_query or '') }}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small text-muted mb-1"><i class="fas fa-palette me-1"></i>{{ _('Marksheet Design') }}</label>
+                <select name="ms_template" class="form-select form-select-sm border-primary fw-semibold">
+                    <option value="classic" {% if ms_template == 'classic' %}selected{% endif %}>1. Classic Academic</option>
+                    <option value="modern" {% if ms_template == 'modern' %}selected{% endif %}>2. Modern Executive</option>
+                    <option value="royal" {% if ms_template == 'royal' %}selected{% endif %}>3. Royal Certificate</option>
+                    <option value="madrasa_pad" {% if ms_template == 'madrasa_pad' %}selected{% endif %}>4. Traditional Madrasa / Pad</option>
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-bold text-secondary">{{ _('ID or Roll *') }}</label>
-                <input type="text" name="roll_number" class="form-control border-primary fw-bold" placeholder="{{ _('20251001 or 01') }}" value="{{ student_data.info.student_uid if student_data else '' }}" required>
+                <label class="form-label fw-semibold small text-muted mb-1"><i class="fas fa-language me-1"></i>{{ _('Marksheet Language') }}</label>
+                <select name="ms_lang" class="form-select form-select-sm">
+                    <option value="auto" {% if ms_lang == 'auto' %}selected{% endif %}>Auto ({{ 'বাংলা' if current_lang == 'bn' else 'English' }})</option>
+                    <option value="en" {% if ms_lang == 'en' %}selected{% endif %}>English</option>
+                    <option value="bn" {% if ms_lang == 'bn' %}selected{% endif %}>বাংলা (Bangla)</option>
+                </select>
             </div>
-            <div class="col-md-12 text-end mt-2">
-                <button type="submit" class="btn btn-primary px-5 fw-bold shadow-sm"><i class="fas fa-cogs me-1"></i> {{ _('Generate Annual Result') }}</button>
+            <div class="col-md-1">
+                <label class="form-label fw-semibold small text-muted mb-1">{{ _('Color') }}</label>
+                <input type="color" name="ms_color" class="form-control form-control-sm form-control-color w-100" value="{{ ms_color or '#1e3a8a' }}">
+            </div>
+            <div class="col-md-3 text-end">
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm"><i class="fas fa-cogs me-1"></i> {{ _('Generate Annual Result') }}</button>
             </div>
         </form>
     </div>
@@ -95,159 +124,63 @@
 
 <!-- MARKSHEET DISPLAY -->
 {% if student_data %}
-{% set _lh_img = system_settings.letterhead_image if (system_settings and system_settings.letterhead_image) else '' %}
-{% set _lh_mode = (system_settings.letterhead_mode or 'header_only') if _lh_img else 'default' %}
-{% set _lh_top = system_settings.letterhead_top_margin_mm if (system_settings and system_settings.letterhead_top_margin_mm) else 57 %}
-<div class="marksheet-container sb-ms-sheet ms-lh-{{ _lh_mode }} sb-print-frame mx-auto mb-4 shadow-sm"
-     style="{% if _lh_mode == 'full_page_bg' %}background-image: url('{{ url_for('static', filename=_lh_img) }}'); --lh-top-mm: {{ _lh_top }}mm;{% endif %}">
-    {% if system_settings and system_settings.school_logo and (system_settings.show_watermark is none or system_settings.show_watermark) %}
-        <img src="{{ url_for('static', filename=system_settings.school_logo) }}" class="sb-ms-watermark" alt="">
-    {% endif %}
-    {% if license_info and license_info.is_trial %}
-        <div class="sb-trial-watermark">{{ _('TRIAL / DEMO VERSION') }}</div>
-    {% endif %}
-    <div class="sb-ms-content">
-    {% if _lh_mode == 'header_only' %}
-        <img src="{{ url_for('static', filename=_lh_img) }}" alt="Letterhead Banner" class="sb-ms-banner-img">
-    {% elif _lh_mode == 'default' %}
-    <!-- HEADER WITH LOGO & QR CODE -->
-    <div class="row align-items-center border-bottom border-2 border-dark pb-2 mb-2">
-        <div class="col-2 text-start">
-            {% if system_settings and system_settings.school_logo %}
-                <img src="{{ url_for('static', filename=system_settings.school_logo) }}" alt="School Logo" style="max-height: 62px; max-width: 62px; object-fit: contain;">
-            {% else %}
-                <i class="fas fa-graduation-cap fa-2x text-dark"></i>
-            {% endif %}
-        </div>
-        <div class="col-8 text-center">
-            <h3 class="text-uppercase fw-bolder mb-0 text-dark">{{ display_school_name or (system_settings.school_name if system_settings and system_settings.school_name else _('Your School Name')) }}</h3>
-            <small class="d-block text-dark fw-bold">{{ display_school_address or (system_settings.school_address if system_settings and system_settings.school_address else _('School Address')) }}</small>
-            <h5 class="mt-1 text-decoration-underline font-monospace text-dark fw-bold mb-0">{{ _('ANNUAL ACADEMIC TRANSCRIPT') }} ({{ format_num(student_data.info.session_year or '2025') }})</h5>
-        </div>
-        <div class="col-2 text-end">
-            {% if student_data.info.student_uid %}
-            <img src="{{ url_for('main.qr_code_svg', data=url_for('main.verify_marksheet', student_uid=student_data.info.student_uid, _external=True)) }}"
-                 alt="QR Verify" class="border border-dark p-1 bg-white" style="width: 64px; height: 64px;">
-            <div class="small text-muted" style="font-size: 0.62rem;">{{ _('Scan to Verify') }}</div>
-            {% endif %}
-        </div>
-    </div>
-    {% else %}
-    <div class="text-center mb-2">
-        <div class="sb-ms-exam-title mb-1" style="font-size: 1.3rem;">{{ _('ANNUAL ACADEMIC TRANSCRIPT') }} ({{ format_num(student_data.info.session_year or '2026') }})</div>
-    </div>
-    {% endif %}
-    
-    <!-- STUDENT INFO -->
-    <div class="row mb-2 align-items-center">
-        <div class="col-sm-9">
-            <table class="table table-sm table-borderless mb-0 fw-bold text-dark" style="font-size: 0.88rem;">
-                <tr><td width="30%" class="text-muted py-0">{{ _('Student Name') }}</td><td class="py-0">: <span class="fs-6 text-dark">{{ student_data.info.name_en }}</span></td></tr>
-                <tr><td class="text-muted py-0">{{ _('Unique Student ID') }}</td><td class="py-0">: <span class="font-monospace text-success">{{ student_data.info.student_uid or 'N/A' }}</span></td></tr>
-                <tr><td class="text-muted py-0">{{ _('Class & Roll') }}</td><td class="py-0">: {{ student_data.class_name }} {% if student_data.section_name != 'N/A' %}({{ student_data.section_name }}){% endif %} &nbsp;|&nbsp; {{ _('Roll') }}: <span class="text-primary">{{ student_data.info.roll_number }}</span></td></tr>
-                <tr><td class="text-muted py-0">{{ _('Merit Position') }}</td><td class="py-0">: <span class="badge bg-dark">{{ student_data.position }}</span>{% if student_data.attendance and student_data.attendance.total_days > 0 %} &nbsp;|&nbsp; <span class="text-muted">{{ _('Attendance') }}:</span> <span class="text-success">{{ student_data.attendance.effective_present }}/{{ student_data.attendance.total_days }} ({{ student_data.attendance.percentage }}%)</span>{% endif %}</td></tr>
-            </table>
-        </div>
-        <div class="col-sm-3 text-end">
-            <img src="{{ student_avatar_url(student_data.info) }}" 
-                 class="img-thumbnail border-2 border-dark" style="width: 85px; height: 98px; object-fit: cover;">
-        </div>
-    </div>
-
-    <!-- 2025 STYLE TERM SUMMARY BAR -->
-    <table class="table table-sm table-bordered border-dark text-center align-middle mb-2" style="border-width: 2px; font-size: 0.85rem;">
-        <thead class="table-dark">
-            <tr>
-                <th>{{ _('Full Marks') }}</th>
-                <th>{{ _('1st Sem (25%)') }}</th>
-                <th>{{ _('2nd Sem (25%)') }}</th>
-                <th>{{ _('3rd Sem (50%)') }}</th>
-                <th>{{ _('Total Obtained') }}</th>
-                <th>{{ _('Average') }}</th>
-                <th>{{ _('GPA & Grade') }}</th>
-                <th>{{ _('Position') }}</th>
-            </tr>
-        </thead>
-        <tbody class="fw-bold">
-            <tr>
-                <td>{{ student_data.full_marks_total }}</td>
-                <td>{{ student_data.term1_total }} &rarr; <span class="text-primary">{{ student_data.term1_25 }}</span></td>
-                <td>{{ student_data.term2_total }} &rarr; <span class="text-primary">{{ student_data.term2_25 }}</span></td>
-                <td>{{ student_data.term3_total }} &rarr; <span class="text-danger">{{ student_data.term3_50 }}</span></td>
-                <td class="bg-light fs-6">{{ student_data.total_obtained }}</td>
-                <td>{{ student_data.average_pct }}%</td>
-                <td class="text-success">{{ student_data.overall_gpa }} ({{ student_data.overall_grade }})</td>
-                <td class="text-dark">{{ student_data.position }}</td>
-            </tr>
-        </tbody>
-    </table>
-    
-    <!-- SUBJECT-WISE MARKS TABLE -->
-    <table class="table table-sm table-bordered border-dark text-center align-middle mb-2" style="border-width: 2px; font-size: 0.84rem;">
-        <thead class="table-light border-dark">
-            <tr>
-                <th width="22%" class="text-start ps-3 align-middle" rowspan="2">{{ _('Subject Name') }}</th>
-                <th width="9%" class="align-middle" rowspan="2">{{ _('Full Marks') }}</th>
-                <th colspan="3" class="bg-secondary text-white border-dark">{{ _('Term Breakdown') }} ({{ _('Total') }} &rarr; {{ _('Converted') }})</th>
-                <th width="12%" class="align-middle bg-light" rowspan="2">{{ _('Grand Total') }}</th>
-                <th width="8%" class="align-middle" rowspan="2">{{ _('Grade') }}</th>
-                <th width="8%" class="align-middle" rowspan="2">{{ _('GP') }}</th>
-            </tr>
-            <tr>
-                <th width="13%" class="bg-light">{{ _('1st (25%)') }}</th>
-                <th width="13%" class="bg-light">{{ _('2nd (25%)') }}</th>
-                <th width="15%" class="bg-light">{{ _('3rd (50%)') }}</th>
-            </tr>
-        </thead>
-        <tbody class="border-dark fw-semibold">
-            {% for row in student_data.results %}
-            <tr>
-                <td class="text-start ps-3">{{ row.subject_name }}</td>
-                <td>{{ row.full_marks }}</td>
-                <td><small class="text-muted">{{ row.raw1 }} &rarr;</small> {{ row.term1_25 }}</td>
-                <td><small class="text-muted">{{ row.raw2 }} &rarr;</small> {{ row.term2_25 }}</td>
-                <td><small class="text-muted">{{ row.raw3 }} &rarr;</small> {{ row.final_50 }}</td>
-                <td class="fw-bolder fs-6">{{ row.grand_total }}</td>
-                <td class="fw-bold {% if row.is_fail %}text-danger{% endif %}">{{ row.grade }}</td>
-                <td class="fw-bold {% if row.is_fail %}text-danger{% endif %}">{{ row.gpa }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-        <tfoot class="table-light border-dark fw-bold">
-            <tr>
-                <td class="text-end pe-3">{{ _('Total') }} :</td>
-                <td>{{ student_data.full_marks_total }}</td>
-                <td>{{ student_data.term1_25 }}</td>
-                <td>{{ student_data.term2_25 }}</td>
-                <td>{{ student_data.term3_50 }}</td>
-                <td class="fs-5">{{ student_data.total_obtained }}</td>
-                <td class="fs-5 text-success">{{ student_data.overall_grade }}</td>
-                <td class="fs-5 text-success">{{ "%.2f"|format(student_data.overall_gpa) }}</td>
-            </tr>
-        </tfoot>
-    </table>
-    
-    <div class="row mt-4 pt-2 text-center text-dark align-items-end small">
-        <div class="col-4">
-            {% if system_settings and system_settings.class_teacher_signature %}
-                <img src="{{ url_for('static', filename=system_settings.class_teacher_signature) }}" alt="Signature" style="max-height: 36px; object-fit: contain;" class="d-block mx-auto mb-1">
-            {% endif %}
-            <hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Class Teacher') }}</span>
-        </div>
-        <div class="col-4"><hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1"><span class="fw-bold">{{ _('Guardian') }}</span></div>
-        <div class="col-4">
-            {% if system_settings and system_settings.principal_signature %}
-                <img src="{{ url_for('static', filename=system_settings.principal_signature) }}" alt="Signature" style="max-height: 38px; object-fit: contain;" class="d-block mx-auto mb-1">
-            {% endif %}
-            <hr class="border-dark border-2 w-75 mx-auto opacity-100 mb-1">
-            <span class="fw-bold">{{ _('Headmaster') }}</span>
-        </div>
-    </div>
-    </div>
+<div class="marksheet-container mx-auto mb-5" style="max-width: 210mm;">
+    {% set ms_student = student_data.info %}
+    {% set ms_class_name = student_data.class_name %}
+    {% set ms_section_name = student_data.section_name %}
+    {% set ms_exam_name = 'Annual Examination' %}
+    {% set ms_exam_year = student_data.info.session_year or active_session_year %}
+    {% set ms_is_annual = true %}
+    {% set ms_annual_summary = {
+        'term1_total': student_data.term1_total,
+        'term1_25': student_data.term1_25,
+        'term2_total': student_data.term2_total,
+        'term2_25': student_data.term2_25,
+        'term3_total': student_data.term3_total,
+        'term3_50': student_data.term3_50
+    } %}
+    {% set _rows_ns = namespace(items=[]) %}
+    {% for r in student_data.results %}
+        {% set _ = _rows_ns.items.append({
+            'subject_name': r.subject_name,
+            'full_marks': r.full_marks,
+            'raw1': r.raw1,
+            'term1_25': r.term1_25,
+            'raw2': r.raw2,
+            'term2_25': r.term2_25,
+            'raw3': r.raw3,
+            'final_50': r.final_50,
+            'total': r.grand_total,
+            'highest_mark': r.highest_mark,
+            'grade': r.grade,
+            'gpa': r.gpa,
+            'is_fail': r.is_fail
+        }) %}
+    {% endfor %}
+    {% set ms_results = _rows_ns.items %}
+    {% set ms_full_marks = student_data.full_marks_total %}
+    {% set ms_total_obtained = student_data.total_obtained %}
+    {% set ms_average_pct = student_data.average_pct %}
+    {% set ms_final_gpa = student_data.overall_gpa %}
+    {% set ms_final_grade = student_data.overall_grade %}
+    {% set ms_failed_subjects = student_data.failed_subjects %}
+    {% set ms_rank = student_data.rank %}
+    {% set ms_position = student_data.position %}
+    {% set ms_total_students = student_data.total_students %}
+    {% set ms_has_monthly = false %}
+    {% set ms_attendance = student_data.attendance %}
+    {% include '_marksheet_card.html' %}
 </div>
 {% endif %}
 
 <script>
+    function onSessionChange(yr) {
+        const params = new URLSearchParams();
+        if (yr) params.set('session_year', yr);
+        const cid = document.getElementById('classSelect').value;
+        if (cid) params.set('class_id', cid);
+        window.location.href = "{{ url_for('reports.annual_marksheet') }}" + (params.toString() ? ('?' + params.toString()) : '');
+    }
     function filterDropdowns() {
         const classId = document.getElementById('classSelect').value;
         const sectionSelect = document.getElementById('sectionSelect');

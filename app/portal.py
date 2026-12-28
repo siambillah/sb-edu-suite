@@ -266,11 +266,22 @@ def parent_dashboard():
             flash('❌ Please enter a valid Student ID.', 'warning')
             return redirect(url_for('portal.parent_dashboard'))
 
-        student = scope_model_query(
-            Student.query.filter(func.lower(Student.student_uid) == student_uid.lower()),
-            Student,
-            include_branch=False,
-        ).first()
+        from app.reports import _normalize_search_digits, _build_uid_candidates_lower
+        norm_uid = _normalize_search_digits(student_uid)
+        uid_cands = _build_uid_candidates_lower(norm_uid)
+        st_q = scope_model_query(Student.query, Student, include_branch=False)
+        student = (
+            st_q.filter(func.lower(Student.student_uid).in_(uid_cands))
+            .order_by(Student.session_year.desc(), Student.id.desc())
+            .first()
+            if uid_cands else None
+        )
+        if not student and norm_uid.isdigit() and len(norm_uid) >= 7:
+            student = (
+                st_q.filter(func.lower(Student.student_uid).like(f"%-{norm_uid.lower()}"))
+                .order_by(Student.session_year.desc(), Student.id.desc())
+                .first()
+            )
 
         if not student:
             flash('❌ Student not found in this school! Please verify Student ID.', 'danger')
@@ -313,7 +324,7 @@ def parent_dashboard():
         if not student and uphone:
             student = q.filter(
                 (Student.phone == uphone) | (Student.guardian_phone == uphone)
-            ).first()
+            ).order_by(Student.session_year.desc(), Student.id.desc()).first()
 
     setting = get_tenant_setting(current_tid)
     results_published = True if (not setting or setting.results_published is None) else bool(setting.results_published)
